@@ -5,16 +5,20 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "ui/gwsastronomywidget.h"
+#include "ui/gwssubsolarwidget.h"
 #include "gwsastronomygamemode.generated.h"
 
 class ACameraActor;
+class ADirectionalLight;
 class AStaticMeshActor;
+class ATextRenderActor;
 
 /**
- * Game mode for the astronomy maps: renders Slate sliders, offers an orbitable
- * camera, and keeps a live sun marker tied to the same latitude / declination /
- * hour readouts. All trigonometry goes through FMath plus the project's
- * GwsAstronomy library; no ad-hoc math is duplicated here.
+ * Game mode for the astronomy maps. Two modes share the official camera actor:
+ *  - diurnal: latitude / date / hour sliders, live sun and sunrise ray (all maps)
+ *  - revolution (sun-earth only): month scrubber, subsolar marker on a moving
+ *    earth, annual cycle chart and top / side / follow camera views
+ * All trigonometry goes through FMath plus the project's GwsAstronomy library.
  */
 UCLASS()
 class GEWUSHANHE_API AGwsAstronomyGameMode : public AGameModeBase
@@ -26,22 +30,36 @@ public:
 
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void Tick(float DeltaSeconds) override;
 
 private:
+	// Diurnal mode.
 	void HandleParamsChanged(float LatitudeDeg, int32 DayOfYear, float HourUtc);
+	void SwitchToSubsolar();
+	void SwitchToDiurnal();
+
+	// Revolution mode.
+	void CollectRevolutionActors();
+	void UpdateRevolution();
+	void HandleSubsolarMonth(float Month);
+	void HandleSubsolarLayer(int32 LayerId, bool bVisible);
+	void HandleSubsolarPlayToggle();
+	void SelectSubsolarView(int32 ViewId);
+
+	// Shared camera / helpers.
 	void HandleViewDrag(float DeltaYaw, float DeltaPitch);
 	void HandleViewPan(float DeltaX, float DeltaY);
 	void HandleViewZoom(float DeltaDistance);
 	void HandleReturn();
-
 	void UpdateCamera() const;
-	void UpdateLiveSun();
 	void ApplyBeam(AStaticMeshActor* Beam, const FVector& Start, const FVector& End, float Thickness) const;
 
-	/** Pure readout helper, exposed for automation tests. */
 	static FString SeasonName(int32 DayOfYear);
+	static FString SeasonNameForMonth(float Month);
+	static FString SolarTermForMonth(float Month);
 
 	TSharedPtr<SGwsAstronomyWidget> AstroWidget;
+	TSharedPtr<SGwsSubsolarWidget> SubsolarWidget;
 
 	UPROPERTY()
 	TObjectPtr<ACameraActor> OrbitCamera = nullptr;
@@ -58,12 +76,65 @@ private:
 	UPROPERTY()
 	TObjectPtr<AStaticMeshActor> LiveSetRay = nullptr;
 
+	UPROPERTY()
+	TObjectPtr<AStaticMeshActor> RevEarth = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<AStaticMeshActor> RevSunMesh = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<AStaticMeshActor> RevSubsolar = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<AStaticMeshActor> RevDirectRay = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<AStaticMeshActor> RevOrbitTracer = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<ADirectionalLight> SunLight = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<ATextRenderActor> RevSubsolarSign = nullptr;
+
+	// Static diurnal-stage actors hidden while the moving revolution stage is
+	// shown, so the sun-earth map only displays bodies that actually move.
+	UPROPERTY()
+	TArray<TObjectPtr<AActor>> StaticDiurnalActors;
+
+	// Tagged revolution-stage actors grouped by the five layer toggles.
+	UPROPERTY()
+	TArray<TObjectPtr<AActor>> RevOrbitActors;
+
+	UPROPERTY()
+	TArray<TObjectPtr<AActor>> RevAxisActors;
+
+	UPROPERTY()
+	TArray<TObjectPtr<AActor>> RevSubsolarActors;
+
+	UPROPERTY()
+	TArray<TObjectPtr<AActor>> RevTermActors;
+
+	UPROPERTY()
+	TArray<TObjectPtr<AActor>> RevGraticuleActors;
+
 	FVector CameraFocus = FVector(0.0, 0.0, 420.0);
+	FVector TargetCameraFocus = FVector(0.0, 0.0, 420.0);
 	float CameraDistance = 2600.0f;
+	float TargetCameraDistance = 2600.0f;
 	float CameraYaw = -35.0f;
+	float TargetCameraYaw = -35.0f;
 	float CameraPitch = -18.0f;
+	float TargetCameraPitch = -18.0f;
+	bool bCameraTransition = false;
 
 	float CurrentLatitude = 39.9f;
 	int32 CurrentDay = 172;
 	float CurrentHour = 12.0f;
+
+	bool bSunEarthLevel = false;
+	bool bSubsolarMode = false;
+	bool bPlaying = true;
+	float CurrentMonth = 3.0f;
+	int32 CurrentView = 0;
 };

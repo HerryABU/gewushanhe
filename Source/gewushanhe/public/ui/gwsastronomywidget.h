@@ -13,6 +13,7 @@ DECLARE_DELEGATE_TwoParams(FOnGwsAstroViewDrag, float /*DeltaYaw*/, float /*Delt
 DECLARE_DELEGATE_TwoParams(FOnGwsAstroViewPan, float /*DeltaX*/, float /*DeltaY*/);
 DECLARE_DELEGATE_OneParam(FOnGwsAstroViewZoom, float /*DeltaDistance*/);
 DECLARE_DELEGATE(FOnGwsAstroReturn);
+DECLARE_DELEGATE(FOnGwsAstroToSubsolar);
 
 /** Full-viewport mouse surface: forwards orbit / pan / zoom to the owner. */
 class SGwsAstroViewportSurface : public SCompoundWidget
@@ -65,6 +66,7 @@ public:
 		SLATE_EVENT(FOnGwsAstroViewPan, OnViewPan)
 		SLATE_EVENT(FOnGwsAstroViewZoom, OnViewZoom)
 		SLATE_EVENT(FOnGwsAstroReturn, OnReturn)
+		SLATE_EVENT(FOnGwsAstroToSubsolar, OnToSubsolar)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
@@ -84,6 +86,7 @@ private:
 	FOnGwsAstroViewPan OnViewPan;
 	FOnGwsAstroViewZoom OnViewZoom;
 	FOnGwsAstroReturn OnReturn;
+	FOnGwsAstroToSubsolar OnToSubsolar;
 
 	float LatitudeDeg = 39.9f;
 	float DayOfYear = 172.0f;

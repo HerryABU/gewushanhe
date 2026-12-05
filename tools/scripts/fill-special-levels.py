@@ -70,6 +70,14 @@ DEMO_DECLINATION = AXIAL_TILT
 DEMO_LATITUDE = 39.9
 DEMO_ELEVATION = 90.0 - (DEMO_LATITUDE - DEMO_DECLINATION)
 
+# Revolution / subsolar-point stage. These values are mirrored as constexpr in
+# gwsastronomygamemode.cpp; keep both in sync. Month phase: 3=spring equinox,
+# 6=summer solstice, 9=autumn equinox, 12=winter solstice.
+REV_SUN = (-4200.0, 0.0, 520.0)
+REV_ORBIT_A = 1500.0
+REV_ORBIT_B = 1380.0
+REV_EARTH_RADIUS = 190.0
+
 
 def log(line, sink):
     sink.append(str(line))
@@ -327,6 +335,137 @@ def earth_graticule(subsystem, center, radius, mats, sink):
          (center[0], center[1] + radius + 210, center[2] + 110), "graticule-title", sink, 14)
 
 
+def revolution_earth_position(month):
+    """Elliptic orbit point for month 3..15 (3=spring equinox, 6=summer solstice)."""
+    phi = (month - 3.0) / 12.0 * 2.0 * math.pi
+    return (REV_SUN[0] + REV_ORBIT_A * math.cos(phi),
+            REV_SUN[1] - REV_ORBIT_B * math.sin(phi),
+            REV_SUN[2])
+
+
+def add_revolution_stage(subsystem, earth_path, mats, sink):
+    """Sun-centred revolution stage with a moving subsolar point.
+
+    Mirrors the reference page: elliptic orbit, four seasonal markers, a
+    graticule earth whose axis keeps pointing the same way, a red subsolar
+    marker and the direct sun ray. The runtime GameMode moves the earth,
+    marker and ray, and offers top / side / follow-camera views. All runtime
+    actors carry a rev- tag so they can be found and attached to the earth.
+    """
+    tilt = math.radians(AXIAL_TILT)
+
+    spawn(subsystem, SPHERE_SRC, REV_SUN, (9.0, 9.0, 9.0), "rev-sun", sink, material=mats["Sun"])
+    sign(subsystem, "SUN / REVOLUTION CENTRE (ROTATING)",
+         (REV_SUN[0], REV_SUN[1], REV_SUN[2] + 560), "rev-sun-sign", sink, 20)
+    # Orbital tracer: a bright bead that runs along the ring with the earth.
+    spawn(subsystem, SPHERE_SRC, revolution_earth_position(3.0), (1.1, 1.1, 1.1),
+          "rev-orbit-tracer", sink, material=mats["Subsolar"])
+
+    segments = 48
+    for idx in range(segments):
+        a = 2.0 * math.pi * idx / segments
+        b = 2.0 * math.pi * (idx + 1) / segments
+        pa = (REV_SUN[0] + REV_ORBIT_A * math.cos(a),
+              REV_SUN[1] - REV_ORBIT_B * math.sin(a), REV_SUN[2])
+        pb = (REV_SUN[0] + REV_ORBIT_A * math.cos(b),
+              REV_SUN[1] - REV_ORBIT_B * math.sin(b), REV_SUN[2])
+        beam(subsystem, pa, pb, 0.030, "rev-orbit-%02d" % idx, sink, mats["Ecliptic"])
+
+    # Obliquity gauge at the sun: horizontal ecliptic vs tilted equatorial ring.
+    gauge = 1900.0
+    for idx in range(segments):
+        a = 2.0 * math.pi * idx / segments
+        b = 2.0 * math.pi * (idx + 1) / segments
+        ya, za = gauge * math.sin(a), 0.0
+        yb, zb = gauge * math.sin(b), 0.0
+        beam(subsystem, (REV_SUN[0] + gauge * math.cos(a), REV_SUN[1] + ya, REV_SUN[2]),
+             (REV_SUN[0] + gauge * math.cos(b), REV_SUN[1] + yb, REV_SUN[2]),
+             0.022, "rev-ecliptic-%02d" % idx, sink, mats["Ecliptic"])
+        beam(subsystem,
+             (REV_SUN[0] + gauge * math.cos(a), REV_SUN[1] + ya * math.cos(tilt), REV_SUN[2] - ya * math.sin(tilt)),
+             (REV_SUN[0] + gauge * math.cos(b), REV_SUN[1] + yb * math.cos(tilt), REV_SUN[2] - yb * math.sin(tilt)),
+             0.022, "rev-equator-%02d" % idx, sink, mats["Equator"])
+    sign(subsystem, "OBLIQUITY 23.44 DEG - GOLD ECLIPTIC / CYAN EQUATOR",
+         (REV_SUN[0], REV_SUN[1], REV_SUN[2] + 640), "rev-obliquity", sink, 17)
+
+    season_marks = ((3.0, "SPRING EQUINOX"), (6.0, "SUMMER SOLSTICE"),
+                    (9.0, "AUTUMN EQUINOX"), (12.0, "WINTER SOLSTICE"))
+    for month, label in season_marks:
+        pos = revolution_earth_position(month)
+        dx, dy = pos[0] - REV_SUN[0], pos[1] - REV_SUN[1]
+        norm = math.hypot(dx, dy)
+        outward = 320.0
+        sign(subsystem, label,
+             (REV_SUN[0] + dx / norm * (REV_ORBIT_A + outward),
+              REV_SUN[1] + dy / norm * (REV_ORBIT_B + outward), REV_SUN[2] + 120),
+             "rev-term-%02d" % int(month), sink, 19)
+
+    # The earth starts at the spring equinox. Axis roll=-AXIAL_TILT keeps its
+    # north pole pointing +Y, so summer solstice (earth at -Y) faces the sun.
+    start = revolution_earth_position(3.0)
+    spawn(subsystem, earth_path, start, (3.8, 3.8, 3.8), "rev-earth", sink,
+          rotation=(-AXIAL_TILT, 0, 0), material=pick(mats, "EarthTextured", "Ocean"))
+
+    surface = REV_EARTH_RADIUS + 3.0
+
+    def local_point(lat_deg, lon_deg, scale=1.0):
+        lat, lon = math.radians(lat_deg), math.radians(lon_deg)
+        x = surface * scale * math.cos(lat) * math.cos(lon)
+        y = surface * scale * math.cos(lat) * math.sin(lon)
+        z = surface * scale * math.sin(lat)
+        # Roll by -AXIAL_TILT, matching the earth actor's rotation.
+        y2 = y * math.cos(tilt) + z * math.sin(tilt)
+        z2 = -y * math.sin(tilt) + z * math.cos(tilt)
+        return (start[0] + x, start[1] + y2, start[2] + z2)
+
+    parallels = (("equator", 0.0, "GraticuleEquator"),
+                 ("tropic-north", AXIAL_TILT, "GraticuleTropic"),
+                 ("tropic-south", -AXIAL_TILT, "GraticuleTropic"),
+                 ("polar-north", 90.0 - AXIAL_TILT, "GraticulePolar"),
+                 ("polar-south", -(90.0 - AXIAL_TILT), "GraticulePolar"))
+    for tag_name, lat_deg, mat_key in parallels:
+        for idx in range(24):
+            a = 360.0 * idx / 24.0
+            b = 360.0 * (idx + 1) / 24.0
+            beam(subsystem, local_point(lat_deg, a), local_point(lat_deg, b),
+                 0.020, "rev-graticule-%s-%02d" % (tag_name, idx), sink, mats.get(mat_key))
+    for lon_deg in range(0, 360, 45):
+        for idx in range(12):
+            a = -90.0 + 180.0 * idx / 12.0
+            b = -90.0 + 180.0 * (idx + 1) / 12.0
+            beam(subsystem, local_point(a, lon_deg), local_point(b, lon_deg),
+                 0.014, "rev-meridian-%03d-%02d" % (lon_deg, idx), sink, mats.get("Meridian"))
+
+    label_text = (("equator", 0.0, "EQUATOR"),
+                  ("tropic-north", AXIAL_TILT, "TROPIC OF CANCER"),
+                  ("tropic-south", -AXIAL_TILT, "TROPIC OF CAPRICORN"),
+                  ("polar-north", 90.0 - AXIAL_TILT, "ARCTIC CIRCLE"),
+                  ("polar-south", -(90.0 - AXIAL_TILT), "ANTARCTIC CIRCLE"))
+    for tag_name, lat_deg, text in label_text:
+        sign(subsystem, text, local_point(lat_deg, 180.0, 1.16),
+             "rev-label-" + tag_name, sink, 14)
+
+    axis_half = REV_EARTH_RADIUS * 1.45
+    axis_dir = (0.0, math.sin(tilt), math.cos(tilt))
+    beam(subsystem, tuple(start[i] - axis_half * axis_dir[i] for i in range(3)),
+         tuple(start[i] + axis_half * axis_dir[i] for i in range(3)),
+         0.055, "rev-earth-axis", sink, mats["Moon"])
+
+    sun_dx, sun_dy, sun_dz = REV_SUN[0] - start[0], REV_SUN[1] - start[1], REV_SUN[2] - start[2]
+    sun_norm = math.sqrt(sun_dx * sun_dx + sun_dy * sun_dy + sun_dz * sun_dz)
+    subsolar = tuple(start[i] + (REV_EARTH_RADIUS + 4.0) * (REV_SUN[i] - start[i]) / sun_norm
+                     for i in range(3))
+    spawn(subsystem, SPHERE_SRC, subsolar, (0.55, 0.55, 0.55),
+          "rev-subsolar", sink, material=mats["Subsolar"])
+    beam(subsystem, REV_SUN, subsolar, 0.11, "rev-direct-ray", sink, mats["Subsolar"])
+    sign(subsystem, "SUBSOLAR POINT (RED MARKER)",
+         (subsolar[0] - 120, subsolar[1] - 220, subsolar[2] + 150),
+         "rev-subsolar-sign", sink, 16)
+    sign(subsystem, "REVOLUTION STAGE - MONTH SLIDER / TOP / SIDE / FOLLOW VIEWS",
+         (REV_SUN[0], REV_SUN[1] + REV_ORBIT_B + 520, REV_SUN[2] + 220),
+         "rev-stage-title", sink, 21)
+
+
 def solar_diurnal_panel(subsystem, origin, radius, mats, sink):
     """Observation deck: horizon compass + rise/noon/set for three declinations.
 
@@ -466,60 +605,11 @@ def fill_school(subsystem, earth_path, mats, sink):
 
 
 def fill_sun_earth(subsystem, earth_path, mats, sink):
-    earth_center = (0.0, 0.0, 420.0)
-    earth_radius = 190.0
-    sun_pos = (1250.0, 0.0, 780.0)
-
-    # The shared earth asset uses the real albedo texture; axial tilt is baked
-    # into the actor rotation so the subsolar point stays reproducible.
-    earth_mat = pick(mats, "EarthTextured", "Ocean")
-    spawn(subsystem, earth_path, earth_center, (3.8, 3.8, 3.8), "earth", sink,
-          rotation=(-AXIAL_TILT, 0, 0), material=earth_mat)
-    reference_planes(subsystem, earth_center, 300.0, mats, sink)
-    earth_graticule(subsystem, earth_center, earth_radius, mats, sink)
-
-    spawn(subsystem, SPHERE_SRC, sun_pos, (7.0, 7.0, 7.0), "sun", sink, material=mats["Sun"])
-    light(subsystem, unreal.DirectionalLight, sun_pos, (-32, 180, 0), "sun-light", sink, intensity=9.0)
-    light(subsystem, unreal.SkyLight, (0, 0, 600), (0, 0, 0), "skylight", sink, intensity=1.2)
-
-    # Subsolar point: surface point on the earth-facing side of the sun.
-    dx, dy, dz = [sun_pos[i] - earth_center[i] for i in range(3)]
-    norm = math.sqrt(dx * dx + dy * dy + dz * dz)
-    subsolar = tuple(earth_center[i] + earth_radius * (sun_pos[i] - earth_center[i]) / norm
-                     for i in range(3))
-    spawn(subsystem, earth_path, subsolar, (0.42, 0.42, 0.42), "subsolar-point", sink,
-          material=mats["Subsolar"])
-    beam(subsystem, sun_pos, subsolar, 0.10, "solar-ray", sink, mats["Sun"])
-    sign(subsystem, "SUBSOLAR POINT DECL=+23.44", (subsolar[0], subsolar[1] - 260, subsolar[2] + 120),
-         "subsolar-sign", sink, 17)
-
-    # Observer at 39.9N: local horizon plus elevation ray toward the sun.
-    observer = (0.0, -earth_radius - 30.0, earth_center[2] + 40.0)
-    spawn(subsystem, earth_path, observer, (0.34, 0.34, 0.34), "observer", sink,
-          material=mats["Subsolar"])
-    horizon_end = (observer[0] + 430.0, observer[1], observer[2])
-    beam(subsystem, observer, horizon_end, 0.05, "horizon", sink, mats["Moon"])
-    ray_end = (observer[0] + 430.0 * math.cos(math.radians(DEMO_ELEVATION)),
-               observer[1], observer[2] + 430.0 * math.sin(math.radians(DEMO_ELEVATION)))
-    beam(subsystem, observer, ray_end, 0.07, "elevation-ray", sink, mats["Sun"])
-    sign(subsystem, "SOLAR ELEVATION=%.2f DEG LAT=%.1f" % (DEMO_ELEVATION, DEMO_LATITUDE),
-         (observer[0] + 240, observer[1] - 140, observer[2] + 260), "elevation-sign", sink, 18)
-
-    # Five-step sun arc: rise -> noon -> set, visible from one side of the stage.
-    for idx in range(5):
-        t = idx / 4.0
-        angle = math.pi * t
-        x = -700.0 + 1400.0 * t
-        z = 240.0 + 460.0 * math.sin(angle)
-        spawn(subsystem, SPHERE_SRC, (x, 620, z), (1.0, 1.0, 1.0), "sun-arc-%d" % idx, sink,
-              material=mats["Sun"])
-        label = ("SUNRISE", "MORNING", "NOON", "AFTERNOON", "SUNSET")[idx]
-        sign(subsystem, label, (x, 480, z + 110), "sun-arc-label-%d" % idx, sink, 15)
-    sign(subsystem, "SUN RISES IN EAST / SETS IN WEST - JD %.1f" % DEMO_JULIAN_DAY,
-         (0, 900, 180), "arc-title", sink, 22)
-
-    # Observation deck: altitude / rise-set azimuth tied to the subsolar point.
-    solar_diurnal_panel(subsystem, (-1450.0, -200.0, 210.0), 300.0, mats, sink)
+    """The sun-earth map is a single moving stage: no static extra bodies."""
+    # Lighting only; every visible sphere here is animated at runtime.
+    light(subsystem, unreal.DirectionalLight, REV_SUN, (-32, 180, 0), "sun-light", sink, intensity=9.0)
+    light(subsystem, unreal.SkyLight, REV_SUN, (0, 0, 0), "skylight", sink, intensity=1.2)
+    add_revolution_stage(subsystem, earth_path, mats, sink)
     player_start(subsystem, sink)
 
 

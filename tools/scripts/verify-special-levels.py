@@ -26,6 +26,14 @@ GRATICULE_MATERIALS = [
     "M-astro-graticule-equator", "M-astro-graticule-tropic",
     "M-astro-graticule-polar", "M-astro-meridian",
 ]
+REVOLUTION_TAGS = [
+    "rev-sun", "rev-earth", "rev-subsolar", "rev-direct-ray", "rev-earth-axis",
+    "rev-orbit-", "rev-ecliptic-", "rev-equator-", "rev-obliquity",
+    "rev-term-", "rev-graticule-equator-", "rev-graticule-tropic-north-",
+    "rev-graticule-polar-south-", "rev-meridian-180-",
+    "rev-label-equator", "rev-label-tropic-north", "rev-label-polar-south",
+    "rev-stage-title",
+]
 # entry point -> (required tag fragments, mesh basenames, required material basenames)
 REQUIREMENTS = {
     "school": {
@@ -34,14 +42,14 @@ REQUIREMENTS = {
         "materials": [EARTH_TEXTURED_MAT],
     },
     "sun-earth": {
-        "tags": ["earth", "subsolar-point", "elevation-ray", "horizon", "sun-arc-",
-                 "ecliptic-", "equator-", "earth-axis", "obliquity",
-                 "horizon-ring-", "compass-north", "rise-ray-summer", "set-ray-winter",
-                 "noon-ray-summer", "season-summer", "season-winter", "diurnal-title",
-                 "player-start"] + GRATICULE_TAGS,
+        # The map is a single moving revolution stage; no static observation
+        # deck and no extra celestial bodies. Everything visible is animated.
+        "tags": ["sun-light", "player-start"] + REVOLUTION_TAGS,
         "meshes": [EARTH_MESH.rsplit("/", 1)[1], "Sphere"],
         "materials": [EARTH_TEXTURED_MAT] + GRATICULE_MATERIALS,
-        "tilt_actor": "earth",
+        "tilt_actor": "rev-earth",
+        "forbidden_tags": ["sun-arc-", "noon-sun-", "compass-", "subsolar-point",
+                           "observer", "horizon-ring-", "season-summer"],
     },
     "earth-moon": {
         "tags": ["shared-earth", "moon-phase-", "orbit-ray-", "tide",
@@ -130,8 +138,11 @@ def main():
         missing_tags = [frag for frag in req["tags"] if not any(frag in tag for tag in tags)]
         missing_meshes = [name for name in req["meshes"] if name not in meshes]
         missing_materials = [name for name in req["materials"] if name not in materials]
+        present_forbidden = [frag for frag in req.get("forbidden_tags", [])
+                             if any(frag in tag for tag in tags)]
         tilt_required = "tilt_actor" in req
         ok = (filler > 0 and not missing_tags and not missing_meshes and not missing_materials
+              and not present_forbidden
               and (not tilt_required or tilt_ok is True) and game_mode_ok)
         all_ok = all_ok and ok
 
@@ -144,6 +155,8 @@ def main():
             sink.append("  missing meshes: %s" % missing_meshes)
         if missing_materials:
             sink.append("  missing materials: %s" % missing_materials)
+        if present_forbidden:
+            sink.append("  FORBIDDEN static actors present: %s" % present_forbidden)
         if tilt_required:
             sink.append("  axial_tilt=%.2fdeg ok=%s" % (AXIAL_TILT, tilt_ok))
         sink.append("  tags=%s" % sorted(t for t in tags if TAG not in t))

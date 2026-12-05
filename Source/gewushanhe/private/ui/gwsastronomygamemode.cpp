@@ -3,12 +3,16 @@
 #include "ui/gwsastronomygamemode.h"
 
 #include "Camera/CameraActor.h"
+#include "Components/DirectionalLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/TextRenderActor.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/FileHelper.h"
@@ -21,6 +25,16 @@ namespace
 {
 	constexpr double EarthRadius = 190.0;
 	constexpr double EarthCenterZ = 420.0;
+
+	// Revolution stage; keep in sync with fill-special-levels.py.
+	constexpr double AxialTiltDeg = 23.44;
+	constexpr double RevSunX = -4200.0;
+	constexpr double RevSunY = 0.0;
+	constexpr double RevSunZ = 520.0;
+	constexpr double RevOrbitA = 1500.0;
+	constexpr double RevOrbitB = 1380.0;
+	constexpr double RevEarthRadius = 190.0;
+	const FVector RevSunPos(RevSunX, RevSunY, RevSunZ);
 
 	UStaticMesh* LoadMeshSafe(const TCHAR* Path)
 	{
@@ -36,6 +50,7 @@ namespace
 AGwsAstronomyGameMode::AGwsAstronomyGameMode()
 {
 	bStartPlayersAsSpectators = true;
+	PrimaryActorTick.bCanEverTick = true;
 }
 
 FString AGwsAstronomyGameMode::SeasonName(int32 DayOfYear)
@@ -79,6 +94,9 @@ void AGwsAstronomyGameMode::BeginPlay()
 		return;
 	}
 
+	const FString LevelName = UGameplayStatics::GetCurrentLevelName(this);
+	bSunEarthLevel = LevelName.Contains(TEXT("sun-earth"));
+
 	FActorSpawnParameters SpawnParams;
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
@@ -95,6 +113,45 @@ void AGwsAstronomyGameMode::BeginPlay()
 			PlayerController->bShowMouseCursor = true;
 			PlayerController->SetInputMode(FInputModeUIOnly());
 		}
+	}
+
+	// The sun-earth map opens on the revolution / subsolar-point stage. Other
+	// astronomy maps keep the original diurnal observation deck.
+	if (bSunEarthLevel)
+	{
+		CollectRevolutionActors();
+		for (AActor* Actor : StaticDiurnalActors)
+		{
+			if (Actor)
+			{
+				Actor->SetActorHiddenInGame(true);
+			}
+		}
+		SubsolarWidget = SNew(SGwsSubsolarWidget)
+			.OnMonthChanged(FOnGwsSubsolarMonthChanged::CreateUObject(this, &AGwsAstronomyGameMode::HandleSubsolarMonth))
+			.OnLayerChanged(FOnGwsSubsolarLayerChanged::CreateUObject(this, &AGwsAstronomyGameMode::HandleSubsolarLayer))
+			.OnViewSelected(FOnGwsSubsolarViewSelected::CreateUObject(this, &AGwsAstronomyGameMode::SelectSubsolarView))
+			.OnPlayToggled(FOnGwsSubsolarPlayToggled::CreateUObject(this, &AGwsAstronomyGameMode::HandleSubsolarPlayToggle))
+			.OnReturn(FOnGwsSubsolarReturn::CreateUObject(this, &AGwsAstronomyGameMode::HandleReturn))
+			.OnToDiurnal(FOnGwsSubsolarToDiurnal::CreateUObject(this, &AGwsAstronomyGameMode::SwitchToDiurnal))
+			.OnViewDrag(FOnGwsAstroViewDrag::CreateUObject(this, &AGwsAstronomyGameMode::HandleViewDrag))
+			.OnViewPan(FOnGwsAstroViewPan::CreateUObject(this, &AGwsAstronomyGameMode::HandleViewPan))
+			.OnViewZoom(FOnGwsAstroViewZoom::CreateUObject(this, &AGwsAstronomyGameMode::HandleViewZoom));
+		if (GEngine && GEngine->GameViewport)
+		{
+			GEngine->GameViewport->AddViewportWidgetContent(SubsolarWidget.ToSharedRef());
+		}
+		bSubsolarMode = true;
+		CameraFocus = TargetCameraFocus = RevSunPos;
+		CameraYaw = TargetCameraYaw = 0.0f;
+		CameraPitch = TargetCameraPitch = -88.0f;
+		CameraDistance = TargetCameraDistance = 3900.0f;
+		UpdateCamera();
+		UpdateRevolution();
+		UE_LOG(LogTemp, Display, TEXT("GwsAstro READY mode=revolution earth=%d marker=%d ray=%d stage=%d hidden_static=%d"),
+			RevEarth ? 1 : 0, RevSubsolar ? 1 : 0, RevDirectRay ? 1 : 0,
+			RevOrbitActors.Num(), StaticDiurnalActors.Num());
+		return;
 	}
 
 	// Live overlay geometry on the same observation deck as the static demo.
@@ -141,7 +198,8 @@ void AGwsAstronomyGameMode::BeginPlay()
 		.OnViewDrag(FOnGwsAstroViewDrag::CreateUObject(this, &AGwsAstronomyGameMode::HandleViewDrag))
 		.OnViewPan(FOnGwsAstroViewPan::CreateUObject(this, &AGwsAstronomyGameMode::HandleViewPan))
 		.OnViewZoom(FOnGwsAstroViewZoom::CreateUObject(this, &AGwsAstronomyGameMode::HandleViewZoom))
-		.OnReturn(FOnGwsAstroReturn::CreateUObject(this, &AGwsAstronomyGameMode::HandleReturn));
+		.OnReturn(FOnGwsAstroReturn::CreateUObject(this, &AGwsAstronomyGameMode::HandleReturn))
+		.OnToSubsolar(FOnGwsAstroToSubsolar::CreateUObject(this, &AGwsAstronomyGameMode::SwitchToSubsolar));
 
 	if (GEngine && GEngine->GameViewport)
 	{
@@ -160,8 +218,541 @@ void AGwsAstronomyGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		GEngine->GameViewport->RemoveViewportWidgetContent(AstroWidget.ToSharedRef());
 	}
+	if (SubsolarWidget.IsValid() && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(SubsolarWidget.ToSharedRef());
+	}
 	AstroWidget.Reset();
+	SubsolarWidget.Reset();
 	Super::EndPlay(EndPlayReason);
+}
+
+void AGwsAstronomyGameMode::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	if (bSubsolarMode)
+	{
+		// Both bodies are alive: the sun spins on its axis and the earth turns
+		// on its tilted pole while travelling along the orbit.
+		if (RevSunMesh)
+		{
+			RevSunMesh->AddActorLocalRotation(FRotator(0.0f, DeltaSeconds * 6.0f, 0.0f));
+		}
+		if (RevEarth)
+		{
+			RevEarth->AddActorLocalRotation(FRotator(0.0f, DeltaSeconds * 9.0f, 0.0f));
+		}
+		if (bPlaying)
+		{
+			CurrentMonth += DeltaSeconds * 0.32f;
+			if (CurrentMonth > 15.0f)
+			{
+				CurrentMonth -= 12.0f;
+			}
+			if (SubsolarWidget.IsValid())
+			{
+				SubsolarWidget->SetMonth(CurrentMonth);
+			}
+			UpdateRevolution();
+		}
+		// Follow view keeps tracking the earth as it moves along the orbit.
+		if (CurrentView == 2)
+		{
+			bCameraTransition = true;
+		}
+	}
+
+	if (bCameraTransition)
+	{
+		CameraFocus = FMath::VInterpTo(CameraFocus, TargetCameraFocus, DeltaSeconds, 3.0f);
+		CameraYaw = FMath::FInterpTo(CameraYaw, TargetCameraYaw, DeltaSeconds, 3.0f);
+		CameraPitch = FMath::FInterpTo(CameraPitch, TargetCameraPitch, DeltaSeconds, 3.0f);
+		CameraDistance = FMath::FInterpTo(CameraDistance, TargetCameraDistance, DeltaSeconds, 3.0f);
+		UpdateCamera();
+		if (CurrentView != 2
+			&& FVector::Dist(CameraFocus, TargetCameraFocus) < 5.0f
+			&& FMath::Abs(CameraYaw - TargetCameraYaw) < 0.2f
+			&& FMath::Abs(CameraPitch - TargetCameraPitch) < 0.2f
+			&& FMath::Abs(CameraDistance - TargetCameraDistance) < 5.0f)
+		{
+			bCameraTransition = false;
+		}
+	}
+}
+
+/* ------------------------------------------------------- revolution mode -- */
+
+void AGwsAstronomyGameMode::CollectRevolutionActors()
+{
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		AActor* Actor = *It;
+		if (!Actor)
+		{
+			continue;
+		}
+
+		// Hide the original static observation deck while the moving stage is
+		// active: the sun-earth map then shows only bodies that actually move.
+		if (Actor->ActorHasTag(FName(TEXT("GwsSpecialFiller"))))
+		{
+			bool bRevolution = false;
+			bool bKeepVisible = false;
+			for (const FName& TagName : Actor->Tags)
+			{
+				const FString Tag = TagName.ToString();
+				if (Tag.StartsWith(TEXT("rev-")))
+				{
+					bRevolution = true;
+				}
+				if (Tag == TEXT("sun-light") || Tag == TEXT("skylight") || Tag == TEXT("player-start"))
+				{
+					bKeepVisible = true;
+				}
+			}
+			if (!bRevolution && !bKeepVisible)
+			{
+				StaticDiurnalActors.Add(Actor);
+			}
+		}
+
+		if (Actor->ActorHasTag(FName(TEXT("sun-light"))))
+		{
+			SunLight = Cast<ADirectionalLight>(Actor);
+		}
+
+		for (const FName& TagName : Actor->Tags)
+		{
+			const FString Tag = TagName.ToString();
+			if (!Tag.StartsWith(TEXT("rev-")))
+			{
+				continue;
+			}
+			if (Tag == TEXT("rev-earth"))
+			{
+				RevEarth = Cast<AStaticMeshActor>(Actor);
+			}
+			else if (Tag == TEXT("rev-sun"))
+			{
+				RevSunMesh = Cast<AStaticMeshActor>(Actor);
+			}
+			else if (Tag == TEXT("rev-orbit-tracer"))
+			{
+				RevOrbitTracer = Cast<AStaticMeshActor>(Actor);
+			}
+			else if (Tag == TEXT("rev-subsolar-sign"))
+			{
+				RevSubsolarSign = Cast<ATextRenderActor>(Actor);
+			}
+			else if (Tag == TEXT("rev-subsolar"))
+			{
+				RevSubsolar = Cast<AStaticMeshActor>(Actor);
+				RevSubsolarActors.Add(Actor);
+			}
+			else if (Tag == TEXT("rev-direct-ray") || Tag == TEXT("rev-subsolar-sign"))
+			{
+				RevSubsolarActors.Add(Actor);
+			}
+			else if (Tag == TEXT("rev-earth-axis"))
+			{
+				RevAxisActors.Add(Actor);
+			}
+			else if (Tag == TEXT("rev-obliquity"))
+			{
+				RevAxisActors.Add(Actor);
+			}
+			else if (Tag.StartsWith(TEXT("rev-orbit-")) || Tag.StartsWith(TEXT("rev-ecliptic-"))
+				|| Tag.StartsWith(TEXT("rev-equator-")))
+			{
+				RevOrbitActors.Add(Actor);
+			}
+			else if (Tag.StartsWith(TEXT("rev-term-")))
+			{
+				RevTermActors.Add(Actor);
+			}
+			else if (Tag.StartsWith(TEXT("rev-graticule-")) || Tag.StartsWith(TEXT("rev-meridian-"))
+				|| Tag.StartsWith(TEXT("rev-label-")))
+			{
+				RevGraticuleActors.Add(Actor);
+			}
+		}
+	}
+
+	// Graticule, surface labels and the axis are children of the earth so the
+	// whole globe rig travels with it. KeepWorldTransform preserves the exact
+	// positions authored by the scene script.
+	if (RevEarth)
+	{
+		for (AActor* Actor : RevGraticuleActors)
+		{
+			if (Actor)
+			{
+				Actor->AttachToActor(RevEarth, FAttachmentTransformRules::KeepWorldTransform);
+			}
+		}
+		for (AActor* Actor : RevAxisActors)
+		{
+			if (Actor && Actor->ActorHasTag(FName(TEXT("rev-earth-axis"))))
+			{
+				Actor->AttachToActor(RevEarth, FAttachmentTransformRules::KeepWorldTransform);
+			}
+		}
+	}
+}
+
+FString AGwsAstronomyGameMode::SeasonNameForMonth(float Month)
+{
+	if (Month >= 3.0f && Month < 6.0f)
+	{
+		return TEXT("SPRING / 春");
+	}
+	if (Month >= 6.0f && Month < 9.0f)
+	{
+		return TEXT("SUMMER / 夏");
+	}
+	if (Month >= 9.0f && Month < 12.0f)
+	{
+		return TEXT("AUTUMN / 秋");
+	}
+	return TEXT("WINTER / 冬");
+}
+
+FString AGwsAstronomyGameMode::SolarTermForMonth(float Month)
+{
+	const float Wrapped = Month > 12.0f ? Month - 12.0f : Month;
+	if (FMath::Abs(Wrapped - 3.0f) < 0.08f)
+	{
+		return TEXT("SPRING EQUINOX / 春分");
+	}
+	if (FMath::Abs(Wrapped - 6.0f) < 0.08f)
+	{
+		return TEXT("SUMMER SOLSTICE / 夏至");
+	}
+	if (FMath::Abs(Wrapped - 9.0f) < 0.08f)
+	{
+		return TEXT("AUTUMN EQUINOX / 秋分");
+	}
+	if (FMath::Abs(Wrapped - 12.0f) < 0.08f)
+	{
+		return TEXT("WINTER SOLSTICE / 冬至");
+	}
+	return TEXT("BETWEEN TERMS / 节气之间");
+}
+
+void AGwsAstronomyGameMode::UpdateRevolution()
+{
+	if (!SubsolarWidget.IsValid())
+	{
+		return;
+	}
+
+	// Elliptic orbit: 3=spring equinox, 6=summer solstice, 9=autumn, 12=winter.
+	const double Phase = (CurrentMonth - 3.0) / 12.0 * 2.0 * PI;
+	const FVector EarthPos(
+		RevSunX + RevOrbitA * FMath::Cos(Phase),
+		RevSunY - RevOrbitB * FMath::Sin(Phase),
+		RevSunZ);
+	if (RevEarth)
+	{
+		RevEarth->SetActorLocation(EarthPos);
+	}
+
+	const FVector SunDirection = (RevSunPos - EarthPos).GetSafeNormal();
+
+	// The earth's roll is -23.44 deg, so its pole (local +Z) points +Y.
+	const double TiltRad = FMath::DegreesToRadians(AxialTiltDeg);
+	const FVector PoleAxis(0.0, FMath::Sin(TiltRad), FMath::Cos(TiltRad));
+
+	// Official date conversion + the project astronomy library give the
+	// published declination. Building the marker direction from that same
+	// value keeps the red marker and the on-screen readout in exact agreement.
+	const int32 DayOfYear = 80 + FMath::RoundToInt((CurrentMonth - 3.0) * 365.0 / 12.0);
+	const FDateTime Date = FDateTime(2025, 1, 1) + FTimespan::FromDays(DayOfYear - 1);
+	const double Declination = GwsAstronomy::ComputeSolarDeclinationDeg(
+		GwsAstronomy::JulianDateFromUtc(Date));
+	const double DeclinationRad = FMath::DegreesToRadians(Declination);
+	const FVector EquatorProjection = (SunDirection
+		- PoleAxis * FVector::DotProduct(SunDirection, PoleAxis)).GetSafeNormal();
+	const FVector SubsolarDirection = (EquatorProjection * FMath::Cos(DeclinationRad)
+		+ PoleAxis * FMath::Sin(DeclinationRad)).GetSafeNormal();
+	const FVector SubsolarPos = EarthPos + SubsolarDirection * (RevEarthRadius + 4.0);
+	if (RevSubsolar)
+	{
+		RevSubsolar->SetActorLocation(SubsolarPos);
+	}
+	ApplyBeam(RevDirectRay, RevSunPos, SubsolarPos, 0.11f);
+
+	// Light ray travels along the actor's -X, so aim +X from the earth toward
+	// the sun: the hemisphere FACING the sun is lit, the far side is dark.
+	if (SunLight)
+	{
+		// Directional light shines along its local -X. Point +X from earth to
+		// sun, so the ray travels sun->earth and lights the sunward hemisphere.
+		const FVector EarthToSun = (RevSunPos - EarthPos).GetSafeNormal();
+		SunLight->SetActorRotation(FRotationMatrix::MakeFromX(EarthToSun).Rotator());
+		const FVector LightTravel = SunLight->GetActorForwardVector() * -1.0;
+		const FVector SunToEarth = (EarthPos - RevSunPos).GetSafeNormal();
+		const float Alignment = FVector::DotProduct(LightTravel, SunToEarth);
+		UE_LOG(LogTemp, Display, TEXT("GwsAstro LIGHT travel_to_sun=%.3f (want +1.0 = sunward face lit)"), Alignment);
+	}
+	if (RevOrbitTracer)
+	{
+		RevOrbitTracer->SetActorLocation(EarthPos);
+	}
+	if (RevSubsolarSign)
+	{
+		RevSubsolarSign->SetActorLocation(SubsolarPos + FVector(-120.0, -220.0, 150.0));
+	}
+
+	const double MarkerLatitude = FMath::RadiansToDegrees(FMath::Asin(
+		FMath::Clamp(FVector::DotProduct(SubsolarDirection, PoleAxis), -1.0, 1.0)));
+
+	const FString SubsolarText = Declination > 0.05
+		? FString::Printf(TEXT("N %.2f deg (sunward)"), Declination)
+		: (Declination < -0.05 ? FString::Printf(TEXT("S %.2f deg (sunward)"), -Declination)
+			: TEXT("EQUATOR 0.00 deg"));
+
+	FGwsSubsolarReadout Readout;
+	Readout.MonthText = FString::Printf(TEXT("%02d / 12  D%03d"),
+		CurrentMonth > 12.0f ? FMath::RoundToInt(CurrentMonth) - 12 : FMath::RoundToInt(CurrentMonth),
+		DayOfYear);
+	Readout.TermText = SolarTermForMonth(CurrentMonth);
+	Readout.SeasonText = SeasonNameForMonth(CurrentMonth);
+	Readout.SubsolarText = SubsolarText;
+	Readout.DistanceText = FString::Printf(TEXT("%.3f AU (demo ellipse)"),
+		RevEarth ? FVector::Dist(RevSunPos, EarthPos) / ((RevOrbitA + RevOrbitB) * 0.5) : 1.0);
+	Readout.SpeedText = FString::Printf(TEXT("%.2f x mean (Kepler II)"),
+		((RevOrbitA + RevOrbitB) * 0.5) / FMath::Max(1.0, FVector::Dist(RevSunPos, EarthPos)));
+	SubsolarWidget->SetReadout(Readout);
+
+	if (CurrentView == 2)
+	{
+		TargetCameraFocus = EarthPos;
+	}
+
+	UE_LOG(LogTemp, Display, TEXT("GwsAstro REV month=%.2f decl=%.2f marker_lat=%.2f earth=(%.0f,%.0f,%.0f) marker=%d"),
+		CurrentMonth, Declination, MarkerLatitude, EarthPos.X, EarthPos.Y, EarthPos.Z, RevSubsolar ? 1 : 0);
+}
+
+void AGwsAstronomyGameMode::HandleSubsolarMonth(float Month)
+{
+	CurrentMonth = Month;
+	UpdateRevolution();
+}
+
+void AGwsAstronomyGameMode::HandleSubsolarLayer(int32 LayerId, bool bVisible)
+{
+	const TArray<TObjectPtr<AActor>>* Groups[] = {
+		&RevOrbitActors, &RevAxisActors, &RevSubsolarActors, &RevTermActors, &RevGraticuleActors
+	};
+	if (LayerId < 0 || LayerId >= 5)
+	{
+		return;
+	}
+	for (AActor* Actor : *Groups[LayerId])
+	{
+		if (Actor)
+		{
+			Actor->SetActorHiddenInGame(!bVisible);
+		}
+	}
+}
+
+void AGwsAstronomyGameMode::HandleSubsolarPlayToggle()
+{
+	bPlaying = !bPlaying;
+	if (SubsolarWidget.IsValid())
+	{
+		SubsolarWidget->SetPlaying(bPlaying);
+	}
+}
+
+void AGwsAstronomyGameMode::SelectSubsolarView(int32 ViewId)
+{
+	CurrentView = ViewId;
+	switch (ViewId)
+	{
+	case 0: // Top-down on the orbital plane.
+		TargetCameraFocus = RevSunPos;
+		TargetCameraYaw = 0.0f;
+		TargetCameraPitch = -88.0f;
+		TargetCameraDistance = 3900.0f;
+		break;
+	case 1: // Side view of the obliquity rings.
+		TargetCameraFocus = RevSunPos;
+		TargetCameraYaw = -90.0f;
+		TargetCameraPitch = -6.0f;
+		TargetCameraDistance = 4600.0f;
+		break;
+	case 2: // Follow the earth along its orbit.
+	default:
+		TargetCameraFocus = RevEarth ? RevEarth->GetActorLocation() : RevSunPos;
+		TargetCameraYaw = -35.0f;
+		TargetCameraPitch = -16.0f;
+		TargetCameraDistance = 1250.0f;
+		break;
+	}
+	bCameraTransition = true;
+}
+
+void AGwsAstronomyGameMode::SwitchToSubsolar()
+{
+	if (!bSunEarthLevel || bSubsolarMode)
+	{
+		return;
+	}
+	if (AstroWidget.IsValid() && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(AstroWidget.ToSharedRef());
+	}
+	if (!SubsolarWidget.IsValid())
+	{
+		SubsolarWidget = SNew(SGwsSubsolarWidget)
+			.OnMonthChanged(FOnGwsSubsolarMonthChanged::CreateUObject(this, &AGwsAstronomyGameMode::HandleSubsolarMonth))
+			.OnLayerChanged(FOnGwsSubsolarLayerChanged::CreateUObject(this, &AGwsAstronomyGameMode::HandleSubsolarLayer))
+			.OnViewSelected(FOnGwsSubsolarViewSelected::CreateUObject(this, &AGwsAstronomyGameMode::SelectSubsolarView))
+			.OnPlayToggled(FOnGwsSubsolarPlayToggled::CreateUObject(this, &AGwsAstronomyGameMode::HandleSubsolarPlayToggle))
+			.OnReturn(FOnGwsSubsolarReturn::CreateUObject(this, &AGwsAstronomyGameMode::HandleReturn))
+			.OnToDiurnal(FOnGwsSubsolarToDiurnal::CreateUObject(this, &AGwsAstronomyGameMode::SwitchToDiurnal))
+			.OnViewDrag(FOnGwsAstroViewDrag::CreateUObject(this, &AGwsAstronomyGameMode::HandleViewDrag))
+			.OnViewPan(FOnGwsAstroViewPan::CreateUObject(this, &AGwsAstronomyGameMode::HandleViewPan))
+			.OnViewZoom(FOnGwsAstroViewZoom::CreateUObject(this, &AGwsAstronomyGameMode::HandleViewZoom));
+	}
+	if (GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->AddViewportWidgetContent(SubsolarWidget.ToSharedRef());
+	}
+	bSubsolarMode = true;
+	for (AActor* Actor : StaticDiurnalActors)
+	{
+		if (Actor)
+		{
+			Actor->SetActorHiddenInGame(true);
+		}
+	}
+	for (AActor* Actor : RevOrbitActors)
+	{
+		if (Actor)
+		{
+			Actor->SetActorHiddenInGame(false);
+		}
+	}
+	for (AActor* Actor : RevGraticuleActors)
+	{
+		if (Actor)
+		{
+			Actor->SetActorHiddenInGame(false);
+		}
+	}
+	for (AActor* Actor : RevAxisActors)
+	{
+		if (Actor)
+		{
+			Actor->SetActorHiddenInGame(false);
+		}
+	}
+	for (AActor* Actor : RevTermActors)
+	{
+		if (Actor)
+		{
+			Actor->SetActorHiddenInGame(false);
+		}
+	}
+	if (RevEarth)
+	{
+		RevEarth->SetActorHiddenInGame(false);
+	}
+	if (RevSunMesh)
+	{
+		RevSunMesh->SetActorHiddenInGame(false);
+	}
+	UpdateRevolution();
+	SelectSubsolarView(0);
+}
+
+void AGwsAstronomyGameMode::SwitchToDiurnal()
+{
+	if (!bSubsolarMode)
+	{
+		return;
+	}
+	if (SubsolarWidget.IsValid() && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(SubsolarWidget.ToSharedRef());
+	}
+	if (!AstroWidget.IsValid())
+	{
+		AstroWidget = SNew(SGwsAstronomyWidget)
+			.OnParamsChanged(FOnGwsAstroParamsChanged::CreateUObject(this, &AGwsAstronomyGameMode::HandleParamsChanged))
+			.OnViewDrag(FOnGwsAstroViewDrag::CreateUObject(this, &AGwsAstronomyGameMode::HandleViewDrag))
+			.OnViewPan(FOnGwsAstroViewPan::CreateUObject(this, &AGwsAstronomyGameMode::HandleViewPan))
+			.OnViewZoom(FOnGwsAstroViewZoom::CreateUObject(this, &AGwsAstronomyGameMode::HandleViewZoom))
+			.OnReturn(FOnGwsAstroReturn::CreateUObject(this, &AGwsAstronomyGameMode::HandleReturn))
+			.OnToSubsolar(FOnGwsAstroToSubsolar::CreateUObject(this, &AGwsAstronomyGameMode::SwitchToSubsolar));
+	}
+	if (GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->AddViewportWidgetContent(AstroWidget.ToSharedRef());
+	}
+	bSubsolarMode = false;
+	CurrentView = -1;
+	for (AActor* Actor : StaticDiurnalActors)
+	{
+		if (Actor)
+		{
+			Actor->SetActorHiddenInGame(false);
+		}
+	}
+	for (AActor* Actor : RevOrbitActors)
+	{
+		if (Actor)
+		{
+			Actor->SetActorHiddenInGame(true);
+		}
+	}
+	for (AActor* Actor : RevSubsolarActors)
+	{
+		if (Actor)
+		{
+			Actor->SetActorHiddenInGame(true);
+		}
+	}
+	for (AActor* Actor : RevGraticuleActors)
+	{
+		if (Actor)
+		{
+			Actor->SetActorHiddenInGame(true);
+		}
+	}
+	for (AActor* Actor : RevAxisActors)
+	{
+		if (Actor)
+		{
+			Actor->SetActorHiddenInGame(true);
+		}
+	}
+	for (AActor* Actor : RevTermActors)
+	{
+		if (Actor)
+		{
+			Actor->SetActorHiddenInGame(true);
+		}
+	}
+	if (RevEarth)
+	{
+		RevEarth->SetActorHiddenInGame(true);
+	}
+	if (RevSunMesh)
+	{
+		RevSunMesh->SetActorHiddenInGame(true);
+	}
+	TargetCameraFocus = FVector(0.0, 0.0, EarthCenterZ);
+	TargetCameraYaw = -35.0f;
+	TargetCameraPitch = -18.0f;
+	TargetCameraDistance = 2600.0f;
+	bCameraTransition = true;
+	HandleParamsChanged(CurrentLatitude, CurrentDay, CurrentHour);
 }
 
 void AGwsAstronomyGameMode::UpdateCamera() const
@@ -177,13 +768,18 @@ void AGwsAstronomyGameMode::UpdateCamera() const
 
 void AGwsAstronomyGameMode::HandleViewDrag(float DeltaYaw, float DeltaPitch)
 {
+	// Manual drag overrides the scripted top / side / follow transition.
+	bCameraTransition = false;
+	CurrentView = -1;
 	CameraYaw = FRotator::NormalizeAxis(CameraYaw + DeltaYaw);
-	CameraPitch = FMath::Clamp(CameraPitch + DeltaPitch, -80.0f, 80.0f);
+	CameraPitch = FMath::Clamp(CameraPitch + DeltaPitch, -89.0f, 89.0f);
 	UpdateCamera();
 }
 
 void AGwsAstronomyGameMode::HandleViewPan(float DeltaX, float DeltaY)
 {
+	bCameraTransition = false;
+	CurrentView = -1;
 	const FRotator ViewRotation(CameraPitch, CameraYaw, 0.0f);
 	const FRotationMatrix Axes(ViewRotation);
 	const FVector Right = Axes.GetUnitAxis(EAxis::Y);
@@ -195,7 +791,8 @@ void AGwsAstronomyGameMode::HandleViewPan(float DeltaX, float DeltaY)
 
 void AGwsAstronomyGameMode::HandleViewZoom(float DeltaDistance)
 {
-	CameraDistance = FMath::Clamp(CameraDistance + DeltaDistance, 700.0f, 9000.0f);
+	bCameraTransition = false;
+	CameraDistance = FMath::Clamp(CameraDistance + DeltaDistance, 400.0f, 12000.0f);
 	UpdateCamera();
 }
 

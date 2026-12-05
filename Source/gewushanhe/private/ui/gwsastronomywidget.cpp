@@ -30,6 +30,7 @@ void SGwsAstronomyWidget::Construct(const FArguments& InArgs)
 	OnViewPan = InArgs._OnViewPan;
 	OnViewZoom = InArgs._OnViewZoom;
 	OnReturn = InArgs._OnReturn;
+	OnToSubsolar = InArgs._OnToSubsolar;
 
 	const FSlateColor PanelText(FLinearColor(0.86f, 0.92f, 0.98f, 1.0f));
 	const FSlateColor LabelText(FLinearColor(0.72f, 0.86f, 1.00f, 1.0f));
@@ -155,6 +156,20 @@ void SGwsAstronomyWidget::Construct(const FArguments& InArgs)
 						.Text(FText::FromString(TEXT("左键拖动旋转 / RIGHT-DRAG PAN / WHEEL ZOOM")))
 						.Font(FCoreStyle::GetDefaultFontStyle("Regular", 12))
 						.ColorAndOpacity(FSlateColor(FLinearColor(0.60f, 0.72f, 0.84f, 1.0f)))
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 6.0f))
+					[
+						SNew(SButton)
+						.OnClicked_Lambda([this]() -> FReply
+						{
+							OnToSubsolar.ExecuteIfBound();
+							return FReply::Handled();
+						})
+						[
+							SNew(STextBlock)
+							.Text(FText::FromString(TEXT("公转直射点 / SUBSOLAR MODE")))
+							.ColorAndOpacity(PanelText)
+						]
 					]
 					+ SVerticalBox::Slot().AutoHeight()
 					[
