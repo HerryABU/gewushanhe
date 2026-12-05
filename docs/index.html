@@ -93,7 +93,7 @@ footer { margin-top: 54px; padding-top: 18px; border-top: 1px solid var(--line);
   <div class="grid worlds">
 <div class="card"><h3>外世界 <span class="slug">outer-world</span></h3><div class="slug">outer · geo=none</div><p>现实世界外壳，仅站点，不参与地理仿真</p><p class="path">关卡：/Game/world/outer-world/sites/entry/entry</p><span class="badge on">启用</span></div>
 <div class="card"><h3>下世界 <span class="slug">lower-world</span></h3><div class="slug">lower · geo=earth</div><p>核心探索：动物卡、49 传送门、真实地球锚定</p><p class="path">关卡：/Game/world/lower-world/asia/bamboo-forest/valley-stream/valley-stream</p><span class="badge on">启用</span></div>
-<div class="card"><h3>中世界 <span class="slug">middle-world</span></h3><div class="slug">middle · geo=earth</div><p>城市 + 物理/化学实验室，中转与知识玩法</p><p class="path">关卡：/Game/world/middle-world/workshop-city/old-town/old-town</p><span class="badge on">启用</span></div>
+<div class="card"><h3>中世界 <span class="slug">middle-world</span></h3><div class="slug">middle · geo=earth</div><p>城市 + 物理/化学实验室，中转与知识玩法</p><p class="path">关卡：/Game/world/middle-world/archive-city/old-town/old-town</p><span class="badge on">启用</span></div>
 <div class="card"><h3>上世界 <span class="slug">upper-world</span></h3><div class="slug">upper · geo=fictional</div><p>按城划分的意象城市，城际门互通</p><p class="path">关卡：/Game/world/upper-world/poetry-city/hall-of-poetry/hall-of-poetry</p><span class="badge on">启用</span></div>
 <div class="card disabled"><h3>超世界 <span class="slug">meta-world</span></h3><div class="slug">meta · geo=none</div><p>预留槽位，本期不实现</p><p class="path">关卡：—</p><span class="badge ">预留 / 未启用</span></div>
   </div>
@@ -133,6 +133,9 @@ footer { margin-top: 54px; padding-top: 18px; border-top: 1px solid var(--line);
 <tr><td><code>outer-world</code></td><td><code>entry</code></td><td><code>/Game/world/outer-world/sites/entry/entry</code></td><td><code>lower-world / shanhe-scroll</code></td></tr>
 <tr><td><code>lower-world</code></td><td><code>shanhe-scroll</code></td><td><code>/Game/world/lower-world/asia/bamboo-forest/valley-stream/valley-stream</code></td><td><code>lower-world / shanhe-scroll</code></td></tr>
 <tr><td><code>middle-world</code></td><td><code>gate-from-lower</code></td><td><code>/Game/world/middle-world/workshop-city/old-town/old-town</code></td><td><code>middle-world / gate-from-lower</code></td></tr>
+<tr><td><code>middle-world</code></td><td><code>lab-physics</code></td><td><code>/Game/world/middle-world/workshop-city/lab/physics/physics</code></td><td><code>middle-world / lab-physics</code></td></tr>
+<tr><td><code>middle-world</code></td><td><code>lab-chemistry</code></td><td><code>/Game/world/middle-world/workshop-city/lab/chemistry/chemistry</code></td><td><code>middle-world / lab-chemistry</code></td></tr>
+<tr><td><code>middle-world</code></td><td><code>archive-gate</code></td><td><code>/Game/world/middle-world/archive-city/old-town/old-town</code></td><td><code>middle-world / archive-gate</code></td></tr>
 <tr><td><code>upper-world</code></td><td><code>city-gate-poetry</code></td><td><code>/Game/world/upper-world/poetry-city/hall-of-poetry/hall-of-poetry</code></td><td><code>upper-world / city-gate-poetry</code></td></tr>
       </tbody>
     </table>
@@ -160,6 +163,7 @@ footer { margin-top: 54px; padding-top: 18px; border-top: 1px solid var(--line);
 │   ├── loading/gwszoneloadingsubsystem.h
 │   ├── portal/gwsdoorcoresubsystem.h
 │   ├── ui/gwsentrygamemode.h
+│   ├── ui/gwsentrypage.h
 │   ├── world/gwsworldregistry.h
 │   └── world/gwsworldroutersubsystem.h
 ├── private/
@@ -177,6 +181,7 @@ footer { margin-top: 54px; padding-top: 18px; border-top: 1px solid var(--line);
 │   ├── portal/gwsdoorcoresubsystem.cpp
 │   ├── tests/gwsautomationtests.cpp
 │   ├── ui/gwsentrygamemode.cpp
+│   ├── ui/gwsentrypage.cpp
 │   ├── ui/gwsentrywidget.cpp
 │   ├── ui/gwsentrywidget.h
 │   ├── world/gwsworldregistry.cpp
@@ -195,10 +200,12 @@ Content/world/world-registry/*.json</code></pre></div>
 <li class="done">门核心、UTC+儒略日时间系统、地理仿真只读接口</li>
 <li class="done">天文实现：开普勒方程、太阳赤纬/时差/折射、柯本气候、季风、潮汐</li>
 <li class="done">实验室确定性求解器：固定步长时钟、电路、力学、仪表量化</li>
-<li class="done">邻接区段预加载、命名 CI 门禁、11 项 Automation 测试</li>
-<li class="done">外世界入口关卡 entry.umap + Slate 入口界面（世界层级导览 / 三站点 / 进入山河）</li>
+<li class="done">邻接区段预加载、命名 CI 门禁、12 项 Automation 测试</li>
+<li class="done">7 个入口关卡：外世界、下世界落点、中世界工造城/物理/化学/藏书城、上世界诗词城</li>
+<li class="done">数据驱动入口页 entry-pages.json：通用 Slate 卡片页 + 世界导航，全部走世界路由器</li>
+<li class="done">中世界入口页填充：工造城旧城、物理实验室、化学实验室、城际门藏书城</li>
 <li class="done">Python 程序化建模 PoC：Geometry Scripting 生成 resistor-box.uasset</li></ul></div>
-    <div class="card"><h3>待填充</h3><ul><li class="todo">入口页美术化：把 Slate 骨架替换为 UMG 设计器资产与中式奇幻视觉</li>
+    <div class="card"><h3>待填充</h3><ul><li class="todo">入口页美术化：把 Slate 卡片页替换为 UMG 设计器资产与中式奇幻视觉</li>
 <li class="todo">外世界三个站点（书房 / 藏书阁 / 博物馆）的实体内容</li>
 <li class="todo">关卡与美术资产：地形、城市、实验室器材、粒子</li>
 <li class="todo">动物行为、科普词条与本地化 String Table</li>
@@ -233,7 +240,7 @@ UnrealEditor.exe gewushanhe.uproject</code></pre>
     <li class="todo">headless 自动化测试需加 <code>-NoZenAutoLaunch</code>，否则 ZenServer 启动失败会卡住。</li>
   </ul></div>
 
-  <footer>生成时间 2026-12-05 17:00 · 数据源：world-index.json / world-map-entry.json / portal-index.json / Source 目录扫描<br>
+  <footer>生成时间 2026-12-05 17:23 · 数据源：world-index.json / world-map-entry.json / portal-index.json / Source 目录扫描<br>
     修改数据后运行 <code>python tools/scripts/gen-overview.py</code> 重新生成本页。</footer>
 </div>
 </body>

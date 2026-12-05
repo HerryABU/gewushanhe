@@ -5,7 +5,9 @@
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
+#include "Widgets/SBoxPanel.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Layout/SSeparator.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -17,34 +19,43 @@ namespace
 	const FLinearColor DimColor(0.72f, 0.68f, 0.59f, 1.0f);
 	const FLinearColor CinnabarColor(0.77f, 0.28f, 0.23f, 1.0f);
 	const FLinearColor GoldColor(0.79f, 0.63f, 0.35f, 1.0f);
+	const FLinearColor CardColor(0.13f, 0.15f, 0.17f, 1.0f);
 
 	FSlateFontInfo Font(int32 Size, bool bBold = false)
 	{
 		return FCoreStyle::GetDefaultFontStyle(bBold ? TEXT("Bold") : TEXT("Regular"), Size);
 	}
 
-	TSharedRef<SWidget> Title(const FText& Text, int32 Size, const FLinearColor& Color)
+	TSharedRef<SWidget> Label(const FText& Text, int32 Size, const FLinearColor& Color, bool bBold = false)
 	{
 		return SNew(STextBlock)
 			.Text(Text)
-			.Font(Font(Size, Size >= 18))
-			.ColorAndOpacity(FSlateColor(Color));
+			.Font(Font(Size, bBold || Size >= 18))
+			.ColorAndOpacity(FSlateColor(Color))
+			.AutoWrapText(true);
 	}
 
-	TSharedRef<SWidget> ActionButton(const FText& Label, const FOnGwsEntryAction& OnAction, FName ActionId)
+	TSharedRef<SWidget> CardButton(const FGwsEntryCard& Card, const FOnGwsEntryAction& OnAction, bool bCompact)
 	{
+		const FName ActionId = Card.ActionId;
+		const FString Detail = Card.Detail;
+		const bool bIsWorld = Card.Kind == TEXT("world");
+
 		return SNew(SButton)
 			.OnClicked_Lambda([OnAction, ActionId]() -> FReply
 			{
 				OnAction.ExecuteIfBound(ActionId);
 				return FReply::Handled();
 			})
-			.ContentPadding(FMargin(14, 8))
+			.ButtonColorAndOpacity(FSlateColor(bIsWorld ? CinnabarColor : CardColor))
+			.ContentPadding(bCompact ? FMargin(10, 6) : FMargin(14, 10))
+			.ToolTipText(FText::FromString(Detail))
 			[
-				SNew(STextBlock)
-					.Text(Label)
-					.Font(Font(14))
-					.ColorAndOpacity(FSlateColor(PaperColor))
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()
+					[ Label(FText::FromString(Card.Label), bCompact ? 13 : 15, PaperColor, !bCompact) ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 3, 0, 0)
+					[ Label(FText::FromString(Detail), 11, bCompact ? DimColor : GoldColor) ]
 			];
 	}
 }
@@ -53,64 +64,87 @@ void SGwsEntryWidget::Construct(const FArguments& InArgs)
 {
 	OnAction = InArgs._OnAction;
 
-	TSharedRef<SVerticalBox> WorldColumn = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight() [ Title(LOCTEXT("WorldHeading", "世界层级"), 18, GoldColor) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 0)
-			[ Title(LOCTEXT("WorldOuter", "外世界 · 现实世界外壳（入口/站点）"), 14, PaperColor) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(18, 2, 0, 0)
-			[ Title(LOCTEXT("WorldInner", "内世界 · 由世界路由器统一切换"), 13, DimColor) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(34, 2, 0, 0)
-			[ Title(LOCTEXT("WorldLower", "下世界 · 核心探索 / 动物卡 / 49 传送门"), 13, PaperColor) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(34, 2, 0, 0)
-			[ Title(LOCTEXT("WorldMiddle", "中世界 · 城 + 物理/化学实验室"), 13, PaperColor) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(34, 2, 0, 0)
-			[ Title(LOCTEXT("WorldUpper", "上世界 · 意象城市，城际门互通"), 13, PaperColor) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(34, 2, 0, 0)
-			[ Title(LOCTEXT("WorldMeta", "超世界 · 预留槽位（本期不实现）"), 13, DimColor) ];
+	TitleText = SNew(STextBlock).Text(LOCTEXT("Untitled", "格物山河")).Font(Font(30, true)).ColorAndOpacity(FSlateColor(PaperColor));
+	SubtitleText = SNew(STextBlock).Text(LOCTEXT("NoSubtitle", "外世界入口")).Font(Font(13)).ColorAndOpacity(FSlateColor(CinnabarColor));
+	FooterText = SNew(STextBlock).Text(FText::GetEmpty()).Font(Font(12)).ColorAndOpacity(FSlateColor(DimColor)).AutoWrapText(true);
+	StatusText = SNew(STextBlock).Text(LOCTEXT("Ready", "选择世界或入口卡片。")).Font(Font(12)).ColorAndOpacity(FSlateColor(DimColor)).AutoWrapText(true);
 
-	TSharedRef<SVerticalBox> SiteColumn = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight() [ Title(LOCTEXT("SiteHeading", "外世界站点"), 18, GoldColor) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 0)
-			[ ActionButton(LOCTEXT("SiteStudy", "书房 · 山河卷悬挂处"), OnAction, FName("site.home-study")) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 0)
-			[ ActionButton(LOCTEXT("SiteLibrary", "藏书阁 · 图鉴与科普"), OnAction, FName("site.library")) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 0)
-			[ ActionButton(LOCTEXT("SiteMuseum", "博物馆 · 收藏与叙事"), OnAction, FName("site.museum")) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0, 18, 0, 0)
-			[ Title(LOCTEXT("GateHint", "门系统：entry / shanhe-scroll / gate / city-gate / portal / anchor"), 12, DimColor) ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0, 14, 0, 0)
-			[ ActionButton(LOCTEXT("Enter", "进入山河（默认落下世界）"), OnAction, FName("enter")) ];
-
-	StatusText = SNew(STextBlock)
-		.Text(LOCTEXT("Ready", "项目入口：外世界 entry。山河卷只是下世界的入口道具，不是项目入口。"))
-		.Font(Font(12))
-		.ColorAndOpacity(FSlateColor(DimColor))
-		.AutoWrapText(true);
+	NavBox = SNew(SVerticalBox);
+	CardBox = SNew(SVerticalBox);
 
 	ChildSlot
 	[
 		SNew(SBorder)
 			.BorderImage(FCoreStyle::Get().GetBrush("ToolPanel.GroupBorder"))
-			.Padding(28)
+			.Padding(26)
 			[
 				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()
-					[ Title(LOCTEXT("Title", "格物山河"), 30, PaperColor) ]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 0)
-					[ Title(LOCTEXT("Subtitle", "REALM OF OBSERVATION · 外世界入口"), 13, CinnabarColor) ]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0, 16, 0, 8)
-					[ SNew(SSeparator) ]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 0)
+				+ SVerticalBox::Slot().AutoHeight() [ TitleText.ToSharedRef() ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 0) [ SubtitleText.ToSharedRef() ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 14, 0, 8) [ SNew(SSeparator) ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 0) [ NavBox.ToSharedRef() ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 14, 0, 6) [ SNew(SSeparator) ]
+				+ SVerticalBox::Slot().FillHeight(1.0f).Padding(0, 4, 0, 0)
 					[
-						SNew(SHorizontalBox)
-						+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(0, 0, 20, 0) [ WorldColumn ]
-						+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(20, 0, 0, 0) [ SiteColumn ]
+						SNew(SScrollBox)
+						+ SScrollBox::Slot() [ CardBox.ToSharedRef() ]
 					]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0, 20, 0, 0)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 0)
+					[ Label(LOCTEXT("CardHint", "卡片说明来自 entry-pages.json；红灯卡片走世界路由器。"), 11, DimColor) ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 0) [ FooterText.ToSharedRef() ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 0)
 					[ SNew(SBorder).Padding(10).BorderImage(FCoreStyle::Get().GetBrush("ToolPanel.DarkGroupBorder"))
 						[ StatusText.ToSharedRef() ] ]
 			]
 	];
+}
+
+TSharedRef<SWidget> SGwsEntryWidget::BuildNavRow(const FGwsEntryPage& Page)
+{
+	TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
+	if (Page.NavCards.IsEmpty())
+	{
+		return Box;
+	}
+
+	TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
+	for (const FGwsEntryCard& Card : Page.NavCards)
+	{
+		Row->AddSlot().AutoWidth().Padding(0, 0, 8, 0)
+		[
+			CardButton(Card, OnAction, true)
+		];
+	}
+	Box->AddSlot().AutoHeight() [ Label(LOCTEXT("NavHeading", "世界导航（门系统）"), 14, GoldColor, true) ];
+	Box->AddSlot().AutoHeight().Padding(0, 6, 0, 0) [ Row ];
+	return Box;
+}
+
+TSharedRef<SWidget> SGwsEntryWidget::BuildCardGrid(const FGwsEntryPage& Page)
+{
+	TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
+	for (const FGwsEntryCard& Card : Page.Cards)
+	{
+		Box->AddSlot().AutoHeight().Padding(0, 0, 0, 8)
+		[
+			CardButton(Card, OnAction, false)
+		];
+	}
+	return Box;
+}
+
+void SGwsEntryWidget::SetPage(const FGwsEntryPage& Page)
+{
+	TitleText->SetText(FText::FromString(Page.Title));
+	SubtitleText->SetText(FText::FromString(Page.Subtitle));
+	FooterText->SetText(FText::FromString(Page.Footer));
+	StatusText->SetText(FText::FromString(FString::Printf(TEXT("当前入口页：%s · %s / %s"),
+		*Page.PageId.ToString(), *Page.WorldId.ToString(), *Page.EntryPointId.ToString())));
+
+	NavBox->ClearChildren();
+	CardBox->ClearChildren();
+	NavBox->AddSlot().AutoHeight() [ BuildNavRow(Page) ];
+	CardBox->AddSlot().AutoHeight() [ BuildCardGrid(Page) ];
 }
 
 void SGwsEntryWidget::SetStatus(const FString& Message)

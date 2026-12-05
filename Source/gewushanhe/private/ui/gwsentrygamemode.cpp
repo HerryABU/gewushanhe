@@ -15,6 +15,7 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "ui/gwsentrypage.h"
 #include "ui/gwsentrywidget.h"
 #include "world/gwsworldregistry.h"
 #include "world/gwsworldroutersubsystem.h"
@@ -29,6 +30,27 @@ namespace
 	FString WorldMapJsonPath()
 	{
 		return FPaths::Combine(FPaths::ProjectContentDir(), TEXT("world/world-registry/world-map-entry.json"));
+	}
+
+	FString PagesJsonPath()
+	{
+		return FPaths::Combine(FPaths::ProjectContentDir(), TEXT("world/world-registry/entry-pages.json"));
+	}
+
+	/** Current package path, e.g. /Game/world/middle-world/workshop-city/old-town/old-town. */
+	FString CurrentLevelAsset(const UWorld* World)
+	{
+		if (!World)
+		{
+			return FString();
+		}
+		FString Package = World->GetOutermost()->GetName();
+		int32 Dot = INDEX_NONE;
+		if (Package.FindChar(TEXT('.'), Dot))
+		{
+			Package = Package.Left(Dot);
+		}
+		return Package;
 	}
 }
 
@@ -58,8 +80,31 @@ void AGwsEntryGameMode::BeginPlay()
 		Router->OnWorldLoadRequested.AddUObject(this, &AGwsEntryGameMode::HandleWorldLoadRequested);
 	}
 
+	LoadPages();
+
 	EntryWidget = SNew(SGwsEntryWidget)
 		.OnAction(FOnGwsEntryAction::CreateUObject(this, &AGwsEntryGameMode::HandleEntryAction));
+
+	const FGwsEntryPage* Page = nullptr;
+	FString MapJson;
+	if (FFileHelper::LoadFileToString(MapJson, *WorldMapJsonPath()))
+	{
+		FName WorldId;
+		FName EntryPointId;
+		if (ResolveWorldKeys(MapJson, CurrentLevelAsset(GetWorld()), WorldId, EntryPointId))
+		{
+			Page = GwsEntryPage::FindPage(Pages, WorldId, EntryPointId);
+		}
+	}
+	if (!Page && !Pages.IsEmpty())
+	{
+		Page = &Pages[0];
+	}
+	if (Page)
+	{
+		EntryWidget->SetPage(*Page);
+	}
+
 	if (GEngine && GEngine->GameViewport)
 	{
 		GEngine->GameViewport->AddViewportWidgetContent(EntryWidget.ToSharedRef());
@@ -88,6 +133,18 @@ void AGwsEntryGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	EntryWidget.Reset();
 
 	Super::EndPlay(EndPlayReason);
+}
+
+void AGwsEntryGameMode::LoadPages()
+{
+	FString Json;
+	FString Error;
+	if (FFileHelper::LoadFileToString(Json, *PagesJsonPath()) && GwsEntryPage::Parse(Json, Pages, Error))
+	{
+		return;
+	}
+	Pages.Reset();
+	UE_LOG(LogTemp, Error, TEXT("entry pages unavailable: %s"), *Error);
 }
 
 bool AGwsEntryGameMode::EnterInnerWorld()
@@ -138,56 +195,95 @@ bool AGwsEntryGameMode::ResolveLevelAsset(const FString& MapJsonText, FName Worl
 	return false;
 }
 
-void AGwsEntryGameMode::HandleEntryAction(FName ActionId)
+bool AGwsEntryGameMode::ResolveWorldKeys(const FString& MapJsonText, const FString& LevelAsset, FName& OutWorldId, FName& OutEntryPointId)
 {
-	const FString Id = ActionId.ToString();
-	if (ActionId == FName(TEXT("enter")))
+	TSharedPtr<FJsonObject> Root;
+	const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(MapJsonText);
+	if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
 	{
-		if (!EnterInnerWorld())
+		return false;
+	}
+
+	const TArray<TSharedPtr<FJsonValue>>* Entries = nullptr;
+	if (!Root->TryGetArrayField(TEXT("entries"), Entries) || !Entries)
+	{
+		return false;
+	}
+
+	for (const TSharedPtr<FJsonValue>& Value : *Entries)
+	{
+		const TSharedPtr<FJsonObject> Entry = Value->AsObject();
+		if (!Entry.IsValid())
 		{
-			ShowSite(FName(TEXT("error.entry")));
+			continue;
 		}
-		return;
+		const FString Candidate = Entry->GetStringField(TEXT("level_asset"));
+		if (!Candidate.IsEmpty() && LevelAsset.EndsWith(Candidate))
+		{
+			OutWorldId = FName(*Entry->GetStringField(TEXT("world_id")));
+			OutEntryPointId = FName(*Entry->GetStringField(TEXT("entry_point_id")));
+			return !OutWorldId.IsNone() && !OutEntryPointId.IsNone();
+		}
 	}
-
-	if (Id.StartsWith(TEXT("site.")))
-	{
-		ShowSite(FName(*Id.RightChop(5)));
-		return;
-	}
-
-	if (ActionId == FName(TEXT("codex")))
-	{
-		ShowSite(FName(TEXT("codex")));
-	}
+	return false;
 }
 
-void AGwsEntryGameMode::ShowSite(FName SiteId)
+void AGwsEntryGameMode::HandleEntryAction(FName ActionId)
 {
-	const FString Id = SiteId.ToString();
-	if (EntryWidget.IsValid())
+	const FGwsEntryPage* Page = !Pages.IsEmpty() ? &Pages[0] : nullptr;
+	FString MapJson;
+	if (FFileHelper::LoadFileToString(MapJson, *WorldMapJsonPath()))
 	{
-		if (Id == TEXT("home-study"))
+		FName WorldId;
+		FName EntryPointId;
+		if (ResolveWorldKeys(MapJson, CurrentLevelAsset(GetWorld()), WorldId, EntryPointId))
 		{
-			EntryWidget->SetStatus(TEXT("书房：山河卷悬挂与取用处。山河卷属于下世界，只负责下世界落点定位与回访。"));
-		}
-		else if (Id == TEXT("library"))
-		{
-			EntryWidget->SetStatus(TEXT("藏书阁：动物卡图鉴与科普词条入口。显示名后续由本地化 String Table 提供。"));
-		}
-		else if (Id == TEXT("museum"))
-		{
-			EntryWidget->SetStatus(TEXT("博物馆：收藏、叙事外壳与包装剧入口。当前为骨架占位。"));
-		}
-		else if (Id == TEXT("codex"))
-		{
-			EntryWidget->SetStatus(TEXT("图鉴：待接入数据驱动的动物科普条目。"));
-		}
-		else
-		{
-			EntryWidget->SetStatus(TEXT("入口链路失败：检查世界注册表、路由器与 world-map-entry.json。"));
+			Page = GwsEntryPage::FindPage(Pages, WorldId, EntryPointId);
 		}
 	}
+
+	const FGwsEntryCard* Card = Page ? GwsEntryPage::FindCard(*Page, ActionId) : nullptr;
+	if (!Card)
+	{
+		if (EntryWidget.IsValid())
+		{
+			EntryWidget->SetStatus(FString::Printf(TEXT("未知动作：%s（检查 entry-pages.json）"), *ActionId.ToString()));
+		}
+		return;
+	}
+
+	if (Card->Kind == TEXT("world"))
+	{
+		const FGwsWorldDescriptor* Descriptor = Registry ? Registry->FindWorld(Card->TargetWorldId) : nullptr;
+		FGwsTransitionData Transition;
+		Transition.Reason = Card->TargetEntryPointId;
+		Transition.JulianDayAtSwitch = Descriptor ? Descriptor->TimeAnchor.InitialJulianDay : 2460000.5;
+		if (Router && Router->OpenWorld(Card->TargetWorldId, Card->TargetEntryPointId, Transition))
+		{
+			if (EntryWidget.IsValid())
+			{
+				EntryWidget->SetStatus(FString::Printf(TEXT("世界门开启：%s / %s"),
+					*Card->TargetWorldId.ToString(), *Card->TargetEntryPointId.ToString()));
+			}
+		}
+		else if (EntryWidget.IsValid())
+		{
+			EntryWidget->SetStatus(FString::Printf(TEXT("门被拒绝：%s / %s（检查世界注册表与门规则）"),
+				*Card->TargetWorldId.ToString(), *Card->TargetEntryPointId.ToString()));
+		}
+		return;
+	}
+
+	ShowSite(*Card);
+}
+
+void AGwsEntryGameMode::ShowSite(const FGwsEntryCard& Card)
+{
+	if (!EntryWidget.IsValid())
+	{
+		return;
+	}
+	EntryWidget->SetStatus(FString::Printf(TEXT("%s：%s"), *Card.Label, *Card.Detail));
 }
 
 void AGwsEntryGameMode::HandleWorldLoadRequested(FName WorldId, FName EntryPointId)
@@ -197,7 +293,10 @@ void AGwsEntryGameMode::HandleWorldLoadRequested(FName WorldId, FName EntryPoint
 	if (!FFileHelper::LoadFileToString(MapJson, *WorldMapJsonPath())
 		|| !ResolveLevelAsset(MapJson, WorldId, EntryPointId, LevelAsset))
 	{
-		ShowSite(FName(TEXT("error.entry")));
+		if (EntryWidget.IsValid())
+		{
+			EntryWidget->SetStatus(TEXT("入口链路失败：检查 world-map-entry.json 的关卡映射。"));
+		}
 		return;
 	}
 

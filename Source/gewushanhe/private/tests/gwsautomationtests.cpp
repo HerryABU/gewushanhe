@@ -18,6 +18,7 @@
 #include "world/gwsworldregistry.h"
 #include "world/gwsworldroutersubsystem.h"
 #include "ui/gwsentrygamemode.h"
+#include "ui/gwsentrypage.h"
 
 namespace
 {
@@ -238,6 +239,59 @@ bool FGwsEntryConfigTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("level from data"), Level == TEXT("/Game/world/outer-world/sites/entry/entry"));
 	TestTrue(TEXT("unknown entry rejected"), !AGwsEntryGameMode::ResolveLevelAsset(MapJson, TEXT("outer-world"), TEXT("shanhe-scroll"), Level));
 	TestTrue(TEXT("malformed json rejected"), !AGwsEntryGameMode::ResolveLevelAsset(TEXT("{"), TEXT("outer-world"), TEXT("entry"), Level));
+
+	FName WorldId;
+	FName EntryPointId;
+	TestTrue(TEXT("reverse level lookup"), AGwsEntryGameMode::ResolveWorldKeys(MapJson, TEXT("/Game/world/outer-world/sites/entry/entry"), WorldId, EntryPointId));
+	TestTrue(TEXT("reverse world id"), WorldId == TEXT("outer-world"));
+	TestTrue(TEXT("reverse entry point"), EntryPointId == TEXT("entry"));
+	TestTrue(TEXT("unknown level rejected"), !AGwsEntryGameMode::ResolveWorldKeys(MapJson, TEXT("/Game/unknown"), WorldId, EntryPointId));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsEntryPageConfigTest, "Gws.Entry.PagesConfig", GWS_TEST_FLAGS)
+bool FGwsEntryPageConfigTest::RunTest(const FString& Parameters)
+{
+	const FString Json = TEXT(R"({
+		"schema_version": 1,
+		"pages": [
+			{
+				"page_id":"middle-city-hub",
+				"world_id":"middle-world",
+				"entry_point_id":"gate-from-lower",
+				"title":"中世界",
+				"nav":[{"action_id":"nav.lower","label":"下世界","kind":"world","target_world_id":"lower-world","target_entry_point_id":"shanhe-scroll"}],
+				"cards":[
+					{"action_id":"lab.physics","label":"物理实验室","kind":"world","target_world_id":"middle-world","target_entry_point_id":"lab-physics"},
+					{"action_id":"site.old-town","label":"旧城区","kind":"site","detail":"占位"}
+				]
+			}
+		]
+	})");
+
+	TArray<FGwsEntryPage> Pages;
+	FString Error;
+	TestTrue(TEXT("parse pages"), GwsEntryPage::Parse(Json, Pages, Error));
+	TestTrue(TEXT("page count"), Pages.Num() == 1);
+	const FGwsEntryPage* Page = GwsEntryPage::FindPage(Pages, TEXT("middle-world"), TEXT("gate-from-lower"));
+	TestTrue(TEXT("find middle page"), Page != nullptr);
+	if (Page)
+	{
+		TestTrue(TEXT("nav count"), Page->NavCards.Num() == 1);
+		TestTrue(TEXT("card count"), Page->Cards.Num() == 2);
+		const FGwsEntryCard* Lab = GwsEntryPage::FindCard(*Page, TEXT("lab.physics"));
+		TestTrue(TEXT("find lab card"), Lab != nullptr);
+		if (Lab)
+		{
+			TestTrue(TEXT("lab world"), Lab->TargetWorldId == TEXT("middle-world"));
+			TestTrue(TEXT("lab entry"), Lab->TargetEntryPointId == TEXT("lab-physics"));
+		}
+		TestTrue(TEXT("unknown card rejected"), GwsEntryPage::FindCard(*Page, TEXT("missing")) == nullptr);
+	}
+
+	const FGwsEntryCard* Bad = GwsEntryPage::FindCard(Pages[0], TEXT("site.old-town"));
+	TestTrue(TEXT("site card found"), Bad != nullptr && Bad->Kind == TEXT("site"));
+	TestTrue(TEXT("malformed pages rejected"), !GwsEntryPage::Parse(TEXT("{"), Pages, Error));
 	return true;
 }
 

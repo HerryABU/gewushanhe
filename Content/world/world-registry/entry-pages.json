@@ -1,0 +1,371 @@
+{
+  "schema_version": 1,
+  "pages": [
+    {
+      "page_id": "outer-entry",
+      "world_id": "outer-world",
+      "entry_point_id": "entry",
+      "title": "格物山河",
+      "subtitle": "REALM OF OBSERVATION · 外世界入口",
+      "footer": "山河卷属于下世界，只负责下世界落点定位与回访，不是项目入口。",
+      "nav": [
+        {
+          "action_id": "nav.lower",
+          "label": "下世界",
+          "detail": "核心探索 / 动物卡 / 49 传送门",
+          "kind": "world",
+          "target_world_id": "lower-world",
+          "target_entry_point_id": "shanhe-scroll"
+        },
+        {
+          "action_id": "nav.middle",
+          "label": "中世界",
+          "detail": "城市玩法 + 物理/化学实验室",
+          "kind": "world",
+          "target_world_id": "middle-world",
+          "target_entry_point_id": "gate-from-lower"
+        },
+        {
+          "action_id": "nav.upper",
+          "label": "上世界",
+          "detail": "意象城市，城际门互通",
+          "kind": "world",
+          "target_world_id": "upper-world",
+          "target_entry_point_id": "city-gate-poetry"
+        }
+      ],
+      "cards": [
+        {
+          "action_id": "enter",
+          "label": "进入山河（默认落下世界）",
+          "detail": "entry -> lower-world / shanhe-scroll",
+          "kind": "world",
+          "target_world_id": "lower-world",
+          "target_entry_point_id": "shanhe-scroll"
+        },
+        {
+          "action_id": "site.home-study",
+          "label": "书房 · 山河卷悬挂处",
+          "detail": "山河卷的取得与回访点",
+          "kind": "site"
+        },
+        {
+          "action_id": "site.library",
+          "label": "藏书阁 · 图鉴与科普",
+          "detail": "动物卡词条入口，显示名待接入 String Table",
+          "kind": "site"
+        },
+        {
+          "action_id": "site.museum",
+          "label": "博物馆 · 收藏与叙事",
+          "detail": "包装剧与收藏外壳占位",
+          "kind": "site"
+        }
+      ]
+    },
+    {
+      "page_id": "lower-landing",
+      "world_id": "lower-world",
+      "entry_point_id": "shanhe-scroll",
+      "title": "下世界 · 溪谷落点",
+      "subtitle": "亚洲 / 竹林 / 溪谷 · 山河卷落地区",
+      "footer": "山河卷不能直达中世界或上世界，跨世界必须走世界门。",
+      "nav": [
+        {
+          "action_id": "nav.outer",
+          "label": "外世界入口",
+          "detail": "返回项目入口",
+          "kind": "world",
+          "target_world_id": "outer-world",
+          "target_entry_point_id": "entry"
+        },
+        {
+          "action_id": "nav.middle",
+          "label": "中世界",
+          "detail": "世界门 -> 工造城",
+          "kind": "world",
+          "target_world_id": "middle-world",
+          "target_entry_point_id": "gate-from-lower"
+        },
+        {
+          "action_id": "nav.upper",
+          "label": "上世界",
+          "detail": "世界门 -> 诗词城",
+          "kind": "world",
+          "target_world_id": "upper-world",
+          "target_entry_point_id": "city-gate-poetry"
+        }
+      ],
+      "cards": [
+        {
+          "action_id": "zone.valley-stream",
+          "label": "溪谷区段 · valley-stream",
+          "detail": "当前落点，地形与植被为占位",
+          "kind": "site"
+        },
+        {
+          "action_id": "portal.index",
+          "label": "49 传送门索引",
+          "detail": "亚 8 / 欧 8 / 非 7 / 北美 8 / 南美 7 / 大洋 7 / 南极 4",
+          "kind": "site"
+        },
+        {
+          "action_id": "card.animal",
+          "label": "动物卡 · NI / NO / AS / MB",
+          "detail": "编码与状态机已实现，卡牌 UI 待填充",
+          "kind": "codex"
+        }
+      ]
+    },
+    {
+      "page_id": "middle-city-hub",
+      "world_id": "middle-world",
+      "entry_point_id": "gate-from-lower",
+      "title": "中世界 · 工造城",
+      "subtitle": "旧城区 · 城市玩法 + 实验室玩法 + 跨世界中转平台",
+      "footer": "中世界城市作为中转平台，承载通往下世界自然区与上世界城市的世界门。",
+      "nav": [
+        {
+          "action_id": "nav.outer",
+          "label": "外世界入口",
+          "detail": "返回项目入口",
+          "kind": "world",
+          "target_world_id": "outer-world",
+          "target_entry_point_id": "entry"
+        },
+        {
+          "action_id": "nav.lower",
+          "label": "下世界",
+          "detail": "世界门 -> 溪谷落点",
+          "kind": "world",
+          "target_world_id": "lower-world",
+          "target_entry_point_id": "shanhe-scroll"
+        },
+        {
+          "action_id": "nav.upper",
+          "label": "上世界",
+          "detail": "世界门 -> 诗词城",
+          "kind": "world",
+          "target_world_id": "upper-world",
+          "target_entry_point_id": "city-gate-poetry"
+        }
+      ],
+      "cards": [
+        {
+          "action_id": "district.old-town",
+          "label": "旧城区 · old-town",
+          "detail": "工造城主街区，当前落点",
+          "kind": "site"
+        },
+        {
+          "action_id": "lab.physics",
+          "label": "物理实验室",
+          "detail": "PHY-CIRCUIT / PHY-OPTICS / PHY-MECH",
+          "kind": "world",
+          "target_world_id": "middle-world",
+          "target_entry_point_id": "lab-physics"
+        },
+        {
+          "action_id": "lab.chemistry",
+          "label": "化学实验室",
+          "detail": "CHEM-REACT 与玻璃器皿区",
+          "kind": "world",
+          "target_world_id": "middle-world",
+          "target_entry_point_id": "lab-chemistry"
+        },
+        {
+          "action_id": "city-gate.archive",
+          "label": "城际门 · 藏书城",
+          "detail": "archive-city / old-town",
+          "kind": "world",
+          "target_world_id": "middle-world",
+          "target_entry_point_id": "archive-gate"
+        },
+        {
+          "action_id": "codex.city",
+          "label": "中世界城市索引",
+          "detail": "workshop-city / archive-city，观星城待登记",
+          "kind": "codex"
+        }
+      ]
+    },
+    {
+      "page_id": "middle-physics-lab",
+      "world_id": "middle-world",
+      "entry_point_id": "lab-physics",
+      "title": "中世界 · 物理实验室",
+      "subtitle": "工造城 / lab/physics · 确定性求解器已接入",
+      "footer": "同一实验重复运行必须得到相同结果与误差；物理参数偏离地球数值需显式声明。",
+      "nav": [
+        {
+          "action_id": "nav.hub",
+          "label": "返回工造城",
+          "detail": "旧城区 hub",
+          "kind": "world",
+          "target_world_id": "middle-world",
+          "target_entry_point_id": "gate-from-lower"
+        },
+        {
+          "action_id": "nav.outer",
+          "label": "外世界入口",
+          "detail": "返回项目入口",
+          "kind": "world",
+          "target_world_id": "outer-world",
+          "target_entry_point_id": "entry"
+        }
+      ],
+      "cards": [
+        {
+          "action_id": "exp.phy-circuit",
+          "label": "PHY-CIRCUIT · 直流电路",
+          "detail": "求解器已实现，实验台装配待填充",
+          "kind": "site"
+        },
+        {
+          "action_id": "exp.phy-optics",
+          "label": "PHY-OPTICS · 几何光学",
+          "detail": "光路与透镜台占位",
+          "kind": "site"
+        },
+        {
+          "action_id": "exp.phy-mech",
+          "label": "PHY-MECH · 力学",
+          "detail": "固定步长时钟与力学求解器已实现",
+          "kind": "site"
+        }
+      ]
+    },
+    {
+      "page_id": "middle-chemistry-lab",
+      "world_id": "middle-world",
+      "entry_point_id": "lab-chemistry",
+      "title": "中世界 · 化学实验室",
+      "subtitle": "工造城 / lab/chemistry · 器皿与反应台",
+      "footer": "化学实验结果须与条件一一对应，仪表读数按量化规则显示。",
+      "nav": [
+        {
+          "action_id": "nav.hub",
+          "label": "返回工造城",
+          "detail": "旧城区 hub",
+          "kind": "world",
+          "target_world_id": "middle-world",
+          "target_entry_point_id": "gate-from-lower"
+        },
+        {
+          "action_id": "nav.outer",
+          "label": "外世界入口",
+          "detail": "返回项目入口",
+          "kind": "world",
+          "target_world_id": "outer-world",
+          "target_entry_point_id": "entry"
+        }
+      ],
+      "cards": [
+        {
+          "action_id": "exp.chem-react",
+          "label": "CHEM-REACT · 反应观察",
+          "detail": "反应条件与结果记录占位",
+          "kind": "site"
+        },
+        {
+          "action_id": "apparatus.glassware",
+          "label": "玻璃器皿区",
+          "detail": "烧杯 / 量筒 / 滴定管占位",
+          "kind": "site"
+        },
+        {
+          "action_id": "instrument.quantize",
+          "label": "仪表读数规则",
+          "detail": "量程、精度与超量程判定已实现",
+          "kind": "codex"
+        }
+      ]
+    },
+    {
+      "page_id": "middle-archive-city",
+      "world_id": "middle-world",
+      "entry_point_id": "archive-gate",
+      "title": "中世界 · 藏书城",
+      "subtitle": "archive-city / old-town · 经城际门抵达",
+      "footer": "藏书城同样包含 lab 区段，物理与化学实验室入口待登记。",
+      "nav": [
+        {
+          "action_id": "nav.hub",
+          "label": "返回工造城",
+          "detail": "城际门返回",
+          "kind": "world",
+          "target_world_id": "middle-world",
+          "target_entry_point_id": "gate-from-lower"
+        },
+        {
+          "action_id": "nav.outer",
+          "label": "外世界入口",
+          "detail": "返回项目入口",
+          "kind": "world",
+          "target_world_id": "outer-world",
+          "target_entry_point_id": "entry"
+        }
+      ],
+      "cards": [
+        {
+          "action_id": "district.archive-old-town",
+          "label": "旧城区 · old-town",
+          "detail": "藏书城主街区，当前落点",
+          "kind": "site"
+        },
+        {
+          "action_id": "codex.archive",
+          "label": "典籍索引",
+          "detail": "科普词条与动物卡图鉴占位",
+          "kind": "codex"
+        }
+      ]
+    },
+    {
+      "page_id": "upper-poetry-city",
+      "world_id": "upper-world",
+      "entry_point_id": "city-gate-poetry",
+      "title": "上世界 · 诗词城",
+      "subtitle": "poetry-city / hall-of-poetry · 意象城市",
+      "footer": "上世界城市使用 fictional 地理模式，天文输出须由等效纬度与海拔推导。",
+      "nav": [
+        {
+          "action_id": "nav.outer",
+          "label": "外世界入口",
+          "detail": "返回项目入口",
+          "kind": "world",
+          "target_world_id": "outer-world",
+          "target_entry_point_id": "entry"
+        },
+        {
+          "action_id": "nav.middle",
+          "label": "中世界",
+          "detail": "世界门 -> 工造城",
+          "kind": "world",
+          "target_world_id": "middle-world",
+          "target_entry_point_id": "gate-from-lower"
+        }
+      ],
+      "cards": [
+        {
+          "action_id": "district.hall-of-poetry",
+          "label": "诗词厅 · hall-of-poetry",
+          "detail": "当前落点，意象场景占位",
+          "kind": "site"
+        },
+        {
+          "action_id": "city-gate.flower",
+          "label": "城际门 · 百花城",
+          "detail": "flower-city / garden-lane",
+          "kind": "site"
+        },
+        {
+          "action_id": "geo.fictional",
+          "label": "fictional 地理模式",
+          "detail": "等效纬度 + 海拔驱动太阳高度角与昼夜",
+          "kind": "codex"
+        }
+      ]
+    }
+  ]
+}

@@ -4,15 +4,17 @@
 
 #include "CoreMinimal.h"
 #include "Widgets/SCompoundWidget.h"
+#include "ui/gwsentrypage.h"
 
 class STextBlock;
+class SVerticalBox;
 
-/** Action ids are ASCII slugs: enter, site.home-study, site.library, site.museum, codex. */
+/** Action ids are ASCII slugs from entry-pages.json. */
 DECLARE_DELEGATE_OneParam(FOnGwsEntryAction, FName /*ActionId*/);
 
 /**
- * Outer-world entry page. Pure Slate so the framework can boot before any UMG
- * designer assets exist; the widget only reports actions, never navigates.
+ * Game entry page renderer. Pure Slate so it boots before any UMG assets exist.
+ * The widget only reports actions; the game mode owns navigation.
  */
 class SGwsEntryWidget : public SCompoundWidget
 {
@@ -22,9 +24,18 @@ public:
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
+	void SetPage(const FGwsEntryPage& Page);
 	void SetStatus(const FString& Message);
 
 private:
+	TSharedRef<SWidget> BuildNavRow(const FGwsEntryPage& Page);
+	TSharedRef<SWidget> BuildCardGrid(const FGwsEntryPage& Page);
+
 	FOnGwsEntryAction OnAction;
+	TSharedPtr<STextBlock> TitleText;
+	TSharedPtr<STextBlock> SubtitleText;
+	TSharedPtr<STextBlock> FooterText;
 	TSharedPtr<STextBlock> StatusText;
+	TSharedPtr<SVerticalBox> NavBox;
+	TSharedPtr<SVerticalBox> CardBox;
 };

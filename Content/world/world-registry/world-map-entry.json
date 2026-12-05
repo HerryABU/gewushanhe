@@ -23,6 +23,27 @@
       "target_entry_point_id": "gate-from-lower"
     },
     {
+      "world_id": "middle-world",
+      "entry_point_id": "lab-physics",
+      "level_asset": "/Game/world/middle-world/workshop-city/lab/physics/physics",
+      "target_world_id": "middle-world",
+      "target_entry_point_id": "lab-physics"
+    },
+    {
+      "world_id": "middle-world",
+      "entry_point_id": "lab-chemistry",
+      "level_asset": "/Game/world/middle-world/workshop-city/lab/chemistry/chemistry",
+      "target_world_id": "middle-world",
+      "target_entry_point_id": "lab-chemistry"
+    },
+    {
+      "world_id": "middle-world",
+      "entry_point_id": "archive-gate",
+      "level_asset": "/Game/world/middle-world/archive-city/old-town/old-town",
+      "target_world_id": "middle-world",
+      "target_entry_point_id": "archive-gate"
+    },
+    {
       "world_id": "upper-world",
       "entry_point_id": "city-gate-poetry",
       "level_asset": "/Game/world/upper-world/poetry-city/hall-of-poetry/hall-of-poetry",
