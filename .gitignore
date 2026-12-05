@@ -1,0 +1,71 @@
+# ======================================================
+# Unreal Engine 5.8 - 格物山河 (gewushanhe)
+# ======================================================
+
+# ---------- UE 构建 / 生成产物 ----------
+Binaries/
+Build/
+Intermediate/
+DerivedDataCache/
+Saved/
+Plugins/*/Binaries/
+Plugins/*/Intermediate/
+
+# 打包输出
+Package/
+*.pak
+*.sig
+
+# ---------- Visual Studio / Rider ----------
+.vs/
+.vsconfig
+.idea/
+.vscode/
+
+# ---------- 解决方案文件（由 uproject 自动生成） ----------
+*.sln
+*.slnx
+*.suo
+*.user
+*.userprefs
+*.VC.db
+*.VC.opendb
+*.opensdf
+*.sdf
+
+# ---------- 编译中间文件 ----------
+*.obj
+*.pdb
+*.lib
+*.dll
+*.exe
+*.o
+*.a
+*.so
+*.dylib
+*.ilk
+*.exp
+*.iobj
+*.ipdb
+*.tlog
+*.lastbuildstate
+*.target
+*.generated.*
+*.assembly.*
+
+# ---------- 大文件 / 本地缓存 ----------
+*.log
+*.tmp
+*.bak
+*.orig
+*.rej
+
+# ---------- 操作系统 ----------
+Thumbs.db
+Desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+
+# ---------- 崩溃转储 ----------
+*.dmp
+crash-*.dmp
