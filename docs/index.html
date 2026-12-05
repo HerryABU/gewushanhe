@@ -204,10 +204,11 @@ Content/world/world-registry/*.json</code></pre></div>
 <li class="done">7 个入口关卡：外世界、下世界落点、中世界工造城/物理/化学/藏书城、上世界诗词城</li>
 <li class="done">数据驱动入口页 entry-pages.json：通用 Slate 卡片页 + 世界导航，全部走世界路由器</li>
 <li class="done">中世界入口页填充：工造城旧城、物理实验室、化学实验室、城际门藏书城</li>
+<li class="done">7 个入口关卡可见场景骨架：地面/平台/世界门/文字标牌/定向光/天光，编辑器视口不再黑屏</li>
 <li class="done">Python 程序化建模 PoC：Geometry Scripting 生成 resistor-box.uasset</li></ul></div>
     <div class="card"><h3>待填充</h3><ul><li class="todo">入口页美术化：把 Slate 卡片页替换为 UMG 设计器资产与中式奇幻视觉</li>
 <li class="todo">外世界三个站点（书房 / 藏书阁 / 博物馆）的实体内容</li>
-<li class="todo">关卡与美术资产：地形、城市、实验室器材、粒子</li>
+<li class="todo">关卡美术深化：把占位几何替换为地形、城市、实验室器材与粒子</li>
 <li class="todo">动物行为、科普词条与本地化 String Table</li>
 <li class="todo">49 个传送门在数据表中的外观变体与解锁条件</li>
 <li class="todo">物理/化学四个模块的可玩实验内容</li></ul></div>
@@ -240,7 +241,7 @@ UnrealEditor.exe gewushanhe.uproject</code></pre>
     <li class="todo">headless 自动化测试需加 <code>-NoZenAutoLaunch</code>，否则 ZenServer 启动失败会卡住。</li>
   </ul></div>
 
-  <footer>生成时间 2026-12-05 17:23 · 数据源：world-index.json / world-map-entry.json / portal-index.json / Source 目录扫描<br>
+  <footer>生成时间 2026-12-05 18:52 · 数据源：world-index.json / world-map-entry.json / portal-index.json / Source 目录扫描<br>
     修改数据后运行 <code>python tools/scripts/gen-overview.py</code> 重新生成本页。</footer>
 </div>
 </body>
