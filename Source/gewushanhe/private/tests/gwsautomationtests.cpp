@@ -1,0 +1,225 @@
+// Copyright HerryABU. All Rights Reserved.
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Misc/AutomationTest.h"
+#include "Engine/GameInstance.h"
+
+#include "card/gwscardcodec.h"
+#include "card/gwscardstatemachine.h"
+#include "environment/gwsastronomy.h"
+#include "environment/gwsgeoqueryservice.h"
+#include "lab/gwscircuitsolver.h"
+#include "lab/gwsinstrument.h"
+#include "lab/gwsmechanicssolver.h"
+#include "lab/gwssimclock.h"
+#include "loading/gwszoneloadingsubsystem.h"
+#include "portal/gwsdoorcoresubsystem.h"
+#include "world/gwsworldregistry.h"
+#include "world/gwsworldroutersubsystem.h"
+
+namespace
+{
+#define GWS_TEST_FLAGS (EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::SmokeFilter)
+
+	UGameInstance* NewTestGameInstance()
+	{
+		return NewObject<UGameInstance>(GetTransientPackage());
+	}
+
+	FString MinimalWorldIndexJson()
+	{
+		return TEXT(R"({
+			"schema_version": 1,
+			"worlds": [
+				{"world_id":"outer-world","display_name_key":"world.outer","world_type":"outer","package_path":"/Game/world/outer-world","geo_profile":"none","enabled":true},
+				{"world_id":"lower-world","display_name_key":"world.lower","world_type":"lower","package_path":"/Game/world/lower-world","geo_profile":"earth","enabled":true},
+				{"world_id":"middle-world","display_name_key":"world.middle","world_type":"middle","package_path":"/Game/world/middle-world","geo_profile":"earth","enabled":true},
+				{"world_id":"upper-world","display_name_key":"world.upper","world_type":"upper","package_path":"/Game/world/upper-world","geo_profile":"fictional","enabled":true},
+				{"world_id":"meta-world","display_name_key":"world.meta","world_type":"meta","package_path":"/Game/world/meta-world","geo_profile":"none","enabled":false}
+			]
+		})");
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsCardCodecTest, "Gws.Core.CardCodec", GWS_TEST_FLAGS)
+bool FGwsCardCodecTest::RunTest(const FString& Parameters)
+{
+	EGwsCardCode Code = EGwsCardCode::NI;
+	TestTrue(TEXT("parse lowercase code"), GwsCardCodec::ParseCode(TEXT(" no "), Code) && Code == EGwsCardCode::NO);
+	TestTrue(TEXT("NI invisible"), GwsCardCodec::GetVisibility(EGwsCardCode::NI) == EGwsTransformVisibility::InvisibleToOthers);
+	TestTrue(TEXT("NO visible"), GwsCardCodec::GetVisibility(EGwsCardCode::NO) == EGwsTransformVisibility::VisibleToOthers);
+	TestTrue(TEXT("MB partial full transform"), GwsCardCodec::IsPartialFullTransform(EGwsCardCode::MB));
+	TestTrue(TEXT("invalid code rejected"), !GwsCardCodec::ParseCode(TEXT("XX"), Code));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsCardStateMachineTest, "Gws.Core.CardStateMachine", GWS_TEST_FLAGS)
+bool FGwsCardStateMachineTest::RunTest(const FString& Parameters)
+{
+	UGwsCardStateMachine* Machine = NewObject<UGwsCardStateMachine>(GetTransientPackage());
+	int32 Events = 0;
+	Machine->OnStateChanged.AddLambda([&Events](FName, EGwsCardCode) { ++Events; });
+
+	TestTrue(TEXT("transform"), Machine->TryTransform(TEXT("card-tiger"), EGwsCardCode::NI));
+	TestTrue(TEXT("transformed"), Machine->IsTransformed());
+	TestTrue(TEXT("NI visibility"), Machine->GetState().Visibility == EGwsTransformVisibility::InvisibleToOthers);
+	TestTrue(TEXT("second touch reverts"), Machine->TryTransform(TEXT("card-tiger"), EGwsCardCode::NI));
+	TestTrue(TEXT("reverted"), !Machine->IsTransformed());
+	TestTrue(TEXT("two events"), Events == 2);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsWorldRegistryTest, "Gws.World.RegistryAndRouter", GWS_TEST_FLAGS)
+bool FGwsWorldRegistryTest::RunTest(const FString& Parameters)
+{
+	TArray<FGwsWorldDescriptor> Worlds;
+	FString Error;
+	TestTrue(TEXT("parse registry"), UGwsWorldRegistry::ParseWorldIndexJson(MinimalWorldIndexJson(), Worlds, Error));
+	TestTrue(TEXT("five worlds"), Worlds.Num() == 5);
+
+	UGwsWorldRegistry* Registry = NewObject<UGwsWorldRegistry>(GetTransientPackage());
+	Registry->Worlds = MoveTemp(Worlds);
+	TestTrue(TEXT("validate registry"), Registry->Validate(Error));
+
+	UGwsWorldRouterSubsystem* Router = NewObject<UGwsWorldRouterSubsystem>(NewTestGameInstance());
+	Router->SetRegistry(Registry);
+	FGwsTransitionData Transition;
+	Transition.JulianDayAtSwitch = 2460000.5;
+
+	TestTrue(TEXT("enter lower world"), Router->OpenWorld(TEXT("lower-world"), TEXT("shanhe-scroll"), Transition));
+	TestTrue(TEXT("current world"), Router->GetCurrentWorldId() == TEXT("lower-world"));
+	TestTrue(TEXT("shanhe-scroll cannot target upper world"), !Router->OpenWorld(TEXT("upper-world"), TEXT("shanhe-scroll"), Transition));
+	TestTrue(TEXT("meta world cannot be entered"), !Router->OpenWorld(TEXT("meta-world"), TEXT("entry"), Transition));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsDoorCoreTest, "Gws.World.DoorCore", GWS_TEST_FLAGS)
+bool FGwsDoorCoreTest::RunTest(const FString& Parameters)
+{
+	const FString Json = TEXT(R"({"doors":[
+		{"door_id":"portal-asia-01","kind":"portal","source_world_id":"lower-world","target_world_id":"lower-world","target_door_id":"portal-asia-02","continent":"asia","region_slug":"bamboo-forest","zone_slug":"valley-stream","display_name_key":"portal.asia.01","unlock_condition_key":"","bidirectional":true},
+		{"door_id":"shanhe-scroll","kind":"shanhe-scroll","source_world_id":"outer-world","target_world_id":"lower-world","target_door_id":"portal-asia-01","continent":"","region_slug":"","zone_slug":"","display_name_key":"item.shanhe_scroll","unlock_condition_key":"","bidirectional":false}
+	]})");
+
+	TArray<FGwsDoorSpec> Specs;
+	FString Error;
+	TestTrue(TEXT("parse doors"), UGwsDoorCoreSubsystem::ParseDoorIndexJson(Json, Specs, Error));
+
+	UGwsDoorCoreSubsystem* Doors = NewObject<UGwsDoorCoreSubsystem>(NewTestGameInstance());
+	TestTrue(TEXT("register doors"), Doors->LoadDoorsFromJsonFile(TEXT("__not_a_real_file__"), Error) == false);
+	for (const FGwsDoorSpec& Spec : Specs)
+	{
+		TestTrue(TEXT("register door"), Doors->RegisterDoor(Spec));
+	}
+	TestTrue(TEXT("portal count"), Doors->GetPortalCount() == 1);
+	TestTrue(TEXT("traverse portal"), Doors->CanTraverse(TEXT("portal-asia-01"), TEXT("lower-world")));
+	TestTrue(TEXT("reject wrong world"), !Doors->CanTraverse(TEXT("shanhe-scroll"), TEXT("lower-world")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsAstronomyTest, "Gws.Geo.SolarDeclination", GWS_TEST_FLAGS)
+bool FGwsAstronomyTest::RunTest(const FString& Parameters)
+{
+	const double SpringJD = GwsAstronomy::JulianDateFromUtc(FDateTime(2026, 3, 20, 12, 0, 0));
+	const double SummerJD = GwsAstronomy::JulianDateFromUtc(FDateTime(2026, 6, 21, 12, 0, 0));
+	const double WinterJD = GwsAstronomy::JulianDateFromUtc(FDateTime(2026, 12, 21, 12, 0, 0));
+
+	TestTrue(TEXT("equinox declination near zero"), FMath::Abs(GwsAstronomy::ComputeSolarDeclinationDeg(SpringJD)) < 0.5);
+	TestTrue(TEXT("summer solstice declination"), FMath::Abs(GwsAstronomy::ComputeSolarDeclinationDeg(SummerJD) - 23.44) < 0.5);
+	TestTrue(TEXT("winter solstice declination"), FMath::Abs(GwsAstronomy::ComputeSolarDeclinationDeg(WinterJD) + 23.44) < 0.5);
+
+	double EccentricAnomaly = 0.0;
+	const bool bConverged = GwsAstronomy::SolveKeplerEquation(1.0, 0.0167, EccentricAnomaly);
+	TestTrue(TEXT("kepler converged"), bConverged);
+	TestTrue(TEXT("kepler residual"), FMath::Abs(EccentricAnomaly - 0.0167 * FMath::Sin(EccentricAnomaly) - 1.0) < 1e-9);
+
+	UGwsGeoQueryService* Geo = NewObject<UGwsGeoQueryService>(GetTransientPackage());
+	const FGwsSunState Sun = Geo->GetSun(SummerJD, 23.44, 0.0, 0.0);
+	TestTrue(TEXT("tropic noon sun overhead"), FMath::Abs(Sun.ElevationDeg - 90.0) < 3.0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsSimClockTest, "Gws.Lab.FixedStepClock", GWS_TEST_FLAGS)
+bool FGwsSimClockTest::RunTest(const FString& Parameters)
+{
+	FGwsSimClock Clock;
+	Clock.Reset(1.0 / 240.0);
+	int32 TotalSteps = 0;
+	for (int32 Frame = 0; Frame < 600; ++Frame)
+	{
+		TotalSteps += Clock.Tick(1.0 / 60.0, [](double, double) {});
+	}
+	TestTrue(TEXT("step count"), TotalSteps == 2400);
+	TestTrue(TEXT("sim time"), FMath::Abs(Clock.SimTimeSeconds - 10.0) < 1e-9);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsCircuitSolverTest, "Gws.Lab.CircuitSolver", GWS_TEST_FLAGS)
+bool FGwsCircuitSolverTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("current with internal resistance"), FMath::Abs(GwsCircuitSolver::ComputeCurrent(5.0, 1.0, 9.0) - 0.5) < 1e-9);
+	TestTrue(TEXT("terminal voltage"), FMath::Abs(GwsCircuitSolver::ComputeTerminalVoltage(5.0, 1.0, 9.0) - 4.5) < 1e-9);
+	TestTrue(TEXT("ideal source terminal voltage"), FMath::Abs(GwsCircuitSolver::ComputeTerminalVoltage(5.0, 0.0, 9.0) - 5.0) < 1e-9);
+
+	FGwsLabParameters Params;
+	Params.SourceEmfVolt = 5.0;
+	Params.InternalResistanceOhm = 1.0;
+	Params.LoadResistanceOhm = 9.0;
+	Params.CapacitanceFarad = 0.001;
+	Params.DurationSeconds = 1.0;
+	Params.FixedStepSeconds = 1.0 / 240.0;
+	const FGwsLabResult Result = GwsCircuitSolver::SimulateRcCharging(Params);
+	TestTrue(TEXT("rc asymptotic voltage"), FMath::Abs(Result.FinalValue - 4.5) < 0.05);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsMechanicsSolverTest, "Gws.Lab.MechanicsSolver", GWS_TEST_FLAGS)
+bool FGwsMechanicsSolverTest::RunTest(const FString& Parameters)
+{
+	const double Period = GwsMechanicsSolver::PendulumPeriodSeconds(1.0, 9.80665);
+	TestTrue(TEXT("pendulum period"), FMath::Abs(Period - 2.006) < 0.01);
+
+	FGwsLabParameters Params;
+	Params.DurationSeconds = 2.0;
+	Params.FixedStepSeconds = 1.0 / 240.0;
+	const FGwsLabResult Result = GwsMechanicsSolver::SimulateFreeFall(Params);
+	TestTrue(TEXT("free fall deterministic error"), Result.EnergyError < 0.005);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsInstrumentTest, "Gws.Lab.InstrumentQuantization", GWS_TEST_FLAGS)
+bool FGwsInstrumentTest::RunTest(const FString& Parameters)
+{
+	FGwsInstrumentSpec Spec;
+	Spec.MinRange = 0.0;
+	Spec.MaxRange = 20.0;
+	Spec.DisplayDigits = 3;
+	Spec.Unit = TEXT("V");
+	const FGwsMeasurement Measurement = GwsInstrument::Quantize(5.1234, Spec);
+	TestTrue(TEXT("quantized display"), FMath::Abs(Measurement.DisplayValue - 5.12) < 1e-6);
+	TestTrue(TEXT("quantization error"), FMath::Abs(Measurement.QuantizationError - (Measurement.DisplayValue - 5.1234)) < 1e-9);
+
+	Spec.MaxRange = 2.0;
+	TestTrue(TEXT("over range"), GwsInstrument::Quantize(5.0, Spec).bOutOfRange);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsZoneLoadingTest, "Gws.Loading.TopologyPreload", GWS_TEST_FLAGS)
+bool FGwsZoneLoadingTest::RunTest(const FString& Parameters)
+{
+	UGwsZoneLoadingSubsystem* Loading = NewObject<UGwsZoneLoadingSubsystem>(NewTestGameInstance());
+	FGwsZoneLoadEntry A;
+	A.ZoneId = TEXT("valley-stream");
+	A.Neighbors.Add(TEXT("ridge-grove"));
+	FGwsZoneLoadEntry B;
+	B.ZoneId = TEXT("ridge-grove");
+	TestTrue(TEXT("register A"), Loading->RegisterZone(A));
+	TestTrue(TEXT("register B"), Loading->RegisterZone(B));
+
+	TestTrue(TEXT("preload neighbor"), Loading->RequestPreload(A.ZoneId, B.ZoneId, 1));
+	TestTrue(TEXT("reject non neighbor"), !Loading->RequestPreload(B.ZoneId, A.ZoneId, 1));
+	return true;
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS

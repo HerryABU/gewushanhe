@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "world_id": "outer-world",
+      "entry_point_id": "entry",
+      "level_asset": "/Game/world/outer-world/sites/home-study/home-study",
+      "target_world_id": "lower-world",
+      "target_entry_point_id": "shanhe-scroll"
+    },
+    {
+      "world_id": "lower-world",
+      "entry_point_id": "shanhe-scroll",
+      "level_asset": "/Game/world/lower-world/asia/bamboo-forest/valley-stream/valley-stream",
+      "target_world_id": "lower-world",
+      "target_entry_point_id": "shanhe-scroll"
+    },
+    {
+      "world_id": "middle-world",
+      "entry_point_id": "gate-from-lower",
+      "level_asset": "/Game/world/middle-world/workshop-city/old-town/old-town",
+      "target_world_id": "middle-world",
+      "target_entry_point_id": "gate-from-lower"
+    },
+    {
+      "world_id": "upper-world",
+      "entry_point_id": "city-gate-poetry",
+      "level_asset": "/Game/world/upper-world/poetry-city/hall-of-poetry/hall-of-poetry",
+      "target_world_id": "upper-world",
+      "target_entry_point_id": "city-gate-poetry"
+    }
+  ]
+}
