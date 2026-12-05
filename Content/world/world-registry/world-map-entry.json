@@ -49,6 +49,34 @@
       "level_asset": "/Game/world/upper-world/poetry-city/hall-of-poetry/hall-of-poetry",
       "target_world_id": "upper-world",
       "target_entry_point_id": "city-gate-poetry"
+    },
+    {
+      "world_id": "outer-world",
+      "entry_point_id": "school",
+      "level_asset": "/Game/world/outer-world/sites/school/school",
+      "target_world_id": "outer-world",
+      "target_entry_point_id": "school"
+    },
+    {
+      "world_id": "outer-world",
+      "entry_point_id": "sun-earth",
+      "level_asset": "/Game/geo/astronomy/sun-earth/sun-earth",
+      "target_world_id": "outer-world",
+      "target_entry_point_id": "sun-earth"
+    },
+    {
+      "world_id": "outer-world",
+      "entry_point_id": "earth-moon",
+      "level_asset": "/Game/geo/astronomy/earth-moon/earth-moon",
+      "target_world_id": "outer-world",
+      "target_entry_point_id": "earth-moon"
+    },
+    {
+      "world_id": "outer-world",
+      "entry_point_id": "solar-system",
+      "level_asset": "/Game/geo/astronomy/solar-system/solar-system",
+      "target_world_id": "outer-world",
+      "target_entry_point_id": "solar-system"
     }
   ]
 }

@@ -63,6 +63,38 @@
           "label": "博物馆 · 收藏与叙事",
           "detail": "包装剧与收藏外壳占位",
           "kind": "site"
+        },
+        {
+          "action_id": "site.school",
+          "label": "学校 · 教室与标准地球实验室",
+          "detail": "外世界站点：g=9.80665，标准地球物理模型",
+          "kind": "world",
+          "target_world_id": "outer-world",
+          "target_entry_point_id": "school"
+        },
+        {
+          "action_id": "astro.sun-earth",
+          "label": "日-地 · 太阳高度角与直射点",
+          "detail": "共用地球资产，太阳升落与直射点演示",
+          "kind": "world",
+          "target_world_id": "outer-world",
+          "target_entry_point_id": "sun-earth"
+        },
+        {
+          "action_id": "astro.earth-moon",
+          "label": "地月系 · 月相与潮汐",
+          "detail": "共用地球资产 + 月球公转",
+          "kind": "world",
+          "target_world_id": "outer-world",
+          "target_entry_point_id": "earth-moon"
+        },
+        {
+          "action_id": "astro.solar-system",
+          "label": "太阳系 · 八大行星",
+          "detail": "共用地球资产，行星按轨道根数演示",
+          "kind": "world",
+          "target_world_id": "outer-world",
+          "target_entry_point_id": "solar-system"
         }
       ]
     },
@@ -368,6 +400,87 @@
           "detail": "等效纬度 + 海拔驱动太阳高度角与昼夜",
           "kind": "codex"
         }
+      ]
+    },
+    {
+      "page_id": "outer-school",
+      "world_id": "outer-world",
+      "entry_point_id": "school",
+      "title": "外世界 · 学校",
+      "subtitle": "教室 / 标准地球物理实验室 · g=9.80665",
+      "footer": "现实世界实验室使用标准地球参数；中世界实验室允许显式覆盖 g。",
+      "nav": [
+        {
+          "action_id": "nav.outer",
+          "label": "返回入口",
+          "detail": "画轴入口",
+          "kind": "world",
+          "gate_kind": "scroll-gate",
+          "target_world_id": "outer-world",
+          "target_entry_point_id": "entry"
+        },
+        {
+          "action_id": "astro.sun-earth",
+          "label": "日-地观测",
+          "detail": "太阳高度角与直射点",
+          "kind": "world",
+          "target_world_id": "outer-world",
+          "target_entry_point_id": "sun-earth"
+        }
+      ],
+      "cards": [
+        {"action_id": "site.classroom", "label": "教室 · classroom", "detail": "黑板、课桌与讲台占位", "kind": "site"},
+        {"action_id": "lab.earth-standard", "label": "标准地球实验室", "detail": "g=9.80665，固定步长 240 Hz", "kind": "codex"}
+      ]
+    },
+    {
+      "page_id": "astro-sun-earth",
+      "world_id": "outer-world",
+      "entry_point_id": "sun-earth",
+      "title": "天文 · 日-地",
+      "subtitle": "太阳高度角 / 直射点 / 太阳升落路径",
+      "footer": "共用地球资产；天文读数由开普勒轨道与赤道转地平坐标推导。",
+      "nav": [
+        {"action_id": "nav.earth-moon", "label": "地月系", "detail": "月球公转", "kind": "world", "target_world_id": "outer-world", "target_entry_point_id": "earth-moon"},
+        {"action_id": "nav.solar", "label": "太阳系", "detail": "八大行星", "kind": "world", "target_world_id": "outer-world", "target_entry_point_id": "solar-system"},
+        {"action_id": "nav.school", "label": "返回学校", "detail": "标准地球实验室", "kind": "world", "target_world_id": "outer-world", "target_entry_point_id": "school"}
+      ],
+      "cards": [
+        {"action_id": "astro.elevation", "label": "太阳高度角", "detail": "由 UTC/JD 与观测纬度实时推导", "kind": "codex"},
+        {"action_id": "astro.subsolar", "label": "太阳直射点", "detail": "赤纬 + 直射经度（含时差方程）", "kind": "codex"},
+        {"action_id": "astro.sunrise", "label": "日出 / 日落路径", "detail": "太阳从地平升起并在另一侧落下", "kind": "codex"}
+      ]
+    },
+    {
+      "page_id": "astro-earth-moon",
+      "world_id": "outer-world",
+      "entry_point_id": "earth-moon",
+      "title": "天文 · 地月系",
+      "subtitle": "共用地球资产 / 月球公转 / 月相",
+      "footer": "地轴倾角 23.44°；月相与潮汐由日-地-月几何关系驱动。",
+      "nav": [
+        {"action_id": "nav.sun-earth", "label": "日-地", "detail": "太阳高度角", "kind": "world", "target_world_id": "outer-world", "target_entry_point_id": "sun-earth"},
+        {"action_id": "nav.solar", "label": "太阳系", "detail": "八大行星", "kind": "world", "target_world_id": "outer-world", "target_entry_point_id": "solar-system"}
+      ],
+      "cards": [
+        {"action_id": "astro.moon-phase", "label": "月相", "detail": "八个公转位置演示", "kind": "codex"},
+        {"action_id": "astro.tide", "label": "潮汐", "detail": "日-地-月引力耦合", "kind": "codex"}
+      ]
+    },
+    {
+      "page_id": "astro-solar-system",
+      "world_id": "outer-world",
+      "entry_point_id": "solar-system",
+      "title": "天文 · 太阳系",
+      "subtitle": "共用地球资产 / 八大行星轨道根数",
+      "footer": "行星位置按开普勒方程外推，数值只作演示级占位。",
+      "nav": [
+        {"action_id": "nav.sun-earth", "label": "日-地", "detail": "太阳高度角", "kind": "world", "target_world_id": "outer-world", "target_entry_point_id": "sun-earth"},
+        {"action_id": "nav.earth-moon", "label": "地月系", "detail": "月相", "kind": "world", "target_world_id": "outer-world", "target_entry_point_id": "earth-moon"}
+      ],
+      "cards": [
+        {"action_id": "astro.planets", "label": "八大行星", "detail": "水星至海王星", "kind": "codex"},
+        {"action_id": "astro.kepler", "label": "开普勒轨道", "detail": "M = E - e·sinE", "kind": "codex"}
       ]
     }
   ]

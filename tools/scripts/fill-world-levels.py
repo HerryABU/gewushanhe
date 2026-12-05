@@ -45,6 +45,10 @@ TILE_GROUT_COLOR = unreal.LinearColor(0.13, 0.13, 0.125, 1.0)
 TILE_REPEAT = 36.0
 TILE_GROUT_WIDTH = 0.035
 
+# These four maps get dedicated scenes from fill-special-levels.py; the generic
+# paving/gate filler must not overwrite them.
+SPECIAL_ENTRY_POINTS = {"school", "sun-earth", "earth-moon", "solar-system"}
+
 FALLBACK_TITLE = {
     "outer-world": "WAI WORLD / ENTRY",
     "lower-world": "LOWER WORLD / VALLEY",
@@ -431,6 +435,9 @@ def main():
     entries.sort(key=lambda e: 0 if e["world_id"] == "middle-world" else 1)
 
     for entry in entries:
+        if entry["entry_point_id"] in SPECIAL_ENTRY_POINTS:
+            log("SKIP special map %s" % entry["level_asset"], sink)
+            continue
         asset_path = entry["level_asset"]
         if not unreal.EditorAssetLibrary.does_asset_exist(asset_path):
             log("SKIP missing map %s" % asset_path, sink)

@@ -10,6 +10,8 @@ REPORT = PROJECT / "Saved" / "verify-world-levels.txt"
 
 REQUIRED_MESHES = ("/Engine/BasicShapes/Cube", "/Engine/BasicShapes/Cylinder", "/Engine/BasicShapes/Plane")
 FILLER_TAG = "GwsSceneFiller"
+# These four maps are verified by verify-special-levels.py instead.
+SPECIAL_ENTRY_POINTS = {"school", "sun-earth", "earth-moon", "solar-system"}
 
 
 def main():
@@ -22,6 +24,8 @@ def main():
     all_ok = True
 
     for entry in entries:
+        if entry["entry_point_id"] in SPECIAL_ENTRY_POINTS:
+            continue
         path = entry["level_asset"]
         level_editor.load_level(path)
         actors = list(actors_sub.get_all_level_actors())
