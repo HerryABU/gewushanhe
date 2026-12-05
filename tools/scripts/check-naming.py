@@ -22,6 +22,12 @@ UE_REQUIRED_NAMES = {
     "gewushanheEditor.Target.cs",
 }
 SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+# Requirements 19.3 mandates an uppercase type prefix on assets; 19.1 requires
+# the remaining slug to be lowercase kebab-case. 19.7 makes a missing prefix a
+# release blocker, so assets are checked against this pattern, not SLUG.
+ASSET_SLUG = re.compile(
+    r"^(MI|SM|SK|WBP|ABP|BP|DA|DT|NS|APP|EXP|M|T|L)-[a-z0-9]+(?:-[a-z0-9]+)*$"
+)
 
 
 def component_ok(name: str, is_file: bool) -> bool:
@@ -29,6 +35,8 @@ def component_ok(name: str, is_file: bool) -> bool:
         return True
     if is_file and name.endswith((".Build.cs", ".Target.cs")):
         return bool(SLUG.fullmatch(name.split(".", 1)[0]))
+    if is_file and name.endswith((".uasset", ".umap")):
+        return bool(ASSET_SLUG.fullmatch(PurePath(name).stem))
     stem = PurePath(name).stem if is_file else name
     return bool(SLUG.fullmatch(stem))
 

@@ -4,77 +4,77 @@
     {
       "world_id": "outer-world",
       "entry_point_id": "entry",
-      "level_asset": "/Game/world/outer-world/sites/entry/entry",
+      "level_asset": "/Game/world/outer-world/sites/entry/L-entry",
       "target_world_id": "lower-world",
       "target_entry_point_id": "shanhe-scroll"
     },
     {
       "world_id": "lower-world",
       "entry_point_id": "shanhe-scroll",
-      "level_asset": "/Game/world/lower-world/asia/bamboo-forest/valley-stream/valley-stream",
+      "level_asset": "/Game/world/lower-world/asia/bamboo-forest/valley-stream/L-valley-stream",
       "target_world_id": "lower-world",
       "target_entry_point_id": "shanhe-scroll"
     },
     {
       "world_id": "middle-world",
       "entry_point_id": "gate-from-lower",
-      "level_asset": "/Game/world/middle-world/workshop-city/old-town/old-town",
+      "level_asset": "/Game/world/middle-world/workshop-city/old-town/L-old-town",
       "target_world_id": "middle-world",
       "target_entry_point_id": "gate-from-lower"
     },
     {
       "world_id": "middle-world",
       "entry_point_id": "lab-physics",
-      "level_asset": "/Game/world/middle-world/workshop-city/lab/physics/physics",
+      "level_asset": "/Game/world/middle-world/workshop-city/lab/physics/L-physics",
       "target_world_id": "middle-world",
       "target_entry_point_id": "lab-physics"
     },
     {
       "world_id": "middle-world",
       "entry_point_id": "lab-chemistry",
-      "level_asset": "/Game/world/middle-world/workshop-city/lab/chemistry/chemistry",
+      "level_asset": "/Game/world/middle-world/workshop-city/lab/chemistry/L-chemistry",
       "target_world_id": "middle-world",
       "target_entry_point_id": "lab-chemistry"
     },
     {
       "world_id": "middle-world",
       "entry_point_id": "archive-gate",
-      "level_asset": "/Game/world/middle-world/archive-city/old-town/old-town",
+      "level_asset": "/Game/world/middle-world/archive-city/old-town/L-old-town",
       "target_world_id": "middle-world",
       "target_entry_point_id": "archive-gate"
     },
     {
       "world_id": "upper-world",
       "entry_point_id": "city-gate-poetry",
-      "level_asset": "/Game/world/upper-world/poetry-city/hall-of-poetry/hall-of-poetry",
+      "level_asset": "/Game/world/upper-world/poetry-city/hall-of-poetry/L-hall-of-poetry",
       "target_world_id": "upper-world",
       "target_entry_point_id": "city-gate-poetry"
     },
     {
       "world_id": "outer-world",
       "entry_point_id": "school",
-      "level_asset": "/Game/world/outer-world/sites/school/school",
+      "level_asset": "/Game/world/outer-world/sites/school/L-school",
       "target_world_id": "outer-world",
       "target_entry_point_id": "school"
     },
     {
       "world_id": "outer-world",
       "entry_point_id": "sun-earth",
-      "level_asset": "/Game/geo/astronomy/sun-earth/sun-earth",
+      "level_asset": "/Game/geo/astronomy/sun-earth/L-sun-earth",
       "target_world_id": "outer-world",
       "target_entry_point_id": "sun-earth"
     },
     {
       "world_id": "outer-world",
       "entry_point_id": "earth-moon",
-      "level_asset": "/Game/geo/astronomy/earth-moon/earth-moon",
+      "level_asset": "/Game/geo/astronomy/earth-moon/L-earth-moon",
       "target_world_id": "outer-world",
       "target_entry_point_id": "earth-moon"
     },
     {
       "world_id": "outer-world",
       "entry_point_id": "solar-system",
-      "level_asset": "/Game/geo/astronomy/solar-system/solar-system",
+      "level_asset": "/Game/geo/astronomy/solar-system/L-solar-system",
       "target_world_id": "outer-world",
       "target_entry_point_id": "solar-system"
     }

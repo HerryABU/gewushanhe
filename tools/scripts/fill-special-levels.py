@@ -15,6 +15,7 @@ GwsSpecialFiller are removed on each rebuild.
 """
 import json
 import math
+import re
 from pathlib import Path
 
 import unreal
@@ -25,16 +26,16 @@ REPORT = PROJECT / "Saved" / "fill-special-levels.txt"
 
 TAG = "GwsSpecialFiller"
 SPHERE_SRC = "/Engine/BasicShapes/Sphere"
-EARTH_MESH = "/Game/models/environment/SM_GwsEarth"
+EARTH_MESH = "/Game/models/environment/SM-earth"
 CUBE = "/Engine/BasicShapes/Cube"
 CYLINDER = "/Engine/BasicShapes/Cylinder"
 PLANE = "/Engine/BasicShapes/Plane"
-TILE_MAT = "/Game/models/materials/M_GwsPavementTile"
+TILE_MAT = "/Game/models/materials/M-pavement-tile"
 SKY_CLASS = "/Engine/EngineSky/BP_Sky_Sphere.BP_Sky_Sphere_C"
 
-MAT_PREFIX = "/Game/models/materials/M_GwsAstro_"
-EARTH_TEXTURED_MAT = "/Game/models/materials/M_GwsAstro_EarthTextured"
-MOON_TEXTURED_MAT = "/Game/models/materials/M_GwsAstro_MoonTextured"
+MAT_PREFIX = "/Game/models/materials/M-astro-"
+EARTH_TEXTURED_MAT = "/Game/models/materials/M-astro-earth-textured"
+MOON_TEXTURED_MAT = "/Game/models/materials/M-astro-moon-textured"
 COLORS = {
     "Ocean": (0.06, 0.28, 0.62, 1.0),
     "Land": (0.16, 0.44, 0.18, 1.0),
@@ -69,6 +70,11 @@ DEMO_ELEVATION = 90.0 - (DEMO_LATITUDE - DEMO_DECLINATION)
 def log(line, sink):
     sink.append(str(line))
     unreal.log(str(line))
+
+
+def kebab(name):
+    """CamelCase -> lowercase kebab-case for requirement 19.3 asset slugs."""
+    return re.sub(r"(?<!^)(?=[A-Z])", "-", name).lower()
 
 
 def clear_filler(subsystem, sink):
@@ -141,11 +147,11 @@ def make_shared_assets(sink):
             log("  FAILED to duplicate earth mesh; using engine sphere", sink)
             earth = unreal.load_asset(SPHERE_SRC)
 
-    mats = {name: make_material(MAT_PREFIX + name, color, sink, emissive=(name == "Sun"))
+    mats = {name: make_material(MAT_PREFIX + kebab(name), color, sink, emissive=(name == "Sun"))
             for name, color in COLORS.items()}
     for _name, _au, _radius, color in PLANETS:
         key = "Planet" + _name
-        mats[key] = make_material(MAT_PREFIX + key, color, sink)
+        mats[key] = make_material(MAT_PREFIX + kebab(key), color, sink)
     for label, path in (("EarthTextured", EARTH_TEXTURED_MAT), ("MoonTextured", MOON_TEXTURED_MAT)):
         mats[label] = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
         if not mats[label]:

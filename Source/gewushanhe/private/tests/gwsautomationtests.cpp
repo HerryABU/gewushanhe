@@ -232,19 +232,19 @@ bool FGwsEntryConfigTest::RunTest(const FString& Parameters)
 	const FString MapJson = TEXT(R"({
 		"schema_version": 1,
 		"entries": [
-			{"world_id":"outer-world","entry_point_id":"entry","level_asset":"/Game/world/outer-world/sites/entry/entry","target_world_id":"lower-world","target_entry_point_id":"shanhe-scroll"}
+			{"world_id":"outer-world","entry_point_id":"entry","level_asset":"/Game/world/outer-world/sites/entry/L-entry","target_world_id":"lower-world","target_entry_point_id":"shanhe-scroll"}
 		]
 	})");
 
 	FString Level;
 	TestTrue(TEXT("resolve entry level"), AGwsEntryGameMode::ResolveLevelAsset(MapJson, TEXT("outer-world"), TEXT("entry"), Level));
-	TestTrue(TEXT("level from data"), Level == TEXT("/Game/world/outer-world/sites/entry/entry"));
+	TestTrue(TEXT("level from data"), Level == TEXT("/Game/world/outer-world/sites/entry/L-entry"));
 	TestTrue(TEXT("unknown entry rejected"), !AGwsEntryGameMode::ResolveLevelAsset(MapJson, TEXT("outer-world"), TEXT("shanhe-scroll"), Level));
 	TestTrue(TEXT("malformed json rejected"), !AGwsEntryGameMode::ResolveLevelAsset(TEXT("{"), TEXT("outer-world"), TEXT("entry"), Level));
 
 	FName WorldId;
 	FName EntryPointId;
-	TestTrue(TEXT("reverse level lookup"), AGwsEntryGameMode::ResolveWorldKeys(MapJson, TEXT("/Game/world/outer-world/sites/entry/entry"), WorldId, EntryPointId));
+	TestTrue(TEXT("reverse level lookup"), AGwsEntryGameMode::ResolveWorldKeys(MapJson, TEXT("/Game/world/outer-world/sites/entry/L-entry"), WorldId, EntryPointId));
 	TestTrue(TEXT("reverse world id"), WorldId == TEXT("outer-world"));
 	TestTrue(TEXT("reverse entry point"), EntryPointId == TEXT("entry"));
 	TestTrue(TEXT("unknown level rejected"), !AGwsEntryGameMode::ResolveWorldKeys(MapJson, TEXT("/Game/unknown"), WorldId, EntryPointId));

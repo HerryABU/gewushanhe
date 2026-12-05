@@ -28,14 +28,14 @@ CUBE = "/Engine/BasicShapes/Cube"
 CYLINDER = "/Engine/BasicShapes/Cylinder"
 PLANE = "/Engine/BasicShapes/Plane"
 
-TILE_MAT_PATH = "/Game/models/materials/M_GwsPavementTile"
+TILE_MAT_PATH = "/Game/models/materials/M-pavement-tile"
 SKY_CLASS_PATH = "/Engine/EngineSky/BP_Sky_Sphere.BP_Sky_Sphere_C"
 
 # Script-generated hanging scroll gate (inner/outer world portal).
-SCROLL_FABRIC_MESH = "/Game/models/environment/SM_GwsScrollFabric"
-SCROLL_ROLLER_MESH = "/Game/models/environment/SM_GwsScrollRoller"
-SCROLL_PAPER_MAT = "/Game/models/materials/M_GwsScrollPaper"
-SCROLL_WOOD_MAT = "/Game/models/materials/M_GwsScrollWood"
+SCROLL_FABRIC_MESH = "/Game/models/environment/SM-scroll-fabric"
+SCROLL_ROLLER_MESH = "/Game/models/environment/SM-scroll-roller"
+SCROLL_PAPER_MAT = "/Game/models/materials/M-scroll-paper"
+SCROLL_WOOD_MAT = "/Game/models/materials/M-scroll-wood"
 SCROLL_PAPER_COLOR = unreal.LinearColor(0.62, 0.52, 0.34, 1.0)
 SCROLL_WOOD_COLOR = unreal.LinearColor(0.18, 0.09, 0.045, 1.0)
 

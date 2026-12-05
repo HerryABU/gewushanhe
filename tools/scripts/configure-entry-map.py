@@ -5,7 +5,7 @@ Must run in a separate editor process from create-entry-map.py.
 """
 import unreal
 
-ASSET_PATH = "/Game/world/outer-world/sites/entry/entry"
+ASSET_PATH = "/Game/world/outer-world/sites/entry/L-entry"
 GAME_MODE_CLASS = "/Script/gewushanhe.GwsEntryGameMode"
 
 

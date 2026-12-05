@@ -17,8 +17,8 @@ MAT_DIR = "/Game/models/materials"
 
 # (source file, destination texture asset, destination material asset)
 JOBS = (
-    ("earth_atmos_2048.jpg", "T_GwsEarthAlbedo", "M_GwsAstro_EarthTextured"),
-    ("moon_1024.jpg", "T_GwsMoonAlbedo", "M_GwsAstro_MoonTextured"),
+    ("earth_atmos_2048.jpg", "T-earth-albedo", "M-astro-earth-textured"),
+    ("moon_1024.jpg", "T-moon-albedo", "M-astro-moon-textured"),
 )
 
 

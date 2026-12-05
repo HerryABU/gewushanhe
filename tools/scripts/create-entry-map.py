@@ -8,7 +8,7 @@ same process: a live reference to the freshly created world trips UE's
 import unreal
 
 ASSET_DIR = "/Game/world/outer-world/sites/entry"
-ASSET_PATH = ASSET_DIR + "/entry"
+ASSET_PATH = ASSET_DIR + "/L-entry"
 
 
 def main():
@@ -17,7 +17,7 @@ def main():
         return 0
 
     unreal.AssetToolsHelpers.get_asset_tools().create_asset(
-        "entry", ASSET_DIR, unreal.World, unreal.WorldFactory()
+        "L-entry", ASSET_DIR, unreal.World, unreal.WorldFactory()
     )
     if not unreal.EditorAssetLibrary.does_asset_exist(ASSET_PATH):
         unreal.log_error("failed to create entry map " + ASSET_PATH)

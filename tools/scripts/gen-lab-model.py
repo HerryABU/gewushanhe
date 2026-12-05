@@ -7,7 +7,7 @@ PythonScriptPlugin enabled in the .uproject (already enabled for this project).
 import unreal
 
 ASSET_DIR = "/Game/models/lab/instruments"
-ASSET_PATH = ASSET_DIR + "/resistor-box"
+ASSET_PATH = ASSET_DIR + "/SM-resistor-box"
 
 
 def main():

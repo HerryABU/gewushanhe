@@ -52,8 +52,8 @@ def main():
                     material_assets.add(mat.get_path_name())
 
         has_floor = any(m.endswith("Plane") for m in mesh_assets)
-        has_tile_mat = any("M_GwsPavementTile" in m for m in material_assets)
-        has_tuft = any("SM_GwsGrassTuft" in m for m in mesh_assets)
+        has_tile_mat = any("M-pavement-tile" in m for m in material_assets)
+        has_tuft = any("SM-grass-tuft" in m for m in mesh_assets)
         has_sun = types.get("DirectionalLight", 0) > 0
         has_sky = types.get("SkyLight", 0) > 0
         has_sky_sphere = any("Sky_Sphere" in name for name in types)

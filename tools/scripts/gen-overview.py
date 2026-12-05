@@ -53,7 +53,7 @@ IMPLEMENTED = [
     "数据驱动入口页 entry-pages.json：通用 Slate 卡片页 + 世界导航，全部走世界路由器",
     "中世界入口页填充：工造城旧城、物理实验室、化学实验室、城际门藏书城",
     "7 个入口关卡可见场景骨架：地面/平台/世界门/文字标牌/定向光/天光，编辑器视口不再黑屏",
-    "Python 程序化建模 PoC：Geometry Scripting 生成 resistor-box.uasset",
+    "Python 程序化建模 PoC：Geometry Scripting 生成 SM-resistor-box.uasset",
 ]
 
 PENDING = [

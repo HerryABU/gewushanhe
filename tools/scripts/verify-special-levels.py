@@ -10,11 +10,11 @@ MAP_INDEX = PROJECT / "Content" / "world" / "world-registry" / "world-map-entry.
 REPORT = PROJECT / "Saved" / "verify-special-levels.txt"
 
 TAG = "GwsSpecialFiller"
-EARTH_MESH = "/Game/models/environment/SM_GwsEarth"
-EARTH_TEXTURED_MAT = "M_GwsAstro_EarthTextured"
-MOON_TEXTURED_MAT = "M_GwsAstro_MoonTextured"
-EARTH_TEX = "T_GwsEarthAlbedo"
-MOON_TEX = "T_GwsMoonAlbedo"
+EARTH_MESH = "/Game/models/environment/SM-earth"
+EARTH_TEXTURED_MAT = "M-astro-earth-textured"
+MOON_TEXTURED_MAT = "M-astro-moon-textured"
+EARTH_TEX = "T-earth-albedo"
+MOON_TEX = "T-moon-albedo"
 AXIAL_TILT = 23.44
 # entry point -> (required tag fragments, mesh basenames, required material basenames)
 REQUIREMENTS = {
