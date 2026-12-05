@@ -283,6 +283,13 @@ void SGwsSubsolarWidget::Construct(const FArguments& InArgs)
 							SNew(STextBlock).Text(FText::FromString(TEXT("FOLLOW / 追踪地球"))).ColorAndOpacity(PanelText)
 						]
 					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 5.0f))
+					[
+						SNew(SButton).OnClicked_Lambda([this]() { return OnViewClicked(3); })
+						[
+							SNew(STextBlock).Text(FText::FromString(TEXT("GROUND / 地面观察 高度角·影子"))).ColorAndOpacity(PanelText)
+						]
+					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 5.0f, 0.0f, 0.0f))
 					[
 						SNew(SButton).OnClicked_Lambda([this]() { return OnToDiurnal.ExecuteIfBound(), FReply::Handled(); })

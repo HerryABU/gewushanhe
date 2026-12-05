@@ -5,6 +5,7 @@
 #include "Camera/CameraActor.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "Engine/PointLight.h"
 #include "Engine/TextRenderActor.h"
 #include "Engine/Engine.h"
@@ -37,6 +38,11 @@ namespace
 	constexpr double RevOrbitB = 1380.0;
 	constexpr double RevEarthRadius = 190.0;
 	const FVector RevSunPos(RevSunX, RevSunY, RevSunZ);
+
+	// Ground-observation stage; keep in sync with fill-special-levels.py.
+	const FVector GroundOrigin(2600.0, 2600.0, 520.0);
+	constexpr double GroundRadius = 620.0;
+	constexpr double GnomonHeight = 260.0;
 
 	UStaticMesh* LoadMeshSafe(const TCHAR* Path)
 	{
@@ -122,6 +128,15 @@ void AGwsAstronomyGameMode::BeginPlay()
 	if (bSunEarthLevel)
 	{
 		CollectRevolutionActors();
+		// The ground-observation deck is a separate teaching stage; keep it
+		// hidden until the GROUND view is selected so the orbit view is clean.
+		for (AActor* Actor : GroundActors)
+		{
+			if (Actor)
+			{
+				Actor->SetActorHiddenInGame(true);
+			}
+		}
 		AstroMPC = LoadObject<UMaterialParameterCollection>(
 			nullptr, TEXT("/Game/models/materials/MPC-astro.MPC-astro"));
 		for (AActor* Actor : StaticDiurnalActors)
@@ -150,7 +165,7 @@ void AGwsAstronomyGameMode::BeginPlay()
 		CameraFocus = TargetCameraFocus = RevSunPos;
 		CameraYaw = TargetCameraYaw = 0.0f;
 		CameraPitch = TargetCameraPitch = -88.0f;
-		CameraDistance = TargetCameraDistance = 3900.0f;
+		CameraDistance = TargetCameraDistance = 2900.0f;
 		UpdateCamera();
 		UpdateRevolution();
 		UE_LOG(LogTemp, Display, TEXT("GwsAstro READY mode=revolution earth=%d marker=%d ray=%d stage=%d hidden_static=%d mpc=%d"),
@@ -236,6 +251,12 @@ void AGwsAstronomyGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	if (bGroundMode)
+	{
+		UpdateGroundObservation(DeltaSeconds);
+		return;
+	}
+
 	if (bSubsolarMode)
 	{
 		// Both bodies are alive: the sun spins on its axis and the earth turns
@@ -244,13 +265,17 @@ void AGwsAstronomyGameMode::Tick(float DeltaSeconds)
 		{
 			RevSunMesh->AddActorLocalRotation(FRotator(0.0f, DeltaSeconds * 6.0f, 0.0f));
 		}
+		// Self-rotation is independent of revolution speed: even paused, the
+		// globe keeps turning so the earth is visibly alive. 24 deg/s = 15 s/turn.
 		if (RevEarth)
 		{
-			RevEarth->AddActorLocalRotation(FRotator(0.0f, DeltaSeconds * 9.0f, 0.0f));
+			RevEarth->AddActorLocalRotation(FRotator(0.0f, DeltaSeconds * 24.0f, 0.0f));
 		}
 		if (bPlaying && FMath::Abs(CurrentSpeed) > 0.001f)
 		{
-			CurrentMonth += DeltaSeconds * 0.32f * CurrentSpeed;
+			// One full year in ~19 s at 1x (0.63 months/s) so revolution is
+			// obvious on screen, not just in the log.
+			CurrentMonth += DeltaSeconds * 0.63f * CurrentSpeed;
 			// Wrap in both directions: forward past 15 -> 3, reverse below 3 -> 15.
 			if (CurrentMonth > 15.0f)
 			{
@@ -266,10 +291,19 @@ void AGwsAstronomyGameMode::Tick(float DeltaSeconds)
 			}
 			UpdateRevolution();
 		}
-		// Follow view keeps tracking the earth as it moves along the orbit.
-		if (CurrentView == 2)
+		// Follow view: hard-lock the camera onto the earth every frame. A
+		// VInterpTo chase can never catch a continuously moving target, which
+		// left the globe drifting off-centre or showing its dark back side.
+		if (CurrentView == 2 && RevEarth)
 		{
-			bCameraTransition = true;
+			const FVector EarthNow = RevEarth->GetActorLocation();
+			const FVector ToSun = (RevSunPos - EarthNow).GetSafeNormal();
+			// Sit on the sunward side, slightly above, looking back at the
+			// earth: the lit hemisphere and the subsolar marker face the camera.
+			const FVector CamPos = EarthNow + ToSun * 760.0f + FVector(0.0, 0.0, 230.0f);
+			OrbitCamera->SetActorLocation(CamPos);
+			OrbitCamera->SetActorRotation((EarthNow - CamPos).Rotation());
+			bCameraTransition = false;
 		}
 	}
 
@@ -288,6 +322,72 @@ void AGwsAstronomyGameMode::Tick(float DeltaSeconds)
 		{
 			bCameraTransition = false;
 		}
+	}
+}
+
+void AGwsAstronomyGameMode::UpdateGroundObservation(float DeltaSeconds)
+{
+	// Local solar time advances ~2 h per second: a full sunrise-to-sunset cycle
+	// in ~12 s, so the sun visibly rises, peaks and sets with a sweeping shadow.
+	GroundHour += DeltaSeconds * 2.0f;
+	if (GroundHour >= 24.0f)
+	{
+		GroundHour -= 24.0f;
+	}
+
+	const double LatitudeDeg = 39.9;
+	// Declination follows the live revolution month so the ground view and the
+	// orbital view agree on the season.
+	const int32 DayOfYear = 80 + FMath::RoundToInt((CurrentMonth - 3.0) * 365.0 / 12.0);
+	const FDateTime ObsDate = FDateTime(2025, 1, 1)
+		+ FTimespan::FromDays(DayOfYear - 1)
+		+ FTimespan::FromHours(static_cast<double>(GroundHour));
+	const double JulianDay = GwsAstronomy::JulianDateFromUtc(ObsDate);
+	const FGwsSunState Sun = GwsAstronomy::ComputeSun(JulianDay, LatitudeDeg, 0.0, 0.0);
+
+	const double AltRad = FMath::DegreesToRadians(Sun.ElevationDeg);
+	const double AzRad = FMath::DegreesToRadians(Sun.AzimuthDeg);
+	// Horizontal from north: +Y = north, +X = east; vertical +Z.
+	const FVector SunDir(
+		FMath::Cos(AltRad) * FMath::Sin(AzRad),
+		FMath::Cos(AltRad) * FMath::Cos(AzRad),
+		FMath::Sin(AltRad));
+
+	if (GroundSun)
+	{
+		GroundSun->SetActorLocation(GroundOrigin + SunDir * GroundRadius);
+	}
+
+	// Shadow lies on the deck opposite the sun's horizontal projection. Its
+	// length = height / tan(altitude), clamped so it stays inside the compass.
+	if (GroundShadow)
+	{
+		const FVector Flat(-SunDir.X, -SunDir.Y, 0.0);
+		const bool bAboveHorizon = Sun.ElevationDeg > 0.5;
+		const double ShadowLen = bAboveHorizon
+			? FMath::Min(GroundRadius * 0.92, GnomonHeight / FMath::Tan(FMath::Max(AltRad, 0.05)))
+			: GroundRadius * 0.92;
+		const FVector ShadowFlat = Flat.GetSafeNormal();
+		GroundShadow->SetActorHiddenInGame(!bAboveHorizon);
+		// Cube is 100 long along X; scale X to the shadow length, and rotate
+		// so local +X points along ShadowFlat. Centre sits half a length out.
+		GroundShadow->SetActorLocation(GroundOrigin + ShadowFlat * (ShadowLen * 0.5) + FVector(0, 0, 6.0));
+		GroundShadow->SetActorRotation(ShadowFlat.Rotation());
+		GroundShadow->SetActorScale3D(FVector(static_cast<float>(ShadowLen / 100.0), 0.32f, 0.32f));
+	}
+
+	if (GroundReadout)
+	{
+		const int32 Hour = FMath::FloorToInt(static_cast<float>(GroundHour));
+		const int32 Minute = FMath::FloorToInt(static_cast<float>((GroundHour - Hour) * 60.0f));
+		const TCHAR* Phase = Sun.ElevationDeg <= 0.0f
+			? TEXT("NIGHT / 夜间")
+			: (Sun.AzimuthDeg < 180.0 ? TEXT("AM / 上午") : TEXT("PM / 下午"));
+		const FString Text = FString::Printf(
+			TEXT("%02d:%02d  %s\nALT %.1f deg  AZ %.1f deg\nLAT %.1fN  DECL %.1f"),
+			Hour, Minute, Phase, Sun.ElevationDeg, Sun.AzimuthDeg,
+			LatitudeDeg, GwsAstronomy::ComputeSolarDeclinationDeg(JulianDay));
+		GroundReadout->GetTextRender()->SetText(FText::FromString(Text));
 	}
 }
 
@@ -316,7 +416,8 @@ void AGwsAstronomyGameMode::CollectRevolutionActors()
 				{
 					bRevolution = true;
 				}
-				if (Tag == TEXT("sun-light") || Tag == TEXT("skylight") || Tag == TEXT("player-start"))
+				if (Tag == TEXT("sun-light") || Tag == TEXT("skylight") || Tag == TEXT("player-start")
+					|| Tag.StartsWith(TEXT("ground-")))
 				{
 					bKeepVisible = true;
 				}
@@ -339,7 +440,23 @@ void AGwsAstronomyGameMode::CollectRevolutionActors()
 			{
 				continue;
 			}
-			if (Tag == TEXT("rev-earth"))
+			if (Tag.StartsWith(TEXT("ground-")))
+			{
+				GroundActors.Add(Actor);
+			}
+			if (Tag == TEXT("ground-sun"))
+			{
+				GroundSun = Cast<AStaticMeshActor>(Actor);
+			}
+			else if (Tag == TEXT("ground-shadow"))
+			{
+				GroundShadow = Cast<AStaticMeshActor>(Actor);
+			}
+			else if (Tag == TEXT("ground-readout"))
+			{
+				GroundReadout = Cast<ATextRenderActor>(Actor);
+			}
+			else if (Tag == TEXT("rev-earth"))
 			{
 				RevEarth = Cast<AStaticMeshActor>(Actor);
 			}
@@ -358,6 +475,11 @@ void AGwsAstronomyGameMode::CollectRevolutionActors()
 			else if (Tag == TEXT("rev-subsolar"))
 			{
 				RevSubsolar = Cast<AStaticMeshActor>(Actor);
+				RevSubsolarActors.Add(Actor);
+			}
+			else if (Tag == TEXT("rev-subsolar-halo"))
+			{
+				RevSubsolarHalo = Cast<AStaticMeshActor>(Actor);
 				RevSubsolarActors.Add(Actor);
 			}
 			else if (Tag == TEXT("rev-direct-ray"))
@@ -507,7 +629,17 @@ void AGwsAstronomyGameMode::UpdateRevolution()
 	{
 		RevSubsolar->SetActorLocation(SubsolarPos);
 	}
-	ApplyBeam(RevDirectRay, RevSunPos, SubsolarPos, 0.11f);
+	if (RevSubsolarHalo)
+	{
+		RevSubsolarHalo->SetActorLocation(SubsolarPos);
+		// Gentle pulse (0.85..1.15) so the marker is unmistakable on screen.
+		const float Pulse = 1.0f + 0.15f * FMath::Sin(
+			static_cast<float>(GetWorld()->GetTimeSeconds()) * 3.0f);
+		// Flat disc rather than a second sphere: reads as a glow ring on the
+		// surface, not an extra ball floating near the earth.
+		RevSubsolarHalo->SetActorScale3D(FVector(2.6f * Pulse, 2.6f * Pulse, 0.12f));
+	}
+	ApplyBeam(RevDirectRay, RevSunPos, SubsolarPos, 0.22f);
 
 	// Point light at the sun is at the exact focus, so the sunward hemisphere
 	// is physically lit from any orbit position. Verify its location matches.
@@ -608,26 +740,54 @@ void AGwsAstronomyGameMode::HandleSubsolarPlayToggle()
 void AGwsAstronomyGameMode::SelectSubsolarView(int32 ViewId)
 {
 	CurrentView = ViewId;
+	if (ViewId == 3)
+	{
+		// Ground observation: fly to the gnomon deck and animate local solar time.
+		bGroundMode = true;
+		GroundHour = 6.0f;
+		for (AActor* Actor : GroundActors)
+		{
+			if (Actor)
+			{
+				Actor->SetActorHiddenInGame(false);
+			}
+		}
+		TargetCameraFocus = GroundOrigin;
+		TargetCameraYaw = -55.0f;
+		TargetCameraPitch = -22.0f;
+		TargetCameraDistance = 1450.0f;
+		bCameraTransition = true;
+		UpdateGroundObservation(0.0f);
+		return;
+	}
+	bGroundMode = false;
+	for (AActor* Actor : GroundActors)
+	{
+		if (Actor)
+		{
+			Actor->SetActorHiddenInGame(true);
+		}
+	}
 	switch (ViewId)
 	{
 	case 0: // Top-down on the orbital plane.
 		TargetCameraFocus = RevSunPos;
 		TargetCameraYaw = 0.0f;
 		TargetCameraPitch = -88.0f;
-		TargetCameraDistance = 3900.0f;
+		TargetCameraDistance = 2900.0f;
 		break;
 	case 1: // Side view of the obliquity rings.
 		TargetCameraFocus = RevSunPos;
 		TargetCameraYaw = -90.0f;
 		TargetCameraPitch = -6.0f;
-		TargetCameraDistance = 4600.0f;
+		TargetCameraDistance = 4200.0f;
 		break;
 	case 2: // Follow the earth along its orbit.
 	default:
 		TargetCameraFocus = RevEarth ? RevEarth->GetActorLocation() : RevSunPos;
 		TargetCameraYaw = -35.0f;
 		TargetCameraPitch = -16.0f;
-		TargetCameraDistance = 1250.0f;
+		TargetCameraDistance = 820.0f;
 		break;
 	}
 	bCameraTransition = true;

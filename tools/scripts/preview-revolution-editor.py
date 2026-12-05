@@ -141,6 +141,11 @@ def tick(delta):
     marker = by_tag.get("rev-subsolar")
     if marker:
         marker.set_actor_location(vec(sub_pt), False)
+    halo = by_tag.get("rev-subsolar-halo")
+    if halo:
+        halo.set_actor_location(vec(sub_pt), False)
+        pulse = 1.0 + 0.15 * math.sin(now * 3.0)
+        halo.set_actor_scale3d(unreal.Vector(2.6 * pulse, 2.6 * pulse, 0.12))
     ray = by_tag.get("rev-direct-ray")
     if ray:
         aim(ray, REV_SUN, sub_pt)

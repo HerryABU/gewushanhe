@@ -29,12 +29,13 @@ GRATICULE_MATERIALS = [
     "M-astro-graticule-polar", "M-astro-meridian",
 ]
 REVOLUTION_TAGS = [
-    "rev-sun", "rev-earth", "rev-subsolar", "rev-direct-ray", "rev-earth-axis",
+    "rev-sun", "rev-earth", "rev-subsolar", "rev-subsolar-halo", "rev-direct-ray", "rev-earth-axis",
     "rev-orbit-", "rev-ecliptic-", "rev-equator-", "rev-obliquity",
     "rev-term-", "rev-graticule-equator-", "rev-graticule-tropic-north-",
     "rev-graticule-polar-south-", "rev-meridian-180-",
     "rev-label-equator", "rev-label-tropic-north", "rev-label-polar-south",
     "rev-stage-title",
+    "ground-horizon-", "ground-gnomon", "ground-sun", "ground-shadow", "ground-readout",
 ]
 # entry point -> (required tag fragments, mesh basenames, required material basenames)
 REQUIREMENTS = {

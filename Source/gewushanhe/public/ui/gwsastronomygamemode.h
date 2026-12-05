@@ -33,6 +33,9 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaSeconds) override;
 
+	// Public so the debug console command can drive camera modes in tests.
+	void SelectSubsolarView(int32 ViewId);
+
 private:
 	// Diurnal mode.
 	void HandleParamsChanged(float LatitudeDeg, int32 DayOfYear, float HourUtc);
@@ -46,7 +49,9 @@ private:
 	void HandleSubsolarSpeed(float SpeedMultiplier);
 	void HandleSubsolarLayer(int32 LayerId, bool bVisible);
 	void HandleSubsolarPlayToggle();
-	void SelectSubsolarView(int32 ViewId);
+
+	// Ground observation: a gnomon whose shadow tracks the sun through the day.
+	void UpdateGroundObservation(float DeltaSeconds);
 
 	// Shared camera / helpers.
 	void HandleViewDrag(float DeltaYaw, float DeltaPitch);
@@ -88,6 +93,9 @@ private:
 	TObjectPtr<AStaticMeshActor> RevSubsolar = nullptr;
 
 	UPROPERTY()
+	TObjectPtr<AStaticMeshActor> RevSubsolarHalo = nullptr;
+
+	UPROPERTY()
 	TObjectPtr<AStaticMeshActor> RevDirectRay = nullptr;
 
 	UPROPERTY()
@@ -124,6 +132,20 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<AActor>> RevGraticuleActors;
 
+	// Ground observation stage (gnomon + moving sun + shadow + horizon).
+	UPROPERTY()
+	TObjectPtr<AStaticMeshActor> GroundSun = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<AStaticMeshActor> GroundShadow = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<ATextRenderActor> GroundReadout = nullptr;
+
+	// All ground-stage actors; hidden unless the GROUND view is active.
+	UPROPERTY()
+	TArray<TObjectPtr<AActor>> GroundActors;
+
 	FVector CameraFocus = FVector(0.0, 0.0, 420.0);
 	FVector TargetCameraFocus = FVector(0.0, 0.0, 420.0);
 	float CameraDistance = 2600.0f;
@@ -140,8 +162,10 @@ private:
 
 	bool bSunEarthLevel = false;
 	bool bSubsolarMode = false;
+	bool bGroundMode = false;
 	bool bPlaying = true;
 	float CurrentSpeed = 1.0f;
 	float CurrentMonth = 3.0f;
+	float GroundHour = 6.0f;   // 0..24, animated in ground-observation mode
 	int32 CurrentView = 0;
 };

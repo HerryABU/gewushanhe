@@ -43,6 +43,7 @@ COLORS = {
     "Sun": (1.0, 0.72, 0.16, 1.0),
     "Moon": (0.68, 0.68, 0.66, 1.0),
     "Subsolar": (0.92, 0.12, 0.10, 1.0),
+    "SubsolarHalo": (1.00, 0.34, 0.10, 0.35),
     "Chalkboard": (0.05, 0.18, 0.10, 1.0),
     "Desk": (0.48, 0.32, 0.18, 1.0),
     "Bench": (0.34, 0.38, 0.42, 1.0),
@@ -78,6 +79,13 @@ REV_SUN = (-4200.0, 0.0, 520.0)
 REV_ORBIT_A = 1500.0
 REV_ORBIT_B = 1380.0
 REV_EARTH_RADIUS = 190.0
+
+# Ground-observation stage: a flat deck far from the orbit where a gnomon's
+# shadow tracks a sun that rises in the east and sets in the west. Mirrored in
+# gwsastronomygamemode.cpp (GROUND_ORIGIN / GROUND_RADIUS).
+GROUND_ORIGIN = (2600.0, 2600.0, 520.0)
+GROUND_RADIUS = 620.0
+GNOMON_HEIGHT = 260.0
 
 
 def log(line, sink):
@@ -461,9 +469,13 @@ def add_revolution_stage(subsystem, earth_path, mats, sink):
     sun_norm = math.sqrt(sun_dx * sun_dx + sun_dy * sun_dy + sun_dz * sun_dz)
     subsolar = tuple(start[i] + (REV_EARTH_RADIUS + 4.0) * (REV_SUN[i] - start[i]) / sun_norm
                      for i in range(3))
-    spawn(subsystem, SPHERE_SRC, subsolar, (0.55, 0.55, 0.55),
+    # Bright, large subsolar marker so it reads on screen at orbit scale.
+    spawn(subsystem, SPHERE_SRC, subsolar, (1.6, 1.6, 1.6),
           "rev-subsolar", sink, material=mats["Subsolar"])
-    beam(subsystem, REV_SUN, subsolar, 0.11, "rev-direct-ray", sink, mats["Subsolar"])
+    # Additive halo in the same spot: a soft glowing ring around the marker.
+    spawn(subsystem, SPHERE_SRC, subsolar, (2.4, 2.4, 2.4),
+          "rev-subsolar-halo", sink, material=mats.get("SubsolarHalo", mats["Subsolar"]))
+    beam(subsystem, REV_SUN, subsolar, 0.22, "rev-direct-ray", sink, mats["Subsolar"])
     sign(subsystem, "SUBSOLAR POINT (RED MARKER)",
          (subsolar[0] - 120, subsolar[1] - 220, subsolar[2] + 150),
          "rev-subsolar-sign", sink, 16)
@@ -536,6 +548,52 @@ def solar_diurnal_panel(subsystem, origin, radius, mats, sink):
 
     sign(subsystem, "SUN ALTITUDE / RISE-SET AZIMUTH vs SUBSOLAR POINT (LAT %.1fN)" % DEMO_LATITUDE,
          (origin[0], origin[1] + radius + 180, origin[2] + 130), "diurnal-title", sink, 17)
+
+
+def add_ground_observation_stage(subsystem, mats, sink):
+    """Dynamic ground view: horizon compass, gnomon, moving sun and shadow.
+
+    The GameMode animates ground-sun / ground-shadow / ground-readout from the
+    current subsolar declination and an animated local hour, so the sun visibly
+    rises in the east, climbs to noon altitude, and sets in the west while the
+    gnomon shadow sweeps the opposite arc and changes length.
+    """
+    ox, oy, oz = GROUND_ORIGIN
+    r = GROUND_RADIUS
+
+    # Horizon ring (32 segments) on the observation deck.
+    segments = 32
+    for idx in range(segments):
+        a = 2.0 * math.pi * idx / segments
+        b = 2.0 * math.pi * (idx + 1) / segments
+        pa = (ox + r * math.cos(a), oy + r * math.sin(a), oz)
+        pb = (ox + r * math.cos(b), oy + r * math.sin(b), oz)
+        beam(subsystem, pa, pb, 0.024, "ground-horizon-%02d" % idx, sink, mats.get("Moon"))
+
+    # Cardinal marks: +Y north, +X east (azimuth clockwise from north).
+    for label, dx, dy, tag in (("N", 0.0, 1.0, "north"), ("S", 0.0, -1.0, "south"),
+                               ("E", 1.0, 0.0, "east"), ("W", -1.0, 0.0, "west")):
+        px, py = ox + dx * (r + 70), oy + dy * (r + 70)
+        spawn(subsystem, SPHERE_SRC, (px, py, oz), (0.8, 0.8, 0.8),
+              "ground-dir-" + tag, sink, material=mats.get("Moon"))
+        sign(subsystem, label, (px, py, oz + 80), "ground-dir-label-" + tag, sink, 22)
+
+    # Gnomon: a vertical post at the deck centre. Cube is 100 tall, so scale Z
+    # by GNOMON_HEIGHT/100 and keep X/Y thin.
+    spawn(subsystem, CUBE, (ox, oy, oz + GNOMON_HEIGHT / 2.0),
+          (0.16, 0.16, GNOMON_HEIGHT / 100.0), "ground-gnomon", sink, material=mats.get("Moon"))
+    spawn(subsystem, SPHERE_SRC, (ox, oy, oz), (0.9, 0.9, 0.9),
+          "ground-base", sink, material=mats.get("Chalkboard"))
+
+    # Moving sun and shadow are placed each frame by the GameMode.
+    spawn(subsystem, SPHERE_SRC, (ox + r, oy, oz + r), (2.2, 2.2, 2.2),
+          "ground-sun", sink, material=mats["Sun"])
+    spawn(subsystem, CUBE, (ox, oy, oz), (1.0, 0.28, 0.28),
+          "ground-shadow", sink, material=mats.get("Chalkboard"))
+    sign(subsystem, "GROUND VIEW / 地面观察 - SUN RISE/SET + SHADOW",
+         (ox, oy + r + 210, oz + 150), "ground-title", sink, 20)
+    sign(subsystem, "TIME 06:00",
+         (ox, oy - r - 150, oz + 40), "ground-readout", sink, 18)
 
 
 def sky(subsystem, sun, sink):
@@ -630,6 +688,7 @@ def fill_sun_earth(subsystem, earth_path, mats, sink):
             log("  point light tuning skipped: %s" % exc, sink)
     light(subsystem, unreal.SkyLight, REV_SUN, (0, 0, 0), "skylight", sink, intensity=0.08)
     add_revolution_stage(subsystem, earth_path, mats, sink)
+    add_ground_observation_stage(subsystem, mats, sink)
     player_start(subsystem, sink)
 
 
