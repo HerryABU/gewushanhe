@@ -4,7 +4,7 @@
     {
       "world_id": "outer-world",
       "entry_point_id": "entry",
-      "level_asset": "/Game/world/outer-world/sites/home-study/home-study",
+      "level_asset": "/Game/world/outer-world/sites/entry/entry",
       "target_world_id": "lower-world",
       "target_entry_point_id": "shanhe-scroll"
     },

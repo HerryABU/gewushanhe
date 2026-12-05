@@ -17,6 +17,7 @@
 #include "portal/gwsdoorcoresubsystem.h"
 #include "world/gwsworldregistry.h"
 #include "world/gwsworldroutersubsystem.h"
+#include "ui/gwsentrygamemode.h"
 
 namespace
 {
@@ -219,6 +220,24 @@ bool FGwsZoneLoadingTest::RunTest(const FString& Parameters)
 
 	TestTrue(TEXT("preload neighbor"), Loading->RequestPreload(A.ZoneId, B.ZoneId, 1));
 	TestTrue(TEXT("reject non neighbor"), !Loading->RequestPreload(B.ZoneId, A.ZoneId, 1));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsEntryConfigTest, "Gws.Entry.LevelRouting", GWS_TEST_FLAGS)
+bool FGwsEntryConfigTest::RunTest(const FString& Parameters)
+{
+	const FString MapJson = TEXT(R"({
+		"schema_version": 1,
+		"entries": [
+			{"world_id":"outer-world","entry_point_id":"entry","level_asset":"/Game/world/outer-world/sites/entry/entry","target_world_id":"lower-world","target_entry_point_id":"shanhe-scroll"}
+		]
+	})");
+
+	FString Level;
+	TestTrue(TEXT("resolve entry level"), AGwsEntryGameMode::ResolveLevelAsset(MapJson, TEXT("outer-world"), TEXT("entry"), Level));
+	TestTrue(TEXT("level from data"), Level == TEXT("/Game/world/outer-world/sites/entry/entry"));
+	TestTrue(TEXT("unknown entry rejected"), !AGwsEntryGameMode::ResolveLevelAsset(MapJson, TEXT("outer-world"), TEXT("shanhe-scroll"), Level));
+	TestTrue(TEXT("malformed json rejected"), !AGwsEntryGameMode::ResolveLevelAsset(TEXT("{"), TEXT("outer-world"), TEXT("entry"), Level));
 	return true;
 }
 
