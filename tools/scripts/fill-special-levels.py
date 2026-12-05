@@ -47,6 +47,10 @@ COLORS = {
     "Bench": (0.34, 0.38, 0.42, 1.0),
     "Ecliptic": (0.85, 0.70, 0.22, 1.0),   # gold: Earth's orbital plane
     "Equator": (0.20, 0.72, 0.86, 1.0),    # cyan: Earth's equatorial plane
+    "GraticuleEquator": (0.95, 0.94, 0.30, 1.0),  # yellow: surface equator
+    "GraticuleTropic": (0.98, 0.46, 0.14, 1.0),   # orange: tropics +/-23.44
+    "GraticulePolar": (0.46, 0.86, 1.00, 1.0),    # ice blue: polar circles
+    "Meridian": (0.32, 0.78, 0.54, 1.0),          # green: meridians at 15 deg
 }
 PLANETS = [
     ("Mercury", 0.39, 0.38, (0.46, 0.44, 0.40, 1.0)),
@@ -275,6 +279,54 @@ def reference_planes(subsystem, center, radius, mats, sink, with_axis=True):
          (center[0], center[1] - radius - 160, center[2] + 90), "obliquity", sink, 16)
 
 
+def earth_graticule(subsystem, center, radius, mats, sink):
+    """Surface equator, tropics, polar circles and 15-degree interval meridians.
+
+    Points are computed in the earth's local frame then rolled about X with
+    the same sign as the earth actor (roll = -AXIAL_TILT), so every line stays
+    glued to the textured sphere from any orbit angle.
+    """
+    tilt = math.radians(AXIAL_TILT)
+    surface = radius + 2.0
+
+    def surface_point(lat_deg, lon_deg):
+        lat = math.radians(lat_deg)
+        lon = math.radians(lon_deg)
+        x = surface * math.cos(lat) * math.cos(lon)
+        y = surface * math.cos(lat) * math.sin(lon)
+        z = surface * math.sin(lat)
+        # Roll by -AXIAL_TILT, identical to reference_planes' tilted ring.
+        y2 = y * math.cos(tilt) + z * math.sin(tilt)
+        z2 = -y * math.sin(tilt) + z * math.cos(tilt)
+        return (center[0] + x, center[1] + y2, center[2] + z2)
+
+    parallels = (
+        ("equator", 0.0, "GraticuleEquator"),
+        ("tropic-north", AXIAL_TILT, "GraticuleTropic"),
+        ("tropic-south", -AXIAL_TILT, "GraticuleTropic"),
+        ("polar-north", 90.0 - AXIAL_TILT, "GraticulePolar"),
+        ("polar-south", -(90.0 - AXIAL_TILT), "GraticulePolar"),
+    )
+    parallel_segments = 30
+    for tag_name, lat_deg, mat_key in parallels:
+        for idx in range(parallel_segments):
+            a = 360.0 * idx / parallel_segments
+            b = 360.0 * (idx + 1) / parallel_segments
+            beam(subsystem, surface_point(lat_deg, a), surface_point(lat_deg, b),
+                 0.020, "graticule-%s-%02d" % (tag_name, idx), sink, mats.get(mat_key))
+
+    meridian_segments = 16
+    for lon_deg in range(0, 360, 45):
+        for idx in range(meridian_segments):
+            a = -90.0 + 180.0 * idx / meridian_segments
+            b = -90.0 + 180.0 * (idx + 1) / meridian_segments
+            beam(subsystem, surface_point(a, lon_deg), surface_point(b, lon_deg),
+                 0.014, "meridian-%03d-%02d" % (lon_deg, idx), sink, mats.get("Meridian"))
+
+    sign(subsystem, "EARTH GRATICULE: EQUATOR / TROPICS +/-23.44 / POLAR +/-66.56 / MERIDIANS 45DEG",
+         (center[0], center[1] + radius + 210, center[2] + 110), "graticule-title", sink, 14)
+
+
 def solar_diurnal_panel(subsystem, origin, radius, mats, sink):
     """Observation deck: horizon compass + rise/noon/set for three declinations.
 
@@ -424,6 +476,7 @@ def fill_sun_earth(subsystem, earth_path, mats, sink):
     spawn(subsystem, earth_path, earth_center, (3.8, 3.8, 3.8), "earth", sink,
           rotation=(-AXIAL_TILT, 0, 0), material=earth_mat)
     reference_planes(subsystem, earth_center, 300.0, mats, sink)
+    earth_graticule(subsystem, earth_center, earth_radius, mats, sink)
 
     spawn(subsystem, SPHERE_SRC, sun_pos, (7.0, 7.0, 7.0), "sun", sink, material=mats["Sun"])
     light(subsystem, unreal.DirectionalLight, sun_pos, (-32, 180, 0), "sun-light", sink, intensity=9.0)
@@ -475,6 +528,7 @@ def fill_earth_moon(subsystem, earth_path, mats, sink):
     spawn(subsystem, earth_path, earth_center, (4.0, 4.0, 4.0), "shared-earth", sink,
           rotation=(-AXIAL_TILT, 0, 0), material=pick(mats, "EarthTextured", "Ocean"))
     reference_planes(subsystem, earth_center, 300.0, mats, sink)
+    earth_graticule(subsystem, earth_center, 200.0, mats, sink)
     spawn(subsystem, SPHERE_SRC, (1300, 0, 820), (6.0, 6.0, 6.0), "sun", sink, material=mats["Sun"])
     light(subsystem, unreal.DirectionalLight, (1300, 0, 820), (-30, 180, 0), "sun-light", sink, intensity=8.0)
     light(subsystem, unreal.SkyLight, (0, 0, 600), (0, 0, 0), "skylight", sink, intensity=1.0)
@@ -502,6 +556,7 @@ def fill_solar_system(subsystem, earth_path, mats, sink):
     light(subsystem, unreal.DirectionalLight, sun_pos, (-45, 20, 0), "sun-light", sink, intensity=7.0)
     light(subsystem, unreal.SkyLight, (0, 0, 600), (0, 0, 0), "skylight", sink, intensity=1.0)
 
+    orbit_segments = 40
     for planet_idx, (name, au, radius, _color) in enumerate(PLANETS):
         # Compressed layout: sqrt(AU) keeps inner planets readable and outer ones on stage.
         distance = 420.0 + 300.0 * math.sqrt(au)
@@ -514,7 +569,14 @@ def fill_solar_system(subsystem, earth_path, mats, sink):
         tilt = (-AXIAL_TILT, 0, 0) if name == "Earth" else None
         spawn(subsystem, mesh_path, (x, y, sun_pos[2]), (scale, scale, scale),
               "planet-" + name.lower(), sink, rotation=tilt, material=material)
-        beam(subsystem, sun_pos, (x, y, sun_pos[2]), 0.02, "orbit-" + name.lower(), sink, mats["Bench"])
+        # Real orbit is a closed concentric ring on the ecliptic, not a spoke
+        # from the sun to the planet.
+        for seg in range(orbit_segments):
+            a = 2.0 * math.pi * seg / orbit_segments
+            b = 2.0 * math.pi * (seg + 1) / orbit_segments
+            pa = (sun_pos[0] + distance * math.cos(a), sun_pos[1] + distance * math.sin(a), sun_pos[2])
+            pb = (sun_pos[0] + distance * math.cos(b), sun_pos[1] + distance * math.sin(b), sun_pos[2])
+            beam(subsystem, pa, pb, 0.012, "orbit-%s-%02d" % (name.lower(), seg), sink, mats["Bench"])
         sign(subsystem, "%s %.2fAU" % (name.upper(), au), (x, y, sun_pos[2] + 190),
              "planet-label-" + name.lower(), sink, 13)
     sign(subsystem, "SOLAR SYSTEM - EIGHT PLANETS / SHARED EARTH ASSET", (0, -1300, 320),

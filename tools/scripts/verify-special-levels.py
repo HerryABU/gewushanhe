@@ -16,6 +16,16 @@ MOON_TEXTURED_MAT = "M-astro-moon-textured"
 EARTH_TEX = "T-earth-albedo"
 MOON_TEX = "T-moon-albedo"
 AXIAL_TILT = 23.44
+ASTRO_ENTRIES = {"sun-earth", "earth-moon", "solar-system"}
+GRATICULE_TAGS = [
+    "graticule-equator-", "graticule-tropic-north-", "graticule-tropic-south-",
+    "graticule-polar-north-", "graticule-polar-south-",
+    "meridian-000-", "meridian-180-", "graticule-title",
+]
+GRATICULE_MATERIALS = [
+    "M-astro-graticule-equator", "M-astro-graticule-tropic",
+    "M-astro-graticule-polar", "M-astro-meridian",
+]
 # entry point -> (required tag fragments, mesh basenames, required material basenames)
 REQUIREMENTS = {
     "school": {
@@ -28,22 +38,22 @@ REQUIREMENTS = {
                  "ecliptic-", "equator-", "earth-axis", "obliquity",
                  "horizon-ring-", "compass-north", "rise-ray-summer", "set-ray-winter",
                  "noon-ray-summer", "season-summer", "season-winter", "diurnal-title",
-                 "player-start"],
+                 "player-start"] + GRATICULE_TAGS,
         "meshes": [EARTH_MESH.rsplit("/", 1)[1], "Sphere"],
-        "materials": [EARTH_TEXTURED_MAT],
+        "materials": [EARTH_TEXTURED_MAT] + GRATICULE_MATERIALS,
         "tilt_actor": "earth",
     },
     "earth-moon": {
         "tags": ["shared-earth", "moon-phase-", "orbit-ray-", "tide",
-                 "ecliptic-", "equator-", "earth-axis", "obliquity", "player-start"],
+                 "ecliptic-", "equator-", "earth-axis", "obliquity", "player-start"] + GRATICULE_TAGS,
         "meshes": [EARTH_MESH.rsplit("/", 1)[1], "Sphere"],
-        "materials": [EARTH_TEXTURED_MAT, MOON_TEXTURED_MAT],
+        "materials": [EARTH_TEXTURED_MAT, MOON_TEXTURED_MAT] + GRATICULE_MATERIALS,
         "tilt_actor": "shared-earth",
     },
     "solar-system": {
         "tags": ["planet-mercury", "planet-venus", "planet-earth", "planet-mars",
                  "planet-jupiter", "planet-saturn", "planet-uranus", "planet-neptune",
-                 "ecliptic-", "kepler", "player-start"],
+                 "ecliptic-", "orbit-mercury-", "orbit-neptune-", "kepler", "player-start"],
         "meshes": [EARTH_MESH.rsplit("/", 1)[1], "Sphere"],
         "materials": [EARTH_TEXTURED_MAT],
         "tilt_actor": "planet-earth",
@@ -78,6 +88,10 @@ def main():
         path = entry["level_asset"]
         level_editor.load_level(path)
         actors = list(actors_sub.get_all_level_actors())
+        world = unreal.EditorLevelLibrary.get_editor_world()
+        game_mode = world.get_world_settings().get_editor_property("default_game_mode") if world else None
+        game_mode_name = game_mode.get_path_name() if game_mode else ""
+        game_mode_ok = ("GwsAstronomyGameMode" in game_mode_name) if entry_id in ASTRO_ENTRIES else True
 
         tags = set()
         meshes = set()
@@ -118,11 +132,12 @@ def main():
         missing_materials = [name for name in req["materials"] if name not in materials]
         tilt_required = "tilt_actor" in req
         ok = (filler > 0 and not missing_tags and not missing_meshes and not missing_materials
-              and (not tilt_required or tilt_ok is True))
+              and (not tilt_required or tilt_ok is True) and game_mode_ok)
         all_ok = all_ok and ok
 
-        sink.append("%s | %s [%s] actors=%d filler=%d" % (
-            "OK" if ok else "FAIL", path, entry_id, len(actors), filler))
+        sink.append("%s | %s [%s] actors=%d filler=%d game_mode=%s" % (
+            "OK" if ok else "FAIL", path, entry_id, len(actors), filler,
+            game_mode_name.rsplit(".", 1)[-1] or "none"))
         if missing_tags:
             sink.append("  missing tags: %s" % missing_tags)
         if missing_meshes:
