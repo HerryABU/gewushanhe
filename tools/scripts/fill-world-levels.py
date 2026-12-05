@@ -13,7 +13,6 @@ creation. Idempotent: removes previously spawned Gws filler actors and reuses
 shared generated assets.
 """
 import json
-import random
 from pathlib import Path
 
 import unreal
@@ -24,21 +23,27 @@ PAGES = PROJECT / "Content" / "world" / "world-registry" / "entry-pages.json"
 REPORT = PROJECT / "Saved" / "fill-world-levels.txt"
 
 TAG = "GwsSceneFiller"
-GRASS_TAG = "GwsGrass"
 SKY_TAG = "GwsSky"
 CUBE = "/Engine/BasicShapes/Cube"
 CYLINDER = "/Engine/BasicShapes/Cylinder"
 PLANE = "/Engine/BasicShapes/Plane"
-CONE = "/Engine/BasicShapes/Cone"
 
-GROUND_MAT_PATH = "/Game/models/materials/M_GwsGrassGround"
-BLADE_MAT_PATH = "/Game/models/materials/M_GwsGrassBlade"
-TUFT_MESH_PATH = "/Game/models/environment/SM_GwsGrassTuft"
+TILE_MAT_PATH = "/Game/models/materials/M_GwsPavementTile"
 SKY_CLASS_PATH = "/Engine/EngineSky/BP_Sky_Sphere.BP_Sky_Sphere_C"
 
-# Linear colour values: darker ground, slightly brighter blades.
-GROUND_COLOR = unreal.LinearColor(0.055, 0.19, 0.045, 1.0)
-BLADE_COLOR = unreal.LinearColor(0.12, 0.36, 0.075, 1.0)
+# Script-generated hanging scroll gate (inner/outer world portal).
+SCROLL_FABRIC_MESH = "/Game/models/environment/SM_GwsScrollFabric"
+SCROLL_ROLLER_MESH = "/Game/models/environment/SM_GwsScrollRoller"
+SCROLL_PAPER_MAT = "/Game/models/materials/M_GwsScrollPaper"
+SCROLL_WOOD_MAT = "/Game/models/materials/M_GwsScrollWood"
+SCROLL_PAPER_COLOR = unreal.LinearColor(0.62, 0.52, 0.34, 1.0)
+SCROLL_WOOD_COLOR = unreal.LinearColor(0.18, 0.09, 0.045, 1.0)
+
+# Matte kerb paving: warm grey tile faces, dark grout lines.
+TILE_FACE_COLOR = unreal.LinearColor(0.34, 0.34, 0.32, 1.0)
+TILE_GROUT_COLOR = unreal.LinearColor(0.13, 0.13, 0.125, 1.0)
+TILE_REPEAT = 36.0
+TILE_GROUT_WIDTH = 0.035
 
 FALLBACK_TITLE = {
     "outer-world": "WAI WORLD / ENTRY",
@@ -120,37 +125,124 @@ def make_material(path, color, roughness, sink):
     return mat
 
 
-def make_grass_tuft(sink):
-    """Three crossed thin boxes form a low-poly grass tuft (Geometry Scripting)."""
-    if unreal.EditorAssetLibrary.does_asset_exist(TUFT_MESH_PATH):
-        return unreal.load_asset(TUFT_MESH_PATH)
+def make_tile_material(sink):
+    """Procedural matte paving: UV grid -> grout mask -> lerp, no texture assets."""
+    if unreal.EditorAssetLibrary.does_asset_exist(TILE_MAT_PATH):
+        unreal.EditorAssetLibrary.delete_asset(TILE_MAT_PATH)
+    unreal.EditorAssetLibrary.make_directory(TILE_MAT_PATH.rsplit("/", 1)[0])
+    tools = unreal.AssetToolsHelpers.get_asset_tools()
+    mat = tools.create_asset(
+        TILE_MAT_PATH.rsplit("/", 1)[1], TILE_MAT_PATH.rsplit("/", 1)[0],
+        unreal.Material, unreal.MaterialFactoryNew(),
+    )
+    if not mat:
+        log("  FAILED to create material %s" % TILE_MAT_PATH, sink)
+        return None
 
-    dynamic_mesh = unreal.DynamicMesh()
-    options = unreal.GeometryScriptPrimitiveOptions()
-    origin = unreal.GeometryScriptPrimitiveOriginMode.BASE
-    for angle in (0.0, 60.0, 120.0):
-        transform = unreal.Transform(
-            rotation=unreal.Rotator(0.0, 0.0, angle),
-            location=unreal.Vector(0.0, 0.0, 0.0),
-            scale=unreal.Vector(1.0, 1.0, 1.0),
-        )
+    lib = unreal.MaterialEditingLibrary
+
+    def expr(cls, x, y):
+        return lib.create_material_expression(mat, cls, x, y)
+
+    def link(src, src_pin, dst, dst_pin):
+        try:
+            lib.connect_material_expressions(src, src_pin, dst, dst_pin)
+        except Exception as exc:  # noqa: BLE001
+            log("  tile link %s.%s -> %s.%s skipped: %s" % (
+                src.get_name(), src_pin, dst.get_name(), dst_pin, exc), sink)
+
+    uv = expr(unreal.MaterialExpressionTextureCoordinate, -960, -220)
+    repeat = expr(unreal.MaterialExpressionConstant, -960, -80)
+    repeat.set_editor_property("r", TILE_REPEAT)
+    scaled = expr(unreal.MaterialExpressionMultiply, -760, -220)
+    link(uv, "", scaled, "A")
+    link(repeat, "", scaled, "B")
+
+    frac = expr(unreal.MaterialExpressionFrac, -560, -220)
+    link(scaled, "", frac, "")
+
+    mask_x = expr(unreal.MaterialExpressionComponentMask, -360, -300)
+    mask_x.set_editor_property("r", True)
+    mask_x.set_editor_property("g", False)
+    mask_x.set_editor_property("b", False)
+    mask_x.set_editor_property("a", False)
+    mask_y = expr(unreal.MaterialExpressionComponentMask, -360, -160)
+    mask_y.set_editor_property("r", False)
+    mask_y.set_editor_property("g", True)
+    mask_y.set_editor_property("b", False)
+    mask_y.set_editor_property("a", False)
+    link(frac, "", mask_x, "")
+    link(frac, "", mask_y, "")
+
+    edge = expr(unreal.MaterialExpressionConstant, -360, -30)
+    edge.set_editor_property("r", TILE_GROUT_WIDTH)
+    step_x = expr(unreal.MaterialExpressionStep, -150, -300)
+    step_y = expr(unreal.MaterialExpressionStep, -150, -160)
+    link(edge, "", step_x, "X")
+    link(mask_x, "", step_x, "Y")
+    link(edge, "", step_y, "X")
+    link(mask_y, "", step_y, "Y")
+
+    face_mask = expr(unreal.MaterialExpressionMultiply, 50, -220)
+    link(step_x, "", face_mask, "A")
+    link(step_y, "", face_mask, "B")
+
+    grout = expr(unreal.MaterialExpressionConstant3Vector, 250, -320)
+    grout.set_editor_property("constant", TILE_GROUT_COLOR)
+    face = expr(unreal.MaterialExpressionConstant3Vector, 250, -180)
+    face.set_editor_property("constant", TILE_FACE_COLOR)
+    blend = expr(unreal.MaterialExpressionLinearInterpolate, 450, -220)
+    link(grout, "", blend, "A")
+    link(face, "", blend, "B")
+    link(face_mask, "", blend, "Alpha")
+
+    try:
+        lib.connect_material_property(blend, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    except Exception:  # noqa: BLE001
+        lib.connect_material_property(face, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+
+    rough = expr(unreal.MaterialExpressionConstant, 250, 120)
+    rough.set_editor_property("r", 0.92)
+    lib.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+
+    lib.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_asset(TILE_MAT_PATH)
+    log("  generated matte tile material %s" % TILE_MAT_PATH, sink)
+    return mat
+
+
+def make_scroll_assets(sink):
+    """Generate a hanging scroll fabric + two rollers via Geometry Scripting."""
+    paper = make_material(SCROLL_PAPER_MAT, SCROLL_PAPER_COLOR, 0.78, sink)
+    wood = make_material(SCROLL_WOOD_MAT, SCROLL_WOOD_COLOR, 0.65, sink)
+
+    def box_asset(path, size_x, size_y, size_z):
+        if unreal.EditorAssetLibrary.does_asset_exist(path):
+            return unreal.load_asset(path)
+        dynamic_mesh = unreal.DynamicMesh()
+        options = unreal.GeometryScriptPrimitiveOptions()
+        transform = unreal.Transform(location=unreal.Vector(0.0, 0.0, 0.0))
         unreal.GeometryScript_Primitives.append_box(
             dynamic_mesh, options, transform,
-            dimension_x=4.0, dimension_y=34.0, dimension_z=88.0,
-            steps_x=0, steps_y=0, steps_z=0, origin=origin,
+            dimension_x=size_x, dimension_y=size_y, dimension_z=size_z,
+            steps_x=0, steps_y=0, steps_z=0,
+            origin=unreal.GeometryScriptPrimitiveOriginMode.BASE,
         )
+        asset, outcome = unreal.GeometryScript_NewAssetUtils.create_new_static_mesh_asset_from_mesh(
+            dynamic_mesh, path, unreal.GeometryScriptCreateNewStaticMeshAssetOptions(),
+        )
+        if not asset or outcome != unreal.GeometryScriptOutcomePins.SUCCESS:
+            log("  FAILED scroll asset %s: %s" % (path, outcome), sink)
+            return None
+        unreal.EditorAssetLibrary.save_asset(path)
+        log("  generated scroll asset %s" % path, sink)
+        return asset
 
-    asset, outcome = unreal.GeometryScript_NewAssetUtils.create_new_static_mesh_asset_from_mesh(
-        dynamic_mesh,
-        TUFT_MESH_PATH,
-        unreal.GeometryScriptCreateNewStaticMeshAssetOptions(),
-    )
-    if not asset or outcome != unreal.GeometryScriptOutcomePins.SUCCESS:
-        log("  FAILED to generate grass tuft: %s" % outcome, sink)
+    fabric = box_asset(SCROLL_FABRIC_MESH, 360.0, 6.0, 280.0)
+    roller = box_asset(SCROLL_ROLLER_MESH, 410.0, 18.0, 18.0)
+    if not (paper and wood and fabric and roller):
         return None
-    unreal.EditorAssetLibrary.save_asset(TUFT_MESH_PATH)
-    log("  generated grass tuft %s" % TUFT_MESH_PATH, sink)
-    return asset
+    return fabric, roller, paper, wood
 
 
 def spawn_mesh(subsystem, mesh_path, location, scale, tag, sink, rotation=None, material=None):
@@ -207,30 +299,6 @@ def spawn_sign(subsystem, text, location, tag, sink, size=42.0):
     return actor
 
 
-def spawn_grass(subsystem, mesh, material, seed, count, sink):
-    """Deterministic scatter, avoiding the arrival dais, gate and card row."""
-    rng = random.Random(seed)
-    placed = 0
-    attempts = 0
-    while placed < count and attempts < count * 6:
-        attempts += 1
-        x = rng.uniform(-2400.0, 2400.0)
-        y = rng.uniform(-2400.0, 2400.0)
-        if abs(x) < 680.0 and -1050.0 < y < 950.0:
-            continue
-        scale = rng.uniform(0.65, 1.55)
-        spawn_mesh(
-            subsystem, TUFT_MESH_PATH,
-            (x, y, 0.0), (scale, scale, scale),
-            GRASS_TAG, sink,
-            rotation=(0.0, 0.0, rng.uniform(0.0, 360.0)),
-            material=material,
-        )
-        placed += 1
-    log("  scattered %d grass tufts" % placed, sink)
-    return placed
-
-
 def spawn_sky(subsystem, sun, sink):
     sky_class = unreal.load_object(None, SKY_CLASS_PATH)
     if not sky_class:
@@ -256,7 +324,7 @@ def spawn_sky(subsystem, sun, sink):
     return sky
 
 
-def fill_level(asset_path, page, grass_mat, blade_mat, tuft_mesh, sink):
+def fill_level(asset_path, page, tile_mat, scroll_assets, sink):
     subsystem = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     level_editor = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     level_editor.load_level(asset_path)
@@ -266,22 +334,34 @@ def fill_level(asset_path, page, grass_mat, blade_mat, tuft_mesh, sink):
     entry_id = page["entry_point_id"] if page else "unknown"
     is_middle = world_id == "middle-world"
 
-    # Ground: broad grass plane; the dais and gate still mark the arrival point.
-    spawn_mesh(subsystem, PLANE, (0, 0, 0), (60, 60, 1), "floor", sink, material=grass_mat)
-    grass_count = 130 if is_middle else 90
-    spawn_grass(
-        subsystem, tuft_mesh, blade_mat,
-        seed=sum(ord(ch) for ch in asset_path),
-        count=grass_count, sink=sink,
-    )
+    # Ground: matte square paving; the dais and gate still mark the arrival point.
+    spawn_mesh(subsystem, PLANE, (0, 0, 0), (60, 60, 1), "floor", sink, material=tile_mat)
 
     spawn_mesh(subsystem, CYLINDER, (0, 0, 30), (6, 6, 0.6), "dais", sink)
     spawn_mesh(subsystem, CUBE, (0, 0, 140), (1.2, 1.2, 2.4), "pillar", sink, rotation=(0, 0, 0))
 
-    # World-gate arch.
-    for idx, x in enumerate((-360, 360)):
-        spawn_mesh(subsystem, CUBE, (x, 260, 220), (1.0, 1.0, 4.4), "gate-post-%d" % idx, sink)
-    spawn_mesh(subsystem, CUBE, (0, 260, 470), (7.4, 1.0, 0.8), "gate-lintel", sink)
+    # Outer world uses the script-generated scroll gate; other worlds use a stone arch.
+    if world_id == "outer-world" and scroll_assets:
+        fabric, roller, paper, wood = scroll_assets
+        spawn_mesh(subsystem, fabric.get_path_name(), (0, 260, 20), (1, 1, 1),
+                   "scroll-fabric", sink, material=paper)
+        spawn_mesh(subsystem, roller.get_path_name(), (0, 260, 20), (1, 1, 1),
+                   "scroll-roller-bottom", sink, material=wood)
+        spawn_mesh(subsystem, roller.get_path_name(), (0, 260, 300), (1, 1, 1),
+                   "scroll-roller-top", sink, material=wood)
+        spawn_sign(subsystem, "SCROLL GATE / INNER WORLD", (0, 120, 350), "scroll-sign", sink, size=28)
+    else:
+        for idx, x in enumerate((-360, 360)):
+            spawn_mesh(subsystem, CUBE, (x, 260, 220), (1.0, 1.0, 4.4), "gate-post-%d" % idx, sink)
+        spawn_mesh(subsystem, CUBE, (0, 260, 470), (7.4, 1.0, 0.8), "gate-lintel", sink)
+        if world_id == "lower-world":
+            gate_label = "LOWER WORLD GATE / SHANHE SCROLL LANDING"
+        else:
+            gate_label = "INNER WORLD GATE / %s" % world_id.upper()
+        spawn_sign(subsystem, gate_label, (0, 300, 560), "gate-kind-sign", sink, size=20)
+        if world_id == "middle-world" and entry_id == "gate-from-lower":
+            spawn_sign(subsystem, "LOWER WORLD GATE -> shanhe-scroll", (520, 260, 300),
+                       "lower-gate-sign", sink, size=18)
 
     # Signage: ASCII slug only (TextRender default font has no CJK glyphs).
     if page:
@@ -338,13 +418,14 @@ def main():
         entries = json.load(handle)["entries"]
     pages = load_pages()
 
-    grass_mat = make_material(GROUND_MAT_PATH, GROUND_COLOR, 0.95, sink)
-    blade_mat = make_material(BLADE_MAT_PATH, BLADE_COLOR, 0.85, sink)
-    tuft_mesh = make_grass_tuft(sink)
-    if not (grass_mat and blade_mat and tuft_mesh):
-        log("FATAL: shared grass assets incomplete", sink)
+    tile_mat = make_tile_material(sink)
+    if not tile_mat:
+        log("FATAL: shared tile material incomplete", sink)
         REPORT.write_text("\n".join(sink) + "\n", encoding="utf-8")
         return 1
+    scroll_assets = make_scroll_assets(sink)
+    if not scroll_assets:
+        log("WARNING: scroll gate assets incomplete; outer world falls back to stone arch", sink)
 
     # Middle world first, as requested.
     entries.sort(key=lambda e: 0 if e["world_id"] == "middle-world" else 1)
@@ -356,7 +437,7 @@ def main():
             continue
         log("FILL %s -> %s" % (entry["world_id"], asset_path), sink)
         try:
-            fill_level(asset_path, pages.get(world_key(entry)), grass_mat, blade_mat, tuft_mesh, sink)
+            fill_level(asset_path, pages.get(world_key(entry)), tile_mat, scroll_assets, sink)
         except Exception as exc:  # noqa: BLE001
             log("  ERROR %s" % exc, sink)
 

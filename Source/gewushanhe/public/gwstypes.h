@@ -31,7 +31,12 @@ enum class EGwsDoorKind : uint8
 	Gate,
 	CityGate,
 	Portal,
-	Anchor
+	Anchor,
+
+	/** Three distinct portal families: scroll = outer<->inner, lower-world gate = shanhe-scroll landing, inner gate = between inner worlds. */
+	ScrollGate,
+	LowerWorldGate,
+	InnerWorldGate
 };
 
 UENUM(BlueprintType)

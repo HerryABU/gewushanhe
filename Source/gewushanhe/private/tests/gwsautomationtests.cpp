@@ -5,11 +5,13 @@
 #include "Misc/AutomationTest.h"
 #include "Engine/GameInstance.h"
 
+#include "gwstypes.h"
 #include "card/gwscardcodec.h"
 #include "card/gwscardstatemachine.h"
 #include "environment/gwsastronomy.h"
 #include "environment/gwsgeoqueryservice.h"
 #include "lab/gwscircuitsolver.h"
+#include "lab/gwslabconfigsubsystem.h"
 #include "lab/gwsinstrument.h"
 #include "lab/gwsmechanicssolver.h"
 #include "lab/gwssimclock.h"
@@ -292,6 +294,45 @@ bool FGwsEntryPageConfigTest::RunTest(const FString& Parameters)
 	const FGwsEntryCard* Bad = GwsEntryPage::FindCard(Pages[0], TEXT("site.old-town"));
 	TestTrue(TEXT("site card found"), Bad != nullptr && Bad->Kind == TEXT("site"));
 	TestTrue(TEXT("malformed pages rejected"), !GwsEntryPage::Parse(TEXT("{"), Pages, Error));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsDoorKindsTest, "Gws.Door.ThreeGateKinds", GWS_TEST_FLAGS)
+bool FGwsDoorKindsTest::RunTest(const FString& Parameters)
+{
+	EGwsDoorKind Kind = EGwsDoorKind::Portal;
+	TestTrue(TEXT("scroll gate parse"), GwsTypes::ParseDoorKind(TEXT("scroll-gate"), Kind) && Kind == EGwsDoorKind::ScrollGate);
+	TestTrue(TEXT("lower gate parse"), GwsTypes::ParseDoorKind(TEXT("lower-world-gate"), Kind) && Kind == EGwsDoorKind::LowerWorldGate);
+	TestTrue(TEXT("inner gate parse"), GwsTypes::ParseDoorKind(TEXT("inner-world-gate"), Kind) && Kind == EGwsDoorKind::InnerWorldGate);
+	TestTrue(TEXT("scroll gate slug"), GwsTypes::ToSlug(EGwsDoorKind::ScrollGate) == TEXT("scroll-gate"));
+	TestTrue(TEXT("lower gate slug"), GwsTypes::ToSlug(EGwsDoorKind::LowerWorldGate) == TEXT("lower-world-gate"));
+	TestTrue(TEXT("inner gate slug"), GwsTypes::ToSlug(EGwsDoorKind::InnerWorldGate) == TEXT("inner-world-gate"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsLabGravityConfigTest, "Gws.Lab.GravityConfig", GWS_TEST_FLAGS)
+bool FGwsLabGravityConfigTest::RunTest(const FString& Parameters)
+{
+	UGwsLabConfigSubsystem* Config = NewObject<UGwsLabConfigSubsystem>(NewTestGameInstance());
+	TestTrue(TEXT("lab config exists"), Config != nullptr);
+	if (!Config)
+	{
+		return true;
+	}
+
+	TestTrue(TEXT("earth gravity fallback"), FMath::IsNearlyEqual(Config->GetGravity(TEXT("outer-world")), 9.80665, 1e-6));
+	FGwsLabParameters EarthParams;
+	EarthParams.GravityMps2 = 9.80665;
+	Config->SetParameters(TEXT("outer-world"), EarthParams);
+	FGwsLabParameters Params;
+	TestTrue(TEXT("outer world params"), Config->GetParameters(TEXT("outer-world"), Params));
+
+	Config->SetGravity(TEXT("middle-world"), 1.62);
+	const double MoonLikeGravity = Config->GetGravity(TEXT("middle-world"));
+	TestTrue(TEXT("adjustable gravity"), FMath::IsNearlyEqual(MoonLikeGravity, 1.62, 1e-6));
+	TestTrue(TEXT("gravity drives solver"),
+		GwsMechanicsSolver::PendulumPeriodSeconds(1.0, MoonLikeGravity)
+		> GwsMechanicsSolver::PendulumPeriodSeconds(1.0, 9.80665));
 	return true;
 }
 

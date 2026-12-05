@@ -1,0 +1,33 @@
+// Copyright HerryABU. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "gwslabtypes.h"
+#include "gwslabconfigsubsystem.generated.h"
+
+/** World-scoped, data-driven lab parameters. Non-Earth values must be declared explicitly. */
+UCLASS()
+class GEWUSHANHE_API UGwsLabConfigSubsystem : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+
+	UFUNCTION(BlueprintCallable, Category = "Gws|Lab")
+	bool GetParameters(FName WorldId, FGwsLabParameters& OutParameters) const;
+
+	UFUNCTION(BlueprintCallable, Category = "Gws|Lab")
+	void SetParameters(FName WorldId, const FGwsLabParameters& InParameters);
+
+	UFUNCTION(BlueprintCallable, Category = "Gws|Lab")
+	double GetGravity(FName WorldId) const;
+
+	UFUNCTION(BlueprintCallable, Category = "Gws|Lab")
+	void SetGravity(FName WorldId, double GravityMps2);
+
+private:
+	TMap<FName, FGwsLabParameters> ParametersByWorld;
+};

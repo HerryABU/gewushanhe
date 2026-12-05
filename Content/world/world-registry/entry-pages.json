@@ -11,17 +11,19 @@
       "nav": [
         {
           "action_id": "nav.lower",
-          "label": "下世界",
-          "detail": "核心探索 / 动物卡 / 49 传送门",
+          "label": "下世界门 · 山河卷落点",
+          "detail": "核心探索 / 动物卡 / 49 传送门（不是画轴）",
           "kind": "world",
+          "gate_kind": "lower-world-gate",
           "target_world_id": "lower-world",
           "target_entry_point_id": "shanhe-scroll"
         },
         {
           "action_id": "nav.middle",
-          "label": "中世界",
-          "detail": "城市玩法 + 物理/化学实验室",
+          "label": "内世界门 · 工造城",
+          "detail": "城市玩法 + 物理/化学实验室（内世界互通）",
           "kind": "world",
+          "gate_kind": "inner-world-gate",
           "target_world_id": "middle-world",
           "target_entry_point_id": "gate-from-lower"
         },
@@ -37,11 +39,12 @@
       "cards": [
         {
           "action_id": "enter",
-          "label": "进入山河（默认落下世界）",
-          "detail": "entry -> lower-world / shanhe-scroll",
+          "label": "展开画轴（内外世界门）",
+          "detail": "entry -> middle-world / gate-from-lower；下世界门与内世界门另列",
           "kind": "world",
-          "target_world_id": "lower-world",
-          "target_entry_point_id": "shanhe-scroll"
+          "gate_kind": "scroll-gate",
+          "target_world_id": "middle-world",
+          "target_entry_point_id": "gate-from-lower"
         },
         {
           "action_id": "site.home-study",

@@ -32,6 +32,9 @@ namespace GwsTypes
 		case EGwsDoorKind::CityGate: return TEXT("city-gate");
 		case EGwsDoorKind::Portal: return TEXT("portal");
 		case EGwsDoorKind::Anchor: return TEXT("anchor");
+		case EGwsDoorKind::ScrollGate: return TEXT("scroll-gate");
+		case EGwsDoorKind::LowerWorldGate: return TEXT("lower-world-gate");
+		case EGwsDoorKind::InnerWorldGate: return TEXT("inner-world-gate");
 		default: return TEXT("unknown");
 		}
 	}
@@ -77,6 +80,9 @@ namespace GwsTypes
 		if (Matches(Slug, TEXT("city-gate"))) { OutKind = EGwsDoorKind::CityGate; return true; }
 		if (Matches(Slug, TEXT("portal"))) { OutKind = EGwsDoorKind::Portal; return true; }
 		if (Matches(Slug, TEXT("anchor"))) { OutKind = EGwsDoorKind::Anchor; return true; }
+		if (Matches(Slug, TEXT("scroll-gate"))) { OutKind = EGwsDoorKind::ScrollGate; return true; }
+		if (Matches(Slug, TEXT("lower-world-gate"))) { OutKind = EGwsDoorKind::LowerWorldGate; return true; }
+		if (Matches(Slug, TEXT("inner-world-gate"))) { OutKind = EGwsDoorKind::InnerWorldGate; return true; }
 		return false;
 	}
 

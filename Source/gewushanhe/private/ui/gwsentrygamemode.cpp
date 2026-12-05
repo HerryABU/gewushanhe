@@ -154,13 +154,14 @@ bool AGwsEntryGameMode::EnterInnerWorld()
 		return false;
 	}
 
-	const FGwsWorldDescriptor* LowerWorld = Registry->FindWorld(FName(TEXT("lower-world")));
+	const FGwsWorldDescriptor* MiddleWorld = Registry->FindWorld(FName(TEXT("middle-world")));
 	FGwsTransitionData Transition;
-	Transition.Reason = FName(TEXT("entry"));
-	Transition.JulianDayAtSwitch = LowerWorld ? LowerWorld->TimeAnchor.InitialJulianDay : 2460000.5;
+	Transition.Reason = FName(TEXT("scroll-gate"));
+	Transition.JulianDayAtSwitch = MiddleWorld ? MiddleWorld->TimeAnchor.InitialJulianDay : 2460000.5;
 
-	// entry -> inner world; shanhe-scroll is the lower-world landing point (requirements 2.1 / 3.1 / 9.2).
-	return Router->OpenWorld(FName(TEXT("lower-world")), FName(TEXT("shanhe-scroll")), Transition);
+	// Scroll gate is the inner/outer world portal: default arrival is the middle-world hub.
+	// shanhe-scroll remains the separate lower-world landing point and is not used here.
+	return Router->OpenWorld(FName(TEXT("middle-world")), FName(TEXT("gate-from-lower")), Transition);
 }
 
 bool AGwsEntryGameMode::ResolveLevelAsset(const FString& MapJsonText, FName WorldId, FName EntryPointId, FString& OutLevel)
