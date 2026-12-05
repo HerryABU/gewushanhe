@@ -110,6 +110,7 @@ int32 SSubsolarCurve::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedG
 void SGwsSubsolarWidget::Construct(const FArguments& InArgs)
 {
 	OnMonthChanged = InArgs._OnMonthChanged;
+	OnSpeedChanged = InArgs._OnSpeedChanged;
 	OnLayerChangedDelegate = InArgs._OnLayerChanged;
 	OnViewSelected = InArgs._OnViewSelected;
 	OnPlayToggled = InArgs._OnPlayToggled;
@@ -151,27 +152,27 @@ void SGwsSubsolarWidget::Construct(const FArguments& InArgs)
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 4.0f))
 					[
-						MakeSubsolarReadout(MonthValue, TEXT("MONTH"))
+						MakeSubsolarReadout(MonthValue, TEXT("月份"))
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 4.0f))
 					[
-						MakeSubsolarReadout(TermValue, TEXT("TERM"))
+						MakeSubsolarReadout(TermValue, TEXT("节气"))
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 4.0f))
 					[
-						MakeSubsolarReadout(SeasonValue, TEXT("SEASON"))
+						MakeSubsolarReadout(SeasonValue, TEXT("季节"))
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 4.0f))
 					[
-						MakeSubsolarReadout(SubsolarValue, TEXT("SUBSOLAR LAT"))
+						MakeSubsolarReadout(SubsolarValue, TEXT("直射点纬度"))
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 4.0f))
 					[
-						MakeSubsolarReadout(DistanceValue, TEXT("SUN DISTANCE"))
+						MakeSubsolarReadout(DistanceValue, TEXT("日地距离"))
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 10.0f))
 					[
-						MakeSubsolarReadout(SpeedValue, TEXT("ORBIT SPEED"))
+						MakeSubsolarReadout(SpeedValue, TEXT("公转速度"))
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 4.0f, 0.0f, 4.0f))
 					[
@@ -306,59 +307,97 @@ void SGwsSubsolarWidget::Construct(const FArguments& InArgs)
 		[
 			SNew(SBorder)
 			.BorderBackgroundColor(FLinearColor(0.02f, 0.05f, 0.09f, 0.92f))
-			.Padding(FMargin(14.0f, 10.0f))
+			.Padding(FMargin(16.0f, 12.0f))
 			[
-				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.0f, 0.0f, 12.0f, 0.0f))
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 10.0f))
 				[
-					SNew(SButton).OnClicked_Lambda([this]() { return OnPlayClicked(); })
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.0f, 0.0f, 12.0f, 0.0f))
 					[
-						SAssignNew(PlayLabel, STextBlock)
-						.Text(FText::FromString(TEXT("PAUSE")))
-						.ColorAndOpacity(PanelText)
+						SNew(SButton).OnClicked_Lambda([this]() { return OnPlayClicked(); })
+						[
+							SAssignNew(PlayLabel, STextBlock)
+							.Text(FText::FromString(TEXT("暂停")))
+							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 14))
+							.ColorAndOpacity(PanelText)
+						]
+					]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.0f, 0.0f, 10.0f, 0.0f))
+					[
+						SAssignNew(MonthLabel, STextBlock)
+						.Text(GetMonthLabel())
+						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 14))
+						.ColorAndOpacity(LabelText)
+					]
+					+ SHorizontalBox::Slot().FillWidth(1.0f).MinWidth(200.0f).VAlign(VAlign_Center)
+					[
+						SAssignNew(MonthSlider, SSlider)
+						.MinValue(3.0f)
+						.MaxValue(15.0f)
+						.Value(Month)
+						.OnValueChanged_Lambda([this](float Value) { OnMonthSliderChanged(Value); })
 					]
 				]
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.0f, 0.0f, 10.0f, 0.0f))
+				+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 12.0f))
 				[
-					SAssignNew(MonthLabel, STextBlock)
-					.Text(GetMonthLabel())
-					.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
-					.ColorAndOpacity(LabelText)
-				]
-				+ SHorizontalBox::Slot().FillWidth(1.0f).MinWidth(220.0f).VAlign(VAlign_Center)
-				[
-					SAssignNew(MonthSlider, SSlider)
-					.MinValue(3.0f)
-					.MaxValue(15.0f)
-					.Value(Month)
-					.OnValueChanged_Lambda([this](float Value) { OnMonthSliderChanged(Value); })
-				]
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(10.0f, 0.0f, 0.0f, 0.0f))
-				[
-					SNew(SButton).OnClicked_Lambda([this]() { JumpToMonth(3.0f); return FReply::Handled(); })
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.0f, 0.0f, 10.0f, 0.0f))
 					[
-						SNew(STextBlock).Text(FText::FromString(TEXT("SPRING"))).ColorAndOpacity(PanelText)
+						SAssignNew(SpeedLabel, STextBlock)
+						.Text(GetSpeedLabel())
+						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 14))
+						.ColorAndOpacity(FSlateColor(FLinearColor(0.98f, 0.70f, 0.30f, 1.0f)))
+					]
+					+ SHorizontalBox::Slot().FillWidth(1.0f).MinWidth(200.0f).VAlign(VAlign_Center)
+					[
+						SNew(SSlider)
+						.MinValue(-3.0f)
+						.MaxValue(3.0f)
+						.Value(SpeedMultiplier)
+						.OnValueChanged_Lambda([this](float Value) { OnSpeedSliderChanged(Value); })
+					]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(8.0f, 0.0f, 0.0f, 0.0f))
+					[
+						SNew(STextBlock).Text(FText::FromString(TEXT("← 反向 / 暂停 / 正向 →")))
+						.Font(FCoreStyle::GetDefaultFontStyle("Regular", 12))
+						.ColorAndOpacity(FSlateColor(FLinearColor(0.60f, 0.72f, 0.84f, 1.0f)))
 					]
 				]
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(6.0f, 0.0f, 0.0f, 0.0f))
+				+ SVerticalBox::Slot().AutoHeight()
 				[
-					SNew(SButton).OnClicked_Lambda([this]() { JumpToMonth(6.0f); return FReply::Handled(); })
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(FMargin(0.0f, 0.0f, 6.0f, 0.0f))
 					[
-						SNew(STextBlock).Text(FText::FromString(TEXT("SUMMER"))).ColorAndOpacity(PanelText)
+						SNew(SButton).OnClicked_Lambda([this]() { JumpToMonth(3.0f); return FReply::Handled(); })
+						[
+							SNew(STextBlock).Text(FText::FromString(TEXT("春分")))
+							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 20)).ColorAndOpacity(FSlateColor(FLinearColor(0.55f, 0.90f, 0.75f, 1.0f)))
+						]
 					]
-				]
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(6.0f, 0.0f, 0.0f, 0.0f))
-				[
-					SNew(SButton).OnClicked_Lambda([this]() { JumpToMonth(9.0f); return FReply::Handled(); })
+					+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(FMargin(6.0f, 0.0f, 6.0f, 0.0f))
 					[
-						SNew(STextBlock).Text(FText::FromString(TEXT("AUTUMN"))).ColorAndOpacity(PanelText)
+						SNew(SButton).OnClicked_Lambda([this]() { JumpToMonth(6.0f); return FReply::Handled(); })
+						[
+							SNew(STextBlock).Text(FText::FromString(TEXT("夏至")))
+							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 20)).ColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.72f, 0.35f, 1.0f)))
+						]
 					]
-				]
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(6.0f, 0.0f, 0.0f, 0.0f))
-				[
-					SNew(SButton).OnClicked_Lambda([this]() { JumpToMonth(12.0f); return FReply::Handled(); })
+					+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(FMargin(6.0f, 0.0f, 6.0f, 0.0f))
 					[
-						SNew(STextBlock).Text(FText::FromString(TEXT("WINTER"))).ColorAndOpacity(PanelText)
+						SNew(SButton).OnClicked_Lambda([this]() { JumpToMonth(9.0f); return FReply::Handled(); })
+						[
+							SNew(STextBlock).Text(FText::FromString(TEXT("秋分")))
+							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 20)).ColorAndOpacity(FSlateColor(FLinearColor(0.85f, 0.80f, 0.55f, 1.0f)))
+						]
+					]
+					+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(FMargin(6.0f, 0.0f, 0.0f, 0.0f))
+					[
+						SNew(SButton).OnClicked_Lambda([this]() { JumpToMonth(12.0f); return FReply::Handled(); })
+						[
+							SNew(STextBlock).Text(FText::FromString(TEXT("冬至")))
+							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 20)).ColorAndOpacity(FSlateColor(FLinearColor(0.60f, 0.78f, 1.0f, 1.0f)))
+						]
 					]
 				]
 			]
@@ -370,7 +409,24 @@ FText SGwsSubsolarWidget::GetMonthLabel() const
 {
 	const int32 Whole = FMath::Clamp(FMath::FloorToInt(Month), 3, 15);
 	const int32 DisplayMonth = Whole > 12 ? Whole - 12 : Whole;
-	return FText::FromString(FString::Printf(TEXT("MONTH %d / 12"), DisplayMonth));
+	return FText::FromString(FString::Printf(TEXT("月份 %d 月"), DisplayMonth));
+}
+
+FText SGwsSubsolarWidget::GetSpeedLabel() const
+{
+	const TCHAR* Direction = SpeedMultiplier > 0.05f ? TEXT("正向")
+		: (SpeedMultiplier < -0.05f ? TEXT("反向") : TEXT("暂停"));
+	return FText::FromString(FString::Printf(TEXT("速度 %s %.1fx"), Direction, SpeedMultiplier));
+}
+
+void SGwsSubsolarWidget::OnSpeedSliderChanged(float Value)
+{
+	SpeedMultiplier = Value;
+	if (SpeedLabel.IsValid())
+	{
+		SpeedLabel->SetText(GetSpeedLabel());
+	}
+	OnSpeedChanged.ExecuteIfBound(SpeedMultiplier);
 }
 
 void SGwsSubsolarWidget::OnMonthSliderChanged(float Value)
@@ -410,7 +466,7 @@ FReply SGwsSubsolarWidget::OnPlayClicked()
 	bPlaying = !bPlaying;
 	if (PlayLabel.IsValid())
 	{
-		PlayLabel->SetText(FText::FromString(bPlaying ? TEXT("PAUSE") : TEXT("PLAY")));
+		PlayLabel->SetText(FText::FromString(bPlaying ? TEXT("暂停") : TEXT("播放")));
 	}
 	OnPlayToggled.ExecuteIfBound();
 	return FReply::Handled();
@@ -449,7 +505,7 @@ void SGwsSubsolarWidget::SetPlaying(bool bInPlaying)
 	bPlaying = bInPlaying;
 	if (PlayLabel.IsValid())
 	{
-		PlayLabel->SetText(FText::FromString(bPlaying ? TEXT("PAUSE") : TEXT("PLAY")));
+		PlayLabel->SetText(FText::FromString(bPlaying ? TEXT("暂停") : TEXT("播放")));
 	}
 }
 
@@ -462,10 +518,10 @@ void SGwsSubsolarWidget::SetReadout(const FGwsSubsolarReadout& Readout)
 			Text->SetText(FText::FromString(FString::Printf(TEXT("%s  %s"), Label, *Value)));
 		}
 	};
-	Apply(MonthValue, TEXT("MONTH"), Readout.MonthText);
-	Apply(TermValue, TEXT("TERM"), Readout.TermText);
-	Apply(SeasonValue, TEXT("SEASON"), Readout.SeasonText);
-	Apply(SubsolarValue, TEXT("SUBSOLAR LAT"), Readout.SubsolarText);
-	Apply(DistanceValue, TEXT("SUN DISTANCE"), Readout.DistanceText);
-	Apply(SpeedValue, TEXT("ORBIT SPEED"), Readout.SpeedText);
+	Apply(MonthValue, TEXT("月份"), Readout.MonthText);
+	Apply(TermValue, TEXT("节气"), Readout.TermText);
+	Apply(SeasonValue, TEXT("季节"), Readout.SeasonText);
+	Apply(SubsolarValue, TEXT("直射点纬度"), Readout.SubsolarText);
+	Apply(DistanceValue, TEXT("日地距离"), Readout.DistanceText);
+	Apply(SpeedValue, TEXT("公转速度"), Readout.SpeedText);
 }

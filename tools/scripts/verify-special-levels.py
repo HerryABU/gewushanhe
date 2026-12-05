@@ -12,7 +12,9 @@ REPORT = PROJECT / "Saved" / "verify-special-levels.txt"
 TAG = "GwsSpecialFiller"
 EARTH_MESH = "/Game/models/environment/SM-earth"
 EARTH_TEXTURED_MAT = "M-astro-earth-textured"
+EARTH_DAYNIGHT_MAT = "M-astro-earth-daynight"
 MOON_TEXTURED_MAT = "M-astro-moon-textured"
+MPC_PATH = "/Game/models/materials/MPC-astro"
 EARTH_TEX = "T-earth-albedo"
 MOON_TEX = "T-moon-albedo"
 AXIAL_TILT = 23.44
@@ -46,7 +48,7 @@ REQUIREMENTS = {
         # deck and no extra celestial bodies. Everything visible is animated.
         "tags": ["sun-light", "player-start"] + REVOLUTION_TAGS,
         "meshes": [EARTH_MESH.rsplit("/", 1)[1], "Sphere"],
-        "materials": [EARTH_TEXTURED_MAT] + GRATICULE_MATERIALS,
+        "materials": [EARTH_DAYNIGHT_MAT] + GRATICULE_MATERIALS,
         "tilt_actor": "rev-earth",
         "forbidden_tags": ["sun-arc-", "noon-sun-", "compass-", "subsolar-point",
                            "observer", "horizon-ring-", "season-summer"],
@@ -82,6 +84,15 @@ def main():
         tex_ok = unreal.load_asset("/Game/models/textures/" + tex_name) is not None
         sink.append("%s | texture %s" % ("OK" if tex_ok else "FAIL", tex_name))
         all_ok = all_ok and tex_ok
+
+    mpc = unreal.load_asset(MPC_PATH)
+    sun_param_ok = False
+    if mpc:
+        sun_param_ok = any(str(p.get_editor_property("parameter_name")) == "SunDirection"
+                           for p in (mpc.get_editor_property("vector_parameters") or []))
+    sink.append("%s | material parameter collection %s.SunDirection" % (
+        "OK" if sun_param_ok else "FAIL", MPC_PATH))
+    all_ok = all_ok and sun_param_ok
 
     with MAP_INDEX.open(encoding="utf-8") as handle:
         entries = json.load(handle)["entries"]

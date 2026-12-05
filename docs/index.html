@@ -212,7 +212,7 @@ Content/world/world-registry/*.json</code></pre></div>
 <li class="done">门核心、UTC+儒略日时间系统、地理仿真只读接口</li>
 <li class="done">天文实现：开普勒方程、太阳赤纬/时差/折射、柯本气候、季风、潮汐</li>
 <li class="done">实验室确定性求解器：固定步长时钟、电路、力学、仪表量化</li>
-<li class="done">邻接区段预加载、命名 CI 门禁、12 项 Automation 测试</li>
+<li class="done">邻接区段预加载、命名 CI 门禁、14 项 Automation 测试</li>
 <li class="done">7 个入口关卡：外世界、下世界落点、中世界工造城/物理/化学/藏书城、上世界诗词城</li>
 <li class="done">数据驱动入口页 entry-pages.json：通用 Slate 卡片页 + 世界导航，全部走世界路由器</li>
 <li class="done">中世界入口页填充：工造城旧城、物理实验室、化学实验室、城际门藏书城</li>
@@ -225,7 +225,9 @@ Content/world/world-registry/*.json</code></pre></div>
 <li class="done">轨道相机：左键旋转、右键平移、滚轮缩放，配套动态太阳球与三条实时射线</li>
 <li class="done">日-地公转直射点演示：月份滑块/播放/四节气快捷键，太阳地球持续公转自转，直射点在回归线间移动</li>
 <li class="done">俯视轨道平面 / 侧视黄赤交角 / 追踪地球三视角切换，图层开关控制轨道、地轴、直射点、节气、经纬网</li>
-<li class="done">方向光每帧从太阳指向地球，迎阳面被照亮；回归周期曲线实时绘制，公转区无静态额外天体</li></ul></div>
+<li class="done">速度滑块 -3~+3 支持正向/反向/暂停，节气大字按钮与中文读数，直射光线随地球同步更新</li>
+<li class="done">HTML 风格昼夜材质：MPC-astro.SunDirection 每帧驱动昼夜分界，迎阳面亮、背阳面暗且不再被光源过曝</li>
+<li class="done">回归周期曲线实时绘制，公转区无静态额外天体；编辑器视口可用 preview-revolution-editor.py 预览动画</li></ul></div>
     <div class="card"><h3>待填充</h3><ul><li class="todo">入口页美术化：把 Slate 卡片页替换为 UMG 设计器资产与中式奇幻视觉</li>
 <li class="todo">外世界三个站点（书房 / 藏书阁 / 博物馆）的实体内容</li>
 <li class="todo">关卡美术深化：把占位几何替换为地形、城市、实验室器材与粒子</li>
@@ -261,7 +263,7 @@ UnrealEditor.exe gewushanhe.uproject</code></pre>
     <li class="todo">headless 自动化测试需加 <code>-NoZenAutoLaunch</code>，否则 ZenServer 启动失败会卡住。</li>
   </ul></div>
 
-  <footer>生成时间 2026-12-05 22:20 · 数据源：world-index.json / world-map-entry.json / portal-index.json / Source 目录扫描<br>
+  <footer>生成时间 2026-12-05 23:00 · 数据源：world-index.json / world-map-entry.json / portal-index.json / Source 目录扫描<br>
     修改数据后运行 <code>python tools/scripts/gen-overview.py</code> 重新生成本页。</footer>
 </div>
 </body>

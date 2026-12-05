@@ -12,6 +12,7 @@ class SSlider;
 class STextBlock;
 
 DECLARE_DELEGATE_OneParam(FOnGwsSubsolarMonthChanged, float /*Month*/);
+DECLARE_DELEGATE_OneParam(FOnGwsSubsolarSpeedChanged, float /*SpeedMultiplier*/);
 DECLARE_DELEGATE_TwoParams(FOnGwsSubsolarLayerChanged, int32 /*LayerId*/, bool /*bVisible*/);
 DECLARE_DELEGATE_OneParam(FOnGwsSubsolarViewSelected, int32 /*0=top 1=side 2=follow*/);
 DECLARE_DELEGATE(FOnGwsSubsolarPlayToggled);
@@ -58,6 +59,7 @@ class SGwsSubsolarWidget : public SCompoundWidget
 public:
 	SLATE_BEGIN_ARGS(SGwsSubsolarWidget) {}
 		SLATE_EVENT(FOnGwsSubsolarMonthChanged, OnMonthChanged)
+		SLATE_EVENT(FOnGwsSubsolarSpeedChanged, OnSpeedChanged)
 		SLATE_EVENT(FOnGwsSubsolarLayerChanged, OnLayerChanged)
 		SLATE_EVENT(FOnGwsSubsolarViewSelected, OnViewSelected)
 		SLATE_EVENT(FOnGwsSubsolarPlayToggled, OnPlayToggled)
@@ -75,13 +77,16 @@ public:
 
 private:
 	FText GetMonthLabel() const;
+	FText GetSpeedLabel() const;
 	void OnMonthSliderChanged(float Value);
+	void OnSpeedSliderChanged(float Value);
 	void JumpToMonth(float Value);
 	FReply OnPlayClicked();
 	FReply OnViewClicked(int32 ViewId);
 	void OnLayerChanged(int32 LayerId, ECheckBoxState State);
 
 	FOnGwsSubsolarMonthChanged OnMonthChanged;
+	FOnGwsSubsolarSpeedChanged OnSpeedChanged;
 	FOnGwsSubsolarLayerChanged OnLayerChangedDelegate;
 	FOnGwsSubsolarViewSelected OnViewSelected;
 	FOnGwsSubsolarPlayToggled OnPlayToggled;
@@ -89,9 +94,11 @@ private:
 	FOnGwsSubsolarToDiurnal OnToDiurnal;
 
 	float Month = 3.0f;
+	float SpeedMultiplier = 1.0f;
 	bool bPlaying = true;
 
 	TSharedPtr<STextBlock> MonthLabel;
+	TSharedPtr<STextBlock> SpeedLabel;
 	TSharedPtr<SSlider> MonthSlider;
 	TSharedPtr<STextBlock> MonthValue;
 	TSharedPtr<STextBlock> TermValue;

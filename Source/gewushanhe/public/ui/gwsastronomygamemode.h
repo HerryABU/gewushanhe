@@ -9,9 +9,10 @@
 #include "gwsastronomygamemode.generated.h"
 
 class ACameraActor;
-class ADirectionalLight;
+class APointLight;
 class AStaticMeshActor;
 class ATextRenderActor;
+class UMaterialParameterCollection;
 
 /**
  * Game mode for the astronomy maps. Two modes share the official camera actor:
@@ -42,6 +43,7 @@ private:
 	void CollectRevolutionActors();
 	void UpdateRevolution();
 	void HandleSubsolarMonth(float Month);
+	void HandleSubsolarSpeed(float SpeedMultiplier);
 	void HandleSubsolarLayer(int32 LayerId, bool bVisible);
 	void HandleSubsolarPlayToggle();
 	void SelectSubsolarView(int32 ViewId);
@@ -92,7 +94,11 @@ private:
 	TObjectPtr<AStaticMeshActor> RevOrbitTracer = nullptr;
 
 	UPROPERTY()
-	TObjectPtr<ADirectionalLight> SunLight = nullptr;
+	TObjectPtr<APointLight> SunLight = nullptr;
+
+	// Feeds SunDirection to the HTML-style self-lit earth material.
+	UPROPERTY()
+	TObjectPtr<UMaterialParameterCollection> AstroMPC = nullptr;
 
 	UPROPERTY()
 	TObjectPtr<ATextRenderActor> RevSubsolarSign = nullptr;
@@ -135,6 +141,7 @@ private:
 	bool bSunEarthLevel = false;
 	bool bSubsolarMode = false;
 	bool bPlaying = true;
+	float CurrentSpeed = 1.0f;
 	float CurrentMonth = 3.0f;
 	int32 CurrentView = 0;
 };

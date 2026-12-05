@@ -3,9 +3,9 @@
 #include "ui/gwsastronomygamemode.h"
 
 #include "Camera/CameraActor.h"
-#include "Components/DirectionalLightComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Engine/DirectionalLight.h"
+#include "Engine/PointLight.h"
 #include "Engine/TextRenderActor.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -18,6 +18,8 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Kismet/KismetMaterialLibrary.h"
 #include "environment/gwsastronomy.h"
 #include "ui/gwsentrygamemode.h"
 
@@ -120,6 +122,8 @@ void AGwsAstronomyGameMode::BeginPlay()
 	if (bSunEarthLevel)
 	{
 		CollectRevolutionActors();
+		AstroMPC = LoadObject<UMaterialParameterCollection>(
+			nullptr, TEXT("/Game/models/materials/MPC-astro.MPC-astro"));
 		for (AActor* Actor : StaticDiurnalActors)
 		{
 			if (Actor)
@@ -129,6 +133,7 @@ void AGwsAstronomyGameMode::BeginPlay()
 		}
 		SubsolarWidget = SNew(SGwsSubsolarWidget)
 			.OnMonthChanged(FOnGwsSubsolarMonthChanged::CreateUObject(this, &AGwsAstronomyGameMode::HandleSubsolarMonth))
+			.OnSpeedChanged(FOnGwsSubsolarSpeedChanged::CreateUObject(this, &AGwsAstronomyGameMode::HandleSubsolarSpeed))
 			.OnLayerChanged(FOnGwsSubsolarLayerChanged::CreateUObject(this, &AGwsAstronomyGameMode::HandleSubsolarLayer))
 			.OnViewSelected(FOnGwsSubsolarViewSelected::CreateUObject(this, &AGwsAstronomyGameMode::SelectSubsolarView))
 			.OnPlayToggled(FOnGwsSubsolarPlayToggled::CreateUObject(this, &AGwsAstronomyGameMode::HandleSubsolarPlayToggle))
@@ -148,9 +153,9 @@ void AGwsAstronomyGameMode::BeginPlay()
 		CameraDistance = TargetCameraDistance = 3900.0f;
 		UpdateCamera();
 		UpdateRevolution();
-		UE_LOG(LogTemp, Display, TEXT("GwsAstro READY mode=revolution earth=%d marker=%d ray=%d stage=%d hidden_static=%d"),
+		UE_LOG(LogTemp, Display, TEXT("GwsAstro READY mode=revolution earth=%d marker=%d ray=%d stage=%d hidden_static=%d mpc=%d"),
 			RevEarth ? 1 : 0, RevSubsolar ? 1 : 0, RevDirectRay ? 1 : 0,
-			RevOrbitActors.Num(), StaticDiurnalActors.Num());
+			RevOrbitActors.Num(), StaticDiurnalActors.Num(), AstroMPC ? 1 : 0);
 		return;
 	}
 
@@ -243,12 +248,17 @@ void AGwsAstronomyGameMode::Tick(float DeltaSeconds)
 		{
 			RevEarth->AddActorLocalRotation(FRotator(0.0f, DeltaSeconds * 9.0f, 0.0f));
 		}
-		if (bPlaying)
+		if (bPlaying && FMath::Abs(CurrentSpeed) > 0.001f)
 		{
-			CurrentMonth += DeltaSeconds * 0.32f;
+			CurrentMonth += DeltaSeconds * 0.32f * CurrentSpeed;
+			// Wrap in both directions: forward past 15 -> 3, reverse below 3 -> 15.
 			if (CurrentMonth > 15.0f)
 			{
 				CurrentMonth -= 12.0f;
+			}
+			else if (CurrentMonth < 3.0f)
+			{
+				CurrentMonth += 12.0f;
 			}
 			if (SubsolarWidget.IsValid())
 			{
@@ -319,7 +329,7 @@ void AGwsAstronomyGameMode::CollectRevolutionActors()
 
 		if (Actor->ActorHasTag(FName(TEXT("sun-light"))))
 		{
-			SunLight = Cast<ADirectionalLight>(Actor);
+			SunLight = Cast<APointLight>(Actor);
 		}
 
 		for (const FName& TagName : Actor->Tags)
@@ -350,7 +360,12 @@ void AGwsAstronomyGameMode::CollectRevolutionActors()
 				RevSubsolar = Cast<AStaticMeshActor>(Actor);
 				RevSubsolarActors.Add(Actor);
 			}
-			else if (Tag == TEXT("rev-direct-ray") || Tag == TEXT("rev-subsolar-sign"))
+			else if (Tag == TEXT("rev-direct-ray"))
+			{
+				RevDirectRay = Cast<AStaticMeshActor>(Actor);
+				RevSubsolarActors.Add(Actor);
+			}
+			else if (Tag == TEXT("rev-subsolar-sign"))
 			{
 				RevSubsolarActors.Add(Actor);
 			}
@@ -460,6 +475,17 @@ void AGwsAstronomyGameMode::UpdateRevolution()
 
 	const FVector SunDirection = (RevSunPos - EarthPos).GetSafeNormal();
 
+	// The self-lit earth material reads this world-space direction from the
+	// material parameter collection. Updating it here means the terminator
+	// follows the real earth<->sun line at every orbit position, with no
+	// dependence on scene lights (which used to blow out the day side).
+	if (AstroMPC)
+	{
+		UKismetMaterialLibrary::SetVectorParameterValue(this, AstroMPC,
+			FName(TEXT("SunDirection")),
+			FLinearColor(SunDirection.X, SunDirection.Y, SunDirection.Z, 1.0f));
+	}
+
 	// The earth's roll is -23.44 deg, so its pole (local +Z) points +Y.
 	const double TiltRad = FMath::DegreesToRadians(AxialTiltDeg);
 	const FVector PoleAxis(0.0, FMath::Sin(TiltRad), FMath::Cos(TiltRad));
@@ -483,18 +509,12 @@ void AGwsAstronomyGameMode::UpdateRevolution()
 	}
 	ApplyBeam(RevDirectRay, RevSunPos, SubsolarPos, 0.11f);
 
-	// Light ray travels along the actor's -X, so aim +X from the earth toward
-	// the sun: the hemisphere FACING the sun is lit, the far side is dark.
+	// Point light at the sun is at the exact focus, so the sunward hemisphere
+	// is physically lit from any orbit position. Verify its location matches.
 	if (SunLight)
 	{
-		// Directional light shines along its local -X. Point +X from earth to
-		// sun, so the ray travels sun->earth and lights the sunward hemisphere.
-		const FVector EarthToSun = (RevSunPos - EarthPos).GetSafeNormal();
-		SunLight->SetActorRotation(FRotationMatrix::MakeFromX(EarthToSun).Rotator());
-		const FVector LightTravel = SunLight->GetActorForwardVector() * -1.0;
-		const FVector SunToEarth = (EarthPos - RevSunPos).GetSafeNormal();
-		const float Alignment = FVector::DotProduct(LightTravel, SunToEarth);
-		UE_LOG(LogTemp, Display, TEXT("GwsAstro LIGHT travel_to_sun=%.3f (want +1.0 = sunward face lit)"), Alignment);
+		const float Dist = FVector::Dist(SunLight->GetActorLocation(), RevSunPos);
+		UE_LOG(LogTemp, Display, TEXT("GwsAstro LIGHT point_at_sun dist=%.1f (want 0)"), Dist);
 	}
 	if (RevOrbitTracer)
 	{
@@ -507,6 +527,14 @@ void AGwsAstronomyGameMode::UpdateRevolution()
 
 	const double MarkerLatitude = FMath::RadiansToDegrees(FMath::Asin(
 		FMath::Clamp(FVector::DotProduct(SubsolarDirection, PoleAxis), -1.0, 1.0)));
+	// +1 means the subsolar surface normal points straight at the sun, so the
+	// point light at the sun centre lights this face, not the far hemisphere.
+	const float FaceLit = FVector::DotProduct(
+		SubsolarDirection, (RevSunPos - SubsolarPos).GetSafeNormal());
+	if (FMath::IsNearlyEqual(static_cast<double>(CurrentMonth), 3.0, 0.02))
+	{
+		UE_LOG(LogTemp, Display, TEXT("GwsAstro FACE sunward normal·tolight=%.3f (want +1)"), FaceLit);
+	}
 
 	const FString SubsolarText = Declination > 0.05
 		? FString::Printf(TEXT("N %.2f deg (sunward)"), Declination)
@@ -531,14 +559,23 @@ void AGwsAstronomyGameMode::UpdateRevolution()
 		TargetCameraFocus = EarthPos;
 	}
 
-	UE_LOG(LogTemp, Display, TEXT("GwsAstro REV month=%.2f decl=%.2f marker_lat=%.2f earth=(%.0f,%.0f,%.0f) marker=%d"),
-		CurrentMonth, Declination, MarkerLatitude, EarthPos.X, EarthPos.Y, EarthPos.Z, RevSubsolar ? 1 : 0);
+	UE_LOG(LogTemp, Display, TEXT("GwsAstro REV month=%.2f decl=%.2f marker_lat=%.2f earth=(%.0f,%.0f,%.0f) marker=%d sun=(%.2f,%.2f,%.2f) mpc=%d"),
+		CurrentMonth, Declination, MarkerLatitude, EarthPos.X, EarthPos.Y, EarthPos.Z, RevSubsolar ? 1 : 0,
+		SunDirection.X, SunDirection.Y, SunDirection.Z, AstroMPC ? 1 : 0);
 }
 
 void AGwsAstronomyGameMode::HandleSubsolarMonth(float Month)
 {
 	CurrentMonth = Month;
 	UpdateRevolution();
+}
+
+void AGwsAstronomyGameMode::HandleSubsolarSpeed(float SpeedMultiplier)
+{
+	// Negative runs the seasons backwards; zero pauses the orbit.
+	CurrentSpeed = FMath::Clamp(SpeedMultiplier, -3.0f, 3.0f);
+	UE_LOG(LogTemp, Display, TEXT("GwsAstro SPEED %.2fx (%s)"),
+		CurrentSpeed, CurrentSpeed < 0.0f ? TEXT("reverse") : (CurrentSpeed > 0.0f ? TEXT("forward") : TEXT("pause")));
 }
 
 void AGwsAstronomyGameMode::HandleSubsolarLayer(int32 LayerId, bool bVisible)
@@ -610,6 +647,7 @@ void AGwsAstronomyGameMode::SwitchToSubsolar()
 	{
 		SubsolarWidget = SNew(SGwsSubsolarWidget)
 			.OnMonthChanged(FOnGwsSubsolarMonthChanged::CreateUObject(this, &AGwsAstronomyGameMode::HandleSubsolarMonth))
+			.OnSpeedChanged(FOnGwsSubsolarSpeedChanged::CreateUObject(this, &AGwsAstronomyGameMode::HandleSubsolarSpeed))
 			.OnLayerChanged(FOnGwsSubsolarLayerChanged::CreateUObject(this, &AGwsAstronomyGameMode::HandleSubsolarLayer))
 			.OnViewSelected(FOnGwsSubsolarViewSelected::CreateUObject(this, &AGwsAstronomyGameMode::SelectSubsolarView))
 			.OnPlayToggled(FOnGwsSubsolarPlayToggled::CreateUObject(this, &AGwsAstronomyGameMode::HandleSubsolarPlayToggle))

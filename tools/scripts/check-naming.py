@@ -26,7 +26,7 @@ SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 # the remaining slug to be lowercase kebab-case. 19.7 makes a missing prefix a
 # release blocker, so assets are checked against this pattern, not SLUG.
 ASSET_SLUG = re.compile(
-    r"^(MI|SM|SK|WBP|ABP|BP|DA|DT|NS|APP|EXP|M|T|L)-[a-z0-9]+(?:-[a-z0-9]+)*$"
+    r"^(MI|SM|SK|WBP|ABP|BP|DA|DT|NS|APP|EXP|MPC|M|T|L)-[a-z0-9]+(?:-[a-z0-9]+)*$"
 )
 
 

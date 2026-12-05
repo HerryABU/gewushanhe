@@ -35,6 +35,7 @@ SKY_CLASS = "/Engine/EngineSky/BP_Sky_Sphere.BP_Sky_Sphere_C"
 
 MAT_PREFIX = "/Game/models/materials/M-astro-"
 EARTH_TEXTURED_MAT = "/Game/models/materials/M-astro-earth-textured"
+EARTH_DAYNIGHT_MAT = "/Game/models/materials/M-astro-earth-daynight"
 MOON_TEXTURED_MAT = "/Game/models/materials/M-astro-moon-textured"
 COLORS = {
     "Ocean": (0.06, 0.28, 0.62, 1.0),
@@ -164,7 +165,9 @@ def make_shared_assets(sink):
     for _name, _au, _radius, color in PLANETS:
         key = "Planet" + _name
         mats[key] = make_material(MAT_PREFIX + kebab(key), color, sink)
-    for label, path in (("EarthTextured", EARTH_TEXTURED_MAT), ("MoonTextured", MOON_TEXTURED_MAT)):
+    for label, path in (("EarthTextured", EARTH_TEXTURED_MAT),
+                        ("EarthDayNight", EARTH_DAYNIGHT_MAT),
+                        ("MoonTextured", MOON_TEXTURED_MAT)):
         mats[label] = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
         if not mats[label]:
             log("  MISSING textured material %s" % path, sink)
@@ -403,8 +406,11 @@ def add_revolution_stage(subsystem, earth_path, mats, sink):
     # The earth starts at the spring equinox. Axis roll=-AXIAL_TILT keeps its
     # north pole pointing +Y, so summer solstice (earth at -Y) faces the sun.
     start = revolution_earth_position(3.0)
+    # The moving globe uses the HTML-style self-lit day/night material: it
+    # cannot be blown out by the point light, and MPC-astro.SunDirection keeps
+    # the terminator aligned with the actual sun-earth geometry every frame.
     spawn(subsystem, earth_path, start, (3.8, 3.8, 3.8), "rev-earth", sink,
-          rotation=(-AXIAL_TILT, 0, 0), material=pick(mats, "EarthTextured", "Ocean"))
+          rotation=(-AXIAL_TILT, 0, 0), material=pick(mats, "EarthDayNight", "EarthTextured"))
 
     surface = REV_EARTH_RADIUS + 3.0
 
@@ -606,9 +612,23 @@ def fill_school(subsystem, earth_path, mats, sink):
 
 def fill_sun_earth(subsystem, earth_path, mats, sink):
     """The sun-earth map is a single moving stage: no static extra bodies."""
-    # Lighting only; every visible sphere here is animated at runtime.
-    light(subsystem, unreal.DirectionalLight, REV_SUN, (-32, 180, 0), "sun-light", sink, intensity=9.0)
-    light(subsystem, unreal.SkyLight, REV_SUN, (0, 0, 0), "skylight", sink, intensity=1.2)
+    # A POINT light at the sun is the physically correct choice: it always
+    # lights the hemisphere facing the sun no matter where the earth orbits.
+    # A directional light would need a fixed direction that goes stale as the
+    # earth moves (and produced a dark sunward face).
+    # Brightness follows the reference page: a modest sun-facing day side and
+    # a near-black night side (the HTML uses dayColor*0.045 for night). Keep
+    # the point light low and the sky fill very low for strong day/night contrast.
+    sun_light = light(subsystem, unreal.PointLight, REV_SUN, (0, 0, 0),
+                      "sun-light", sink, intensity=180000.0)
+    if sun_light:
+        try:
+            comp = sun_light.get_editor_property("light_component")
+            comp.set_editor_property("attenuation_radius", 12000.0)
+            comp.set_editor_property("source_radius", 90.0)
+        except Exception as exc:  # noqa: BLE001
+            log("  point light tuning skipped: %s" % exc, sink)
+    light(subsystem, unreal.SkyLight, REV_SUN, (0, 0, 0), "skylight", sink, intensity=0.08)
     add_revolution_stage(subsystem, earth_path, mats, sink)
     player_start(subsystem, sink)
 
