@@ -11,25 +11,42 @@ REPORT = PROJECT / "Saved" / "verify-special-levels.txt"
 
 TAG = "GwsSpecialFiller"
 EARTH_MESH = "/Game/models/environment/SM_GwsEarth"
-# entry point -> (required tag fragments in actor tags, required mesh basenames)
+EARTH_TEXTURED_MAT = "M_GwsAstro_EarthTextured"
+MOON_TEXTURED_MAT = "M_GwsAstro_MoonTextured"
+EARTH_TEX = "T_GwsEarthAlbedo"
+MOON_TEX = "T_GwsMoonAlbedo"
+AXIAL_TILT = 23.44
+# entry point -> (required tag fragments, mesh basenames, required material basenames)
 REQUIREMENTS = {
     "school": {
         "tags": ["chalkboard", "desk-top-", "lab-bench", "earth-lab", "model-earth", "player-start"],
         "meshes": [EARTH_MESH.rsplit("/", 1)[1], "Cube"],
+        "materials": [EARTH_TEXTURED_MAT],
     },
     "sun-earth": {
-        "tags": ["earth", "subsolar-point", "elevation-ray", "horizon", "sun-arc-", "player-start"],
+        "tags": ["earth", "subsolar-point", "elevation-ray", "horizon", "sun-arc-",
+                 "ecliptic-", "equator-", "earth-axis", "obliquity",
+                 "horizon-ring-", "compass-north", "rise-ray-summer", "set-ray-winter",
+                 "noon-ray-summer", "season-summer", "season-winter", "diurnal-title",
+                 "player-start"],
         "meshes": [EARTH_MESH.rsplit("/", 1)[1], "Sphere"],
+        "materials": [EARTH_TEXTURED_MAT],
+        "tilt_actor": "earth",
     },
     "earth-moon": {
-        "tags": ["shared-earth", "moon-phase-", "orbit-ray-", "tide", "player-start"],
+        "tags": ["shared-earth", "moon-phase-", "orbit-ray-", "tide",
+                 "ecliptic-", "equator-", "earth-axis", "obliquity", "player-start"],
         "meshes": [EARTH_MESH.rsplit("/", 1)[1], "Sphere"],
+        "materials": [EARTH_TEXTURED_MAT, MOON_TEXTURED_MAT],
+        "tilt_actor": "shared-earth",
     },
     "solar-system": {
         "tags": ["planet-mercury", "planet-venus", "planet-earth", "planet-mars",
                  "planet-jupiter", "planet-saturn", "planet-uranus", "planet-neptune",
-                 "kepler", "player-start"],
+                 "ecliptic-", "kepler", "player-start"],
         "meshes": [EARTH_MESH.rsplit("/", 1)[1], "Sphere"],
+        "materials": [EARTH_TEXTURED_MAT],
+        "tilt_actor": "planet-earth",
     },
 }
 
@@ -42,6 +59,11 @@ def main():
     earth_ok = earth_asset is not None
     sink.append("%s | shared earth asset %s" % ("OK" if earth_ok else "FAIL", EARTH_MESH))
     all_ok = all_ok and earth_ok
+
+    for tex_name in (EARTH_TEX, MOON_TEX):
+        tex_ok = unreal.load_asset("/Game/models/textures/" + tex_name) is not None
+        sink.append("%s | texture %s" % ("OK" if tex_ok else "FAIL", tex_name))
+        all_ok = all_ok and tex_ok
 
     with MAP_INDEX.open(encoding="utf-8") as handle:
         entries = json.load(handle)["entries"]
@@ -59,6 +81,8 @@ def main():
 
         tags = set()
         meshes = set()
+        materials = set()
+        tilt_ok = None
         filler = 0
         for actor in actors:
             try:
@@ -70,14 +94,31 @@ def main():
             if TAG in actor_tags:
                 filler += 1
             if isinstance(actor, unreal.StaticMeshActor):
-                mesh = actor.get_editor_property("static_mesh_component").get_editor_property("static_mesh")
+                comp = actor.get_editor_property("static_mesh_component")
+                mesh = comp.get_editor_property("static_mesh")
                 if mesh:
                     meshes.add(mesh.get_path_name().rsplit("/", 1)[1].split(".")[0])
+                try:
+                    material = comp.get_material(0)
+                    if material:
+                        materials.add(material.get_path_name().rsplit("/", 1)[1].split(".")[0])
+                except Exception:  # noqa: BLE001
+                    pass
+            target_tag = REQUIREMENTS[entry_id].get("tilt_actor")
+            if target_tag and target_tag in actor_tags:
+                try:
+                    rot = actor.get_actor_rotation()
+                    tilt_ok = abs(abs(rot.roll) - AXIAL_TILT) < 0.01
+                except Exception:  # noqa: BLE001
+                    tilt_ok = False
 
         req = REQUIREMENTS[entry_id]
         missing_tags = [frag for frag in req["tags"] if not any(frag in tag for tag in tags)]
         missing_meshes = [name for name in req["meshes"] if name not in meshes]
-        ok = filler > 0 and not missing_tags and not missing_meshes
+        missing_materials = [name for name in req["materials"] if name not in materials]
+        tilt_required = "tilt_actor" in req
+        ok = (filler > 0 and not missing_tags and not missing_meshes and not missing_materials
+              and (not tilt_required or tilt_ok is True))
         all_ok = all_ok and ok
 
         sink.append("%s | %s [%s] actors=%d filler=%d" % (
@@ -86,6 +127,10 @@ def main():
             sink.append("  missing tags: %s" % missing_tags)
         if missing_meshes:
             sink.append("  missing meshes: %s" % missing_meshes)
+        if missing_materials:
+            sink.append("  missing materials: %s" % missing_materials)
+        if tilt_required:
+            sink.append("  axial_tilt=%.2fdeg ok=%s" % (AXIAL_TILT, tilt_ok))
         sink.append("  tags=%s" % sorted(t for t in tags if TAG not in t))
 
     sink.append("ALL_OK=%s" % all_ok)

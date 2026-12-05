@@ -33,6 +33,8 @@ TILE_MAT = "/Game/models/materials/M_GwsPavementTile"
 SKY_CLASS = "/Engine/EngineSky/BP_Sky_Sphere.BP_Sky_Sphere_C"
 
 MAT_PREFIX = "/Game/models/materials/M_GwsAstro_"
+EARTH_TEXTURED_MAT = "/Game/models/materials/M_GwsAstro_EarthTextured"
+MOON_TEXTURED_MAT = "/Game/models/materials/M_GwsAstro_MoonTextured"
 COLORS = {
     "Ocean": (0.06, 0.28, 0.62, 1.0),
     "Land": (0.16, 0.44, 0.18, 1.0),
@@ -42,6 +44,8 @@ COLORS = {
     "Chalkboard": (0.05, 0.18, 0.10, 1.0),
     "Desk": (0.48, 0.32, 0.18, 1.0),
     "Bench": (0.34, 0.38, 0.42, 1.0),
+    "Ecliptic": (0.85, 0.70, 0.22, 1.0),   # gold: Earth's orbital plane
+    "Equator": (0.20, 0.72, 0.86, 1.0),    # cyan: Earth's equatorial plane
 }
 PLANETS = [
     ("Mercury", 0.39, 0.38, (0.46, 0.44, 0.40, 1.0)),
@@ -55,8 +59,9 @@ PLANETS = [
 ]
 
 # Fixed demonstration epoch (summer solstice) so readouts are reproducible.
+AXIAL_TILT = 23.44
 DEMO_JULIAN_DAY = 2461230.5
-DEMO_DECLINATION = 23.44
+DEMO_DECLINATION = AXIAL_TILT
 DEMO_LATITUDE = 39.9
 DEMO_ELEVATION = 90.0 - (DEMO_LATITUDE - DEMO_DECLINATION)
 
@@ -141,8 +146,17 @@ def make_shared_assets(sink):
     for _name, _au, _radius, color in PLANETS:
         key = "Planet" + _name
         mats[key] = make_material(MAT_PREFIX + key, color, sink)
+    for label, path in (("EarthTextured", EARTH_TEXTURED_MAT), ("MoonTextured", MOON_TEXTURED_MAT)):
+        mats[label] = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
+        if not mats[label]:
+            log("  MISSING textured material %s" % path, sink)
     earth_path = earth.get_path_name() if earth else SPHERE_SRC
     return earth_path, mats
+
+
+def pick(mats, key, fallback):
+    """Use the textured material when present, otherwise the solid-colour one."""
+    return mats.get(key) or mats.get(fallback)
 
 
 def spawn(subsystem, mesh_path, location, scale, tag, sink, rotation=None, material=None):
@@ -217,6 +231,110 @@ def beam(subsystem, start, end, thickness, tag, sink, material=None):
     return actor
 
 
+def reference_planes(subsystem, center, radius, mats, sink, with_axis=True):
+    """Gold horizontal ecliptic ring + cyan equatorial ring tilted AXIAL_TILT.
+
+    The tilt is applied about X with the same sign as the earth actor's roll,
+    so the visible angle between the two rings equals the obliquity. An axis
+    beam through the earth centre is the normal of the equatorial plane.
+    """
+    segments = 48
+    tilt = math.radians(AXIAL_TILT)
+
+    def ring_point(t, tilted):
+        x = radius * math.cos(t)
+        y = radius * math.sin(t)
+        if tilted:
+            y2 = y * math.cos(tilt)
+            z2 = -y * math.sin(tilt)
+        else:
+            y2, z2 = y, 0.0
+        return (center[0] + x, center[1] + y2, center[2] + z2)
+
+    for tilted, key, tag in ((False, "Ecliptic", "ecliptic"), (True, "Equator", "equator")):
+        material = mats.get(key)
+        for idx in range(segments):
+            a = 2.0 * math.pi * idx / segments
+            b = 2.0 * math.pi * (idx + 1) / segments
+            beam(subsystem, ring_point(a, tilted), ring_point(b, tilted), 0.026,
+                 "%s-%02d" % (tag, idx), sink, material)
+
+    if with_axis:
+        half = radius * 0.80
+        axis = (0.0, math.sin(tilt), math.cos(tilt))
+        start = tuple(center[i] - half * axis[i] for i in range(3))
+        end = tuple(center[i] + half * axis[i] for i in range(3))
+        beam(subsystem, start, end, 0.05, "earth-axis", sink, mats.get("Moon"))
+    sign(subsystem, "ECLIPTIC(GOLD) vs EQUATOR(CYAN) OBLIQUITY=%.2f DEG" % AXIAL_TILT,
+         (center[0], center[1] - radius - 160, center[2] + 90), "obliquity", sink, 16)
+
+
+def solar_diurnal_panel(subsystem, origin, radius, mats, sink):
+    """Observation deck: horizon compass + rise/noon/set for three declinations.
+
+    Latitude -> noon altitude h = 90 - |lat - decl|.
+    Sunrise/sunset azimuth from the east: sin(amplitude) = sin(decl) / cos(lat).
+    Azimuth measured clockwise from north: rise = 90 - amplitude, set = 270 + amplitude.
+    This makes the subsolar-point / altitude / rise-set relation explicit.
+    """
+    lat = math.radians(DEMO_LATITUDE)
+    seasons = (
+        ("SUMMER", AXIAL_TILT, "Subsolar"),   # decl +23.44 -> NE rise, NW set
+        ("EQUINOX", 0.0, "Ecliptic"),         # decl 0 -> due E/W
+        ("WINTER", -AXIAL_TILT, "Equator"),   # decl -23.44 -> SE rise, SW set
+    )
+
+    # Horizon ring (32 segments) on the deck plane.
+    segments = 32
+    for idx in range(segments):
+        a = 2.0 * math.pi * idx / segments
+        b = 2.0 * math.pi * (idx + 1) / segments
+        pa = (origin[0] + radius * math.cos(a), origin[1] + radius * math.sin(a), origin[2])
+        pb = (origin[0] + radius * math.cos(b), origin[1] + radius * math.sin(b), origin[2])
+        beam(subsystem, pa, pb, 0.022, "horizon-ring-%02d" % idx, sink, mats.get("Moon"))
+
+    # Cardinal markers: +Y north, +X east (matches compass azimuth convention).
+    for label, dx, dy, tag in (("N", 0.0, 1.0, "north"), ("S", 0.0, -1.0, "south"),
+                               ("E", 1.0, 0.0, "east"), ("W", -1.0, 0.0, "west")):
+        px = origin[0] + dx * (radius + 90)
+        py = origin[1] + dy * (radius + 90)
+        spawn(subsystem, SPHERE_SRC, (px, py, origin[2]), (0.7, 0.7, 0.7),
+              "compass-" + tag, sink, material=mats.get("Moon"))
+        sign(subsystem, label, (px, py, origin[2] + 90), "compass-label-" + tag, sink, 20)
+
+    for name, decl_deg, mat_key in seasons:
+        decl = math.radians(decl_deg)
+        alt = 90.0 - abs(DEMO_LATITUDE - decl_deg)
+        amp = math.degrees(math.asin(max(-1.0, min(1.0, math.sin(decl) / math.cos(lat)))))
+        rise_az = 90.0 - amp
+        set_az = 270.0 + amp
+        material = mats.get(mat_key)
+
+        def azimuth_point(az_deg):
+            a = math.radians(az_deg)
+            return (origin[0] + radius * math.sin(a), origin[1] + radius * math.cos(a), origin[2])
+
+        rise_pt = azimuth_point(rise_az)
+        set_pt = azimuth_point(set_az)
+        beam(subsystem, origin, rise_pt, 0.045, "rise-ray-" + name.lower(), sink, material)
+        beam(subsystem, origin, set_pt, 0.045, "set-ray-" + name.lower(), sink, material)
+        # Noon sun in the southern sky at altitude h: horizontal towards -Y.
+        h = math.radians(alt)
+        noon_pt = (origin[0], origin[1] - radius * math.cos(h), origin[2] + radius * math.sin(h))
+        beam(subsystem, origin, noon_pt, 0.06, "noon-ray-" + name.lower(), sink, material)
+        spawn(subsystem, SPHERE_SRC, noon_pt, (1.0, 1.0, 1.0), "noon-sun-" + name.lower(),
+              sink, material=material)
+        rise_name = "NE" if decl_deg > 0 else ("SE" if decl_deg < 0 else "E")
+        set_name = "NW" if decl_deg > 0 else ("SW" if decl_deg < 0 else "W")
+        sign(subsystem, "%s DECL=%+.2f NOON=%.2f RISE %s %.1f SET %s %.1f" % (
+            name, decl_deg, alt, rise_name, rise_az, set_name, set_az),
+            (origin[0], origin[1] - radius - 190, origin[2] + 150 + 70 * seasons.index((name, decl_deg, mat_key))),
+            "season-" + name.lower(), sink, 14)
+
+    sign(subsystem, "SUN ALTITUDE / RISE-SET AZIMUTH vs SUBSOLAR POINT (LAT %.1fN)" % DEMO_LATITUDE,
+         (origin[0], origin[1] + radius + 180, origin[2] + 130), "diurnal-title", sink, 17)
+
+
 def sky(subsystem, sun, sink):
     sky_class = unreal.load_object(None, SKY_CLASS)
     if not sky_class:
@@ -277,7 +395,7 @@ def fill_school(subsystem, earth_path, mats, sink):
 
     # A small sun-earth model that previews the astronomy demo next door.
     spawn(subsystem, earth_path, (900, -320, 200), (0.55, 0.55, 0.55), "model-earth", sink,
-          material=mats["Ocean"])
+          rotation=(-AXIAL_TILT, 0, 0), material=pick(mats, "EarthTextured", "Ocean"))
     spawn(subsystem, SPHERE_SRC, (1180, -320, 260), (1.1, 1.1, 1.1), "model-sun", sink,
           material=mats["Sun"])
     beam(subsystem, (1180, -320, 260), (900, -320, 200), 0.06, "model-ray", sink, mats["Sun"])
@@ -294,13 +412,12 @@ def fill_sun_earth(subsystem, earth_path, mats, sink):
     earth_radius = 190.0
     sun_pos = (1250.0, 0.0, 780.0)
 
+    # The shared earth asset uses the real albedo texture; axial tilt is baked
+    # into the actor rotation so the subsolar point stays reproducible.
+    earth_mat = pick(mats, "EarthTextured", "Ocean")
     spawn(subsystem, earth_path, earth_center, (3.8, 3.8, 3.8), "earth", sink,
-          rotation=(0, 0, -23.44), material=mats["Ocean"])
-    # Continent patches: shallow caps on the globe, still the same earth mesh.
-    spawn(subsystem, earth_path, (-60, 150, 590), (0.9, 0.6, 0.35), "earth-land-a", sink,
-          material=mats["Land"])
-    spawn(subsystem, earth_path, (110, -110, 300), (0.7, 0.5, 0.3), "earth-land-b", sink,
-          material=mats["Land"])
+          rotation=(-AXIAL_TILT, 0, 0), material=earth_mat)
+    reference_planes(subsystem, earth_center, 300.0, mats, sink)
 
     spawn(subsystem, SPHERE_SRC, sun_pos, (7.0, 7.0, 7.0), "sun", sink, material=mats["Sun"])
     light(subsystem, unreal.DirectionalLight, sun_pos, (-32, 180, 0), "sun-light", sink, intensity=9.0)
@@ -341,13 +458,17 @@ def fill_sun_earth(subsystem, earth_path, mats, sink):
         sign(subsystem, label, (x, 480, z + 110), "sun-arc-label-%d" % idx, sink, 15)
     sign(subsystem, "SUN RISES IN EAST / SETS IN WEST - JD %.1f" % DEMO_JULIAN_DAY,
          (0, 900, 180), "arc-title", sink, 22)
+
+    # Observation deck: altitude / rise-set azimuth tied to the subsolar point.
+    solar_diurnal_panel(subsystem, (-1450.0, -200.0, 210.0), 300.0, mats, sink)
     player_start(subsystem, sink)
 
 
 def fill_earth_moon(subsystem, earth_path, mats, sink):
     earth_center = (0.0, 0.0, 430.0)
     spawn(subsystem, earth_path, earth_center, (4.0, 4.0, 4.0), "shared-earth", sink,
-          rotation=(0, 0, -23.44), material=mats["Ocean"])
+          rotation=(-AXIAL_TILT, 0, 0), material=pick(mats, "EarthTextured", "Ocean"))
+    reference_planes(subsystem, earth_center, 300.0, mats, sink)
     spawn(subsystem, SPHERE_SRC, (1300, 0, 820), (6.0, 6.0, 6.0), "sun", sink, material=mats["Sun"])
     light(subsystem, unreal.DirectionalLight, (1300, 0, 820), (-30, 180, 0), "sun-light", sink, intensity=8.0)
     light(subsystem, unreal.SkyLight, (0, 0, 600), (0, 0, 0), "skylight", sink, intensity=1.0)
@@ -359,7 +480,7 @@ def fill_earth_moon(subsystem, earth_path, mats, sink):
         x = earth_center[0] + orbit_radius * math.cos(angle)
         y = earth_center[1] + orbit_radius * math.sin(angle)
         spawn(subsystem, earth_path, (x, y, earth_center[2]), (1.1, 1.1, 1.1),
-              "moon-phase-%d" % idx, sink, material=mats["Moon"])
+              "moon-phase-%d" % idx, sink, material=pick(mats, "MoonTextured", "Moon"))
         beam(subsystem, earth_center, (x, y, earth_center[2]), 0.028, "orbit-ray-%d" % idx,
              sink, mats["Bench"])
     sign(subsystem, "EARTH-MOON - 8 PHASES / AXIAL TILT 23.44 DEG", (0, -800, 300), "title", sink, 22)
@@ -370,6 +491,8 @@ def fill_earth_moon(subsystem, earth_path, mats, sink):
 def fill_solar_system(subsystem, earth_path, mats, sink):
     sun_pos = (0.0, 0.0, 500.0)
     spawn(subsystem, SPHERE_SRC, sun_pos, (9.0, 9.0, 9.0), "sun", sink, material=mats["Sun"])
+    # All planetary orbits lie on the ecliptic; one shared ring makes that visible.
+    reference_planes(subsystem, sun_pos, 1720.0, mats, sink, with_axis=False)
     light(subsystem, unreal.DirectionalLight, sun_pos, (-45, 20, 0), "sun-light", sink, intensity=7.0)
     light(subsystem, unreal.SkyLight, (0, 0, 600), (0, 0, 0), "skylight", sink, intensity=1.0)
 
@@ -381,9 +504,10 @@ def fill_solar_system(subsystem, earth_path, mats, sink):
         y = sun_pos[1] + distance * math.sin(angle)
         scale = min(2.6, max(0.55, radius * 0.55))
         mesh_path = earth_path if name == "Earth" else SPHERE_SRC
-        material = mats["Ocean"] if name == "Earth" else mats["Planet" + name]
+        material = pick(mats, "EarthTextured", "Ocean") if name == "Earth" else mats["Planet" + name]
+        tilt = (-AXIAL_TILT, 0, 0) if name == "Earth" else None
         spawn(subsystem, mesh_path, (x, y, sun_pos[2]), (scale, scale, scale),
-              "planet-" + name.lower(), sink, material=material)
+              "planet-" + name.lower(), sink, rotation=tilt, material=material)
         beam(subsystem, sun_pos, (x, y, sun_pos[2]), 0.02, "orbit-" + name.lower(), sink, mats["Bench"])
         sign(subsystem, "%s %.2fAU" % (name.upper(), au), (x, y, sun_pos[2] + 190),
              "planet-label-" + name.lower(), sink, 13)
