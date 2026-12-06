@@ -52,6 +52,13 @@ private:
 	void HandleSubsolarLayer(int32 LayerId, bool bVisible);
 	void HandleSubsolarPlayToggle();
 	void HandleGroundLatitude(float LatitudeDeg);
+	void HandleGroundPathToggle(bool bVisible);
+
+	// Globe picker page: a lat/long sphere you click to choose the observer
+	// latitude (polar day / polar night included, hence the ±89.5 range).
+	void HandleGlobePicked(float LatitudeDeg);
+	void HandleGlobeEnter();
+	void UpdateGlobePicker();
 
 	// Ground observation: a gnomon whose shadow tracks the sun through the day.
 	void UpdateGroundObservation(float DeltaSeconds);
@@ -179,6 +186,11 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<AActor>> GroundPathDots;
 
+	// Big N/NE/E/... letters on the deck. Turned toward the camera every
+	// frame: a fixed yaw leaves them edge-on in a first-person view.
+	UPROPERTY()
+	TArray<TObjectPtr<ATextRenderActor>> GroundDirLabels;
+
 	// All ground-stage actors; hidden unless the GROUND view is active.
 	UPROPERTY()
 	TArray<TObjectPtr<AActor>> GroundActors;
@@ -200,6 +212,9 @@ private:
 	bool bSunEarthLevel = false;
 	bool bSubsolarMode = false;
 	bool bGroundMode = false;
+	bool bGlobeMode = false;
+	bool bShowGroundPath = true; // SUN PATH toggle for the hourly arc markers
+	float GlobePickLat = 39.9f;  // latitude chosen on the globe page
 	bool bPlaying = true;
 	float CurrentSpeed = 1.0f;
 	float CurrentMonth = 3.0f;

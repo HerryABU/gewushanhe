@@ -718,13 +718,29 @@ def add_ground_observation_stage(subsystem, mats, sink):
         pb = (ox + r * math.cos(b), oy + r * math.sin(b), oz)
         beam(subsystem, pa, pb, 0.024, "ground-horizon-%02d" % idx, sink, mats.get("Moon"))
 
-    # Cardinal marks: +Y north, +X east (azimuth clockwise from north).
-    for label, dx, dy, tag in (("N", 0.0, 1.0, "north"), ("S", 0.0, -1.0, "south"),
-                               ("E", 1.0, 0.0, "east"), ("W", -1.0, 0.0, "west")):
-        px, py = ox + dx * (r + 70), oy + dy * (r + 70)
+    # Cardinal + intercardinal marks: +Y north, +X east (azimuth clockwise
+    # from north). TextRender's default font is Latin-only, so the deck carries
+    # big Latin letters while the Chinese names live in the Slate legend. The
+    # GameMode turns every one of these to face the camera each frame - with the
+    # authored yaw they were edge-on and effectively invisible.
+    diagonal = 0.70710678
+    for label, dx, dy, tag, size, z in (
+            ("N", 0.0, 1.0, "north", 42, 175),
+            ("NE", diagonal, diagonal, "northeast", 26, 140),
+            ("E", 1.0, 0.0, "east", 42, 155),
+            ("SE", diagonal, -diagonal, "southeast", 26, 120),
+            ("S", 0.0, -1.0, "south", 42, 155),
+            ("SW", -diagonal, -diagonal, "southwest", 26, 120),
+            ("W", -1.0, 0.0, "west", 42, 155),
+            ("NW", -diagonal, diagonal, "northwest", 26, 140)):
+        px, py = ox + dx * (r + 78), oy + dy * (r + 78)
         spawn(subsystem, SPHERE_SRC, (px, py, oz), (0.8, 0.8, 0.8),
               "ground-dir-" + tag, sink, material=mats.get("Moon"))
-        sign(subsystem, label, (px, py, oz + 80), "ground-dir-label-" + tag, sink, 22)
+        sign(subsystem, label, (px, py, oz + z), "ground-dir-label-" + tag, sink, size)
+        # Radial spoke from the gnomon to the ring, so the bearing is readable
+        # even when the letter is hidden behind the horizon ring.
+        beam(subsystem, (ox, oy, oz), (px, py, oz), 0.018,
+             "ground-spoke-" + tag, sink, mats.get("GraticulePolar"))
 
     # Pale circular deck makes the dark gnomon shadow readable. Cylinder is
     # radius 50 / height 100, so scale 12 gives the same radius as the horizon.

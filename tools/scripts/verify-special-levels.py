@@ -52,6 +52,14 @@ REVOLUTION_TAGS = [
     "ground-path-00", "ground-path-24",
     "ground-rise-ray", "ground-noon-ray", "ground-set-ray",
     "ground-rise-label", "ground-noon-label", "ground-set-label", "ground-readout",
+    # Compass: 4 cardinal + 4 intercardinal letters and their radial spokes.
+    "ground-dir-north", "ground-dir-east", "ground-dir-south", "ground-dir-west",
+    "ground-dir-northeast", "ground-dir-southeast",
+    "ground-dir-southwest", "ground-dir-northwest",
+    "ground-dir-label-north", "ground-dir-label-east", "ground-dir-label-south",
+    "ground-dir-label-west", "ground-dir-label-northeast", "ground-dir-label-southeast",
+    "ground-dir-label-southwest", "ground-dir-label-northwest",
+    "ground-spoke-north", "ground-spoke-east", "ground-spoke-south", "ground-spoke-west",
 ]
 # entry point -> (required tag fragments, mesh basenames, required material basenames)
 REQUIREMENTS = {

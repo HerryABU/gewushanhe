@@ -17,6 +17,17 @@ namespace
 {
 	constexpr float CurveMaxLatitude = 23.44f;
 
+	// Polar circles: |latitude| above this sees at least one polar day / night.
+	constexpr float PolarCircleLatitude = 66.56f;
+
+	// One layout routine for both painting and hit-testing, so a click always
+	// lands where the disc is actually drawn.
+	void GlobeLayout(const FVector2D& Size, FVector2D& OutCenter, float& OutRadius)
+	{
+		OutCenter = FVector2D(Size.X * 0.52f, Size.Y * 0.50f);
+		OutRadius = FMath::Min(Size.Y * 0.40f, Size.X * 0.40f);
+	}
+
 	TSharedRef<SWidget> MakeSubsolarReadout(TSharedPtr<STextBlock>& OutText, const TCHAR* Label)
 	{
 		OutText = SNew(STextBlock)
@@ -105,6 +116,433 @@ int32 SSubsolarCurve::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedG
 	return LayerId + 4;
 }
 
+/* --------------------------------------------------------- compass rose -- */
+
+void SCompassRose::Construct(const FArguments& InArgs)
+{
+}
+
+void SCompassRose::SetState(float InSunAzimuthDeg, float InRiseAzimuthDeg,
+	float InSetAzimuthDeg, float InViewAzimuthDeg, bool bInHasCrossing)
+{
+	if (FMath::IsNearlyEqual(SunAzimuthDeg, InSunAzimuthDeg, 0.4f)
+		&& FMath::IsNearlyEqual(RiseAzimuthDeg, InRiseAzimuthDeg, 0.4f)
+		&& FMath::IsNearlyEqual(SetAzimuthDeg, InSetAzimuthDeg, 0.4f)
+		&& FMath::IsNearlyEqual(ViewAzimuthDeg, InViewAzimuthDeg, 0.4f)
+		&& bHasCrossing == bInHasCrossing)
+	{
+		return;
+	}
+	SunAzimuthDeg = InSunAzimuthDeg;
+	RiseAzimuthDeg = InRiseAzimuthDeg;
+	SetAzimuthDeg = InSetAzimuthDeg;
+	ViewAzimuthDeg = InViewAzimuthDeg;
+	bHasCrossing = bInHasCrossing;
+	Invalidate(EInvalidateWidgetReason::Paint);
+}
+
+FVector2D SCompassRose::ComputeDesiredSize(float) const
+{
+	return FVector2D(200.0f, 200.0f);
+}
+
+int32 SCompassRose::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry,
+	const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements,
+	int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	const FVector2D Size = AllottedGeometry.GetLocalSize();
+	const FVector2D Center(Size.X * 0.5f, Size.Y * 0.5f);
+	const float R = FMath::Min(Size.X, Size.Y) * 0.44f;
+	const FPaintGeometry Paint = AllottedGeometry.ToPaintGeometry();
+
+	// Bearing -> disc position. 0 deg is north (up), growing clockwise, which
+	// is exactly how the astronomy library reports azimuth.
+	const auto PointAt = [&Center, R](double AzimuthDeg, float Radius) -> FVector2D
+	{
+		const double Rad = FMath::DegreesToRadians(AzimuthDeg);
+		return FVector2D(Center.X + static_cast<float>(FMath::Sin(Rad)) * Radius,
+			Center.Y - static_cast<float>(FMath::Cos(Rad)) * Radius);
+	};
+
+	// Disc background, reset per scanline so the panel behind never shows through.
+	TArray<FVector2D> Segment;
+	for (float Y = Center.Y - R; Y <= Center.Y + R; Y += 2.0f)
+	{
+		const float Dy = Y - Center.Y;
+		const float HalfW = FMath::Sqrt(FMath::Max(0.0f, R * R - Dy * Dy));
+		Segment.Reset();
+		Segment.Add(FVector2D(Center.X - HalfW, Y));
+		Segment.Add(FVector2D(Center.X + HalfW, Y));
+		FSlateDrawElement::MakeLines(OutDrawElements, LayerId, Paint, Segment,
+			ESlateDrawEffect::None, FLinearColor(0.035f, 0.055f, 0.090f, 1.0f), false, 2.6f);
+	}
+	// Two rings so the disc reads as an instrument, not a blob.
+	for (int32 Ring = 0; Ring < 2; ++Ring)
+	{
+		TArray<FVector2D> Circle;
+		const float Radius = R - Ring * 6.0f;
+		for (int32 Step = 0; Step <= 72; ++Step)
+		{
+			const double Angle = 2.0 * PI * Step / 72.0;
+			Circle.Add(FVector2D(Center.X + static_cast<float>(FMath::Cos(Angle)) * Radius,
+				Center.Y + static_cast<float>(FMath::Sin(Angle)) * Radius));
+		}
+		FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 1, Paint, Circle,
+			ESlateDrawEffect::None, FLinearColor(0.30f, 0.48f, 0.66f, 1.0f), true,
+			Ring == 0 ? 1.6f : 1.0f);
+	}
+
+	// Tick marks every 30 deg, longer at the four cardinal points.
+	for (int32 Deg = 0; Deg < 360; Deg += 30)
+	{
+		const bool bCardinal = (Deg % 90) == 0;
+		TArray<FVector2D> Tick;
+		Tick.Add(PointAt(Deg, R * (bCardinal ? 0.80f : 0.90f)));
+		Tick.Add(PointAt(Deg, R * 0.97f));
+		FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 2, Paint, Tick,
+			ESlateDrawEffect::None,
+			bCardinal ? FLinearColor(0.92f, 0.94f, 0.98f, 1.0f) : FLinearColor(0.45f, 0.60f, 0.76f, 1.0f),
+			false, bCardinal ? 2.0f : 1.0f);
+	}
+
+	// Compass letters: Latin big, Chinese underneath, so both are unambiguous.
+	const FSlateFontInfo BigFont = FCoreStyle::GetDefaultFontStyle("Bold", 15);
+	const FSlateFontInfo SmallFont = FCoreStyle::GetDefaultFontStyle("Regular", 11);
+	struct FCompassLabel { const TCHAR* Latin; const TCHAR* Chinese; double Azimuth; };
+	const FCompassLabel Labels[] = {
+		{ TEXT("N"), TEXT("北"), 0.0 },
+		{ TEXT("E"), TEXT("东"), 90.0 },
+		{ TEXT("S"), TEXT("南"), 180.0 },
+		{ TEXT("W"), TEXT("西"), 270.0 },
+	};
+	for (const FCompassLabel& Label : Labels)
+	{
+		const FVector2D LatinPos = PointAt(Label.Azimuth, R * 0.70f);
+		const FVector2D ChinesePos = PointAt(Label.Azimuth, R * 0.70f) + FVector2D(0.0f, 17.0f);
+		FSlateDrawElement::MakeText(OutDrawElements, LayerId + 3,
+			AllottedGeometry.ToPaintGeometry(FVector2D(26.0f, 20.0f),
+				FSlateLayoutTransform(FVector2D(LatinPos.X - 13.0f, LatinPos.Y - 16.0f))),
+			FString(Label.Latin), BigFont, ESlateDrawEffect::None,
+			FLinearColor(1.0f, 0.95f, 0.70f, 1.0f));
+		FSlateDrawElement::MakeText(OutDrawElements, LayerId + 3,
+			AllottedGeometry.ToPaintGeometry(FVector2D(26.0f, 16.0f),
+				FSlateLayoutTransform(FVector2D(ChinesePos.X - 13.0f, ChinesePos.Y - 14.0f))),
+			FString(Label.Chinese), SmallFont, ESlateDrawEffect::None,
+			FLinearColor(0.72f, 0.84f, 0.96f, 1.0f));
+	}
+
+	// View direction: a soft wedge from the centre, so "which way am I facing"
+	// is obvious without reading the number.
+	{
+		TArray<FVector2D> Wedge;
+		Wedge.Add(Center);
+		Wedge.Add(PointAt(ViewAzimuthDeg - 14.0, R * 0.88f));
+		Wedge.Add(PointAt(ViewAzimuthDeg + 14.0, R * 0.88f));
+		Wedge.Add(Center);
+		FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 4, Paint, Wedge,
+			ESlateDrawEffect::None, FLinearColor(0.55f, 0.75f, 1.0f, 1.0f), true, 1.2f);
+	}
+
+	// Sunrise / sunset bearings (cyan / magenta): only meaningful when the sun
+	// really crosses the horizon that day.
+	if (bHasCrossing)
+	{
+		for (int32 Index = 0; Index < 2; ++Index)
+		{
+			const double Azimuth = Index == 0 ? RiseAzimuthDeg : SetAzimuthDeg;
+			TArray<FVector2D> Ray;
+			Ray.Add(Center);
+			Ray.Add(PointAt(Azimuth, R * 0.92f));
+			FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 4, Paint, Ray,
+				ESlateDrawEffect::None,
+				Index == 0 ? FLinearColor(0.25f, 0.92f, 0.92f, 1.0f) : FLinearColor(0.95f, 0.45f, 0.85f, 1.0f),
+				false, 1.6f);
+		}
+	}
+
+	// Sun bearing: solid amber ray plus a filled dot at the rim.
+	{
+		const FVector2D SunPos = PointAt(SunAzimuthDeg, R * 0.90f);
+		TArray<FVector2D> Ray;
+		Ray.Add(Center);
+		Ray.Add(SunPos);
+		FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 5, Paint, Ray,
+			ESlateDrawEffect::None, FLinearColor(1.0f, 0.72f, 0.16f, 1.0f), false, 2.6f);
+		const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
+		FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 6,
+			AllottedGeometry.ToPaintGeometry(FVector2D(11.0f, 11.0f),
+				FSlateLayoutTransform(FVector2D(SunPos.X - 5.5f, SunPos.Y - 5.5f))),
+			White, ESlateDrawEffect::None, FLinearColor(1.0f, 0.80f, 0.25f, 1.0f));
+	}
+
+	// Centre hub + the sun's azimuth in degrees.
+	{
+		const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
+		FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 6,
+			AllottedGeometry.ToPaintGeometry(FVector2D(7.0f, 7.0f),
+				FSlateLayoutTransform(FVector2D(Center.X - 3.5f, Center.Y - 3.5f))),
+			White, ESlateDrawEffect::None, FLinearColor(0.90f, 0.94f, 1.0f, 1.0f));
+	}
+
+	return LayerId + 7;
+}
+
+/* --------------------------------------------------------- globe picker -- */
+
+void SGlobePicker::Construct(const FArguments& InArgs)
+{
+	OnLatitudePicked = InArgs._OnLatitudePicked;
+}
+
+void SGlobePicker::SetState(float InDeclinationDeg, float InPickedLatDeg)
+{
+	if (FMath::IsNearlyEqual(DeclinationDeg, InDeclinationDeg, 0.02f)
+		&& FMath::IsNearlyEqual(PickedLatDeg, InPickedLatDeg, 0.05f))
+	{
+		return;
+	}
+	DeclinationDeg = InDeclinationDeg;
+	PickedLatDeg = InPickedLatDeg;
+	Invalidate(EInvalidateWidgetReason::Paint);
+}
+
+FVector2D SGlobePicker::ComputeDesiredSize(float) const
+{
+	return FVector2D(560.0f, 560.0f);
+}
+
+int32 SGlobePicker::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry,
+	const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements,
+	int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	const FVector2D Size = AllottedGeometry.GetLocalSize();
+	FVector2D Center;
+	float R = 0.0f;
+	GlobeLayout(Size, Center, R);
+	const FPaintGeometry Paint = AllottedGeometry.ToPaintGeometry();
+
+	// Orthographic projection: (lat, lon) -> disc. +Y up, lon 0 faces the eye,
+	// so only |lon| <= 90 deg is on the visible hemisphere.
+	const auto Project = [&Center, R](double LatDeg, double LonDeg) -> FVector2D
+	{
+		const double LatRad = FMath::DegreesToRadians(LatDeg);
+		const double LonRad = FMath::DegreesToRadians(LonDeg);
+		return FVector2D(
+			Center.X + static_cast<float>(FMath::Cos(LatRad) * FMath::Sin(LonRad)) * R,
+			Center.Y - static_cast<float>(FMath::Sin(LatRad)) * R);
+	};
+	const auto LatitudeY = [&Center, R](double LatDeg) -> float
+	{
+		return Center.Y - static_cast<float>(FMath::Sin(FMath::DegreesToRadians(LatDeg))) * R;
+	};
+	const auto DiscHalfWidth = [R](double LatDeg) -> float
+	{
+		return R * static_cast<float>(FMath::Cos(FMath::DegreesToRadians(LatDeg)));
+	};
+	// Scanline fill between two latitudes: exact for a disc and independent of
+	// any texture, so the polar bands read as solid zones.
+	const auto FillBand = [&](double LatLow, double LatHigh, const FLinearColor& Color) -> int32
+	{
+		const double YLow = LatitudeY(LatHigh);   // higher latitude = smaller Y
+		const double YHigh = LatitudeY(LatLow);
+		if (YHigh - YLow < 0.5)
+		{
+			return 0;
+		}
+		TArray<FVector2D> Segment;
+		for (double Y = YLow; Y <= YHigh; Y += 2.0)
+		{
+			const double Dy = Y - Center.Y;
+			const double HalfW = FMath::Sqrt(FMath::Max(0.0, R * R - Dy * Dy));
+			Segment.Reset();
+			Segment.Add(FVector2D(Center.X - HalfW, Y));
+			Segment.Add(FVector2D(Center.X + HalfW, Y));
+			FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 1, Paint, Segment,
+				ESlateDrawEffect::None, Color, false, 2.6f);
+		}
+		return 1;
+	};
+
+	// 1) Ocean disc.
+	FillBand(-90.0, 90.0, FLinearColor(0.075f, 0.145f, 0.265f, 1.0f));
+
+	// 2) Polar day / polar night bands for the live declination. Summer in one
+	//    hemisphere is polar day above 90-|decl| and polar night below -(90-|decl|).
+	const double PolarBoundary = 90.0 - FMath::Abs(static_cast<double>(DeclinationDeg));
+	bool bHasPolarDay = false;
+	bool bHasPolarNight = false;
+	if (PolarBoundary < 89.5)
+	{
+		const bool bNorthSummer = DeclinationDeg >= 0.0f;
+		const double DayLow = bNorthSummer ? PolarBoundary : -90.0;
+		const double DayHigh = bNorthSummer ? 90.0 : -PolarBoundary;
+		const double NightLow = bNorthSummer ? -90.0 : PolarBoundary;
+		const double NightHigh = bNorthSummer ? -PolarBoundary : 90.0;
+		bHasPolarDay = FillBand(DayLow, DayHigh, FLinearColor(0.62f, 0.42f, 0.10f, 1.0f)) > 0;
+		bHasPolarNight = FillBand(NightLow, NightHigh, FLinearColor(0.020f, 0.035f, 0.075f, 1.0f)) > 0;
+	}
+
+	// 3) Graticule: meridians and parallels every 15 degrees.
+	const FLinearColor Grid(0.26f, 0.44f, 0.62f, 1.0f);
+	TArray<FVector2D> Arc;
+	for (int32 LonDeg = -90; LonDeg <= 90; LonDeg += 15)
+	{
+		Arc.Reset();
+		for (int32 Step = 0; Step <= 60; ++Step)
+		{
+			const double LatDeg = -90.0 + 180.0 * Step / 60.0;
+			Arc.Add(Project(LatDeg, LonDeg));
+		}
+		FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 2, Paint, Arc,
+			ESlateDrawEffect::None, Grid, false, 1.0f);
+	}
+	for (int32 LatDeg = -75; LatDeg <= 75; LatDeg += 15)
+	{
+		TArray<FVector2D> Parallel;
+		for (int32 Step = 0; Step <= 40; ++Step)
+		{
+			const double LonDeg = -90.0 + 180.0 * Step / 40.0;
+			Parallel.Add(Project(LatDeg, LonDeg));
+		}
+		FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 2, Paint, Parallel,
+			ESlateDrawEffect::None, Grid, false, 1.0f);
+	}
+
+	// 4) Reference parallels: equator, both tropics, both polar circles.
+	struct FRefLine { double Latitude; FLinearColor Color; float Thickness; };
+	const FRefLine RefLines[] = {
+		{ 0.0, FLinearColor(0.96f, 0.80f, 0.32f, 1.0f), 2.6f },
+		{ CurveMaxLatitude, FLinearColor(0.94f, 0.56f, 0.22f, 1.0f), 2.0f },
+		{ -CurveMaxLatitude, FLinearColor(0.94f, 0.56f, 0.22f, 1.0f), 2.0f },
+		{ PolarCircleLatitude, FLinearColor(0.42f, 0.80f, 1.0f, 1.0f), 2.0f },
+		{ -PolarCircleLatitude, FLinearColor(0.42f, 0.80f, 1.0f, 1.0f), 2.0f },
+	};
+	for (const FRefLine& Ref : RefLines)
+	{
+		const float HalfW = DiscHalfWidth(Ref.Latitude) * 0.995f;
+		const float Y = LatitudeY(Ref.Latitude);
+		TArray<FVector2D> Line;
+		Line.Add(FVector2D(Center.X - HalfW, Y));
+		Line.Add(FVector2D(Center.X + HalfW, Y));
+		FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 3, Paint, Line,
+			ESlateDrawEffect::None, Ref.Color, false, Ref.Thickness);
+	}
+
+	// 5) Live subsolar parallel (red) - the only place with a 90 deg sun.
+	{
+		const float HalfW = DiscHalfWidth(DeclinationDeg) * 0.995f;
+		const float Y = LatitudeY(DeclinationDeg);
+		TArray<FVector2D> Line;
+		Line.Add(FVector2D(Center.X - HalfW, Y));
+		Line.Add(FVector2D(Center.X + HalfW, Y));
+		FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 4, Paint, Line,
+			ESlateDrawEffect::None, FLinearColor(1.0f, 0.24f, 0.20f, 1.0f), false, 3.0f);
+	}
+
+	// 6) Picked observer parallel (green) with end ticks.
+	{
+		const float HalfW = DiscHalfWidth(PickedLatDeg) * 0.995f;
+		const float Y = LatitudeY(PickedLatDeg);
+		TArray<FVector2D> Line;
+		Line.Add(FVector2D(Center.X - HalfW, Y));
+		Line.Add(FVector2D(Center.X + HalfW, Y));
+		FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 5, Paint, Line,
+			ESlateDrawEffect::None, FLinearColor(0.20f, 0.90f, 0.55f, 1.0f), false, 3.4f);
+		const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
+		for (float Side = -1.0f; Side <= 1.0f; Side += 2.0f)
+		{
+			const FVector2D Tick(Center.X + Side * HalfW - 5.0f, Y - 5.0f);
+			FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 5,
+				AllottedGeometry.ToPaintGeometry(FVector2D(10.0f, 10.0f),
+					FSlateLayoutTransform(Tick)),
+				White, ESlateDrawEffect::None, FLinearColor(0.20f, 0.90f, 0.55f, 1.0f));
+		}
+	}
+
+	// 7) Disc outline + limb highlight.
+	TArray<FVector2D> Limb;
+	for (int32 Step = 0; Step <= 96; ++Step)
+	{
+		const double Angle = 2.0 * PI * Step / 96.0;
+		Limb.Add(FVector2D(Center.X + static_cast<float>(FMath::Cos(Angle)) * R,
+			Center.Y + static_cast<float>(FMath::Sin(Angle)) * R));
+	}
+	FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 6, Paint, Limb,
+		ESlateDrawEffect::None, FLinearColor(0.36f, 0.58f, 0.80f, 1.0f), true, 2.0f);
+
+	// 8) Parallel labels: short text right inside the limb.
+	const FSlateFontInfo LabelFont = FCoreStyle::GetDefaultFontStyle("Bold", 11);
+	const auto Label = [&](const FString& Text, double Latitude, const FLinearColor& Color, int32 InLayer)
+	{
+		const float Y = LatitudeY(Latitude);
+		const float HalfW = DiscHalfWidth(Latitude) * 0.86f;
+		const FSlateLayoutTransform Transform(FVector2D(Center.X + HalfW - 62.0f, Y - 8.0f));
+		FSlateDrawElement::MakeText(OutDrawElements, InLayer,
+			AllottedGeometry.ToPaintGeometry(FVector2D(70.0f, 16.0f), Transform),
+			Text, LabelFont, ESlateDrawEffect::None, Color);
+	};
+	Label(TEXT("N pole 90"), 86.0, FLinearColor(0.72f, 0.82f, 0.94f, 1.0f), LayerId + 7);
+	Label(TEXT("polar 66.5"), PolarCircleLatitude, FLinearColor(0.42f, 0.80f, 1.0f, 1.0f), LayerId + 7);
+	Label(TEXT("tropic 23.4"), CurveMaxLatitude, FLinearColor(0.94f, 0.56f, 0.22f, 1.0f), LayerId + 7);
+	Label(TEXT("equator 0"), 0.0, FLinearColor(0.96f, 0.80f, 0.32f, 1.0f), LayerId + 7);
+	Label(TEXT("tropic 23.4S"), -CurveMaxLatitude, FLinearColor(0.94f, 0.56f, 0.22f, 1.0f), LayerId + 7);
+	Label(TEXT("polar 66.5S"), -PolarCircleLatitude, FLinearColor(0.42f, 0.80f, 1.0f, 1.0f), LayerId + 7);
+	Label(TEXT("S pole 90"), -86.0, FLinearColor(0.72f, 0.82f, 0.94f, 1.0f), LayerId + 7);
+
+	return LayerId + 8;
+}
+
+FReply SGlobePicker::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
+	{
+		return FReply::Unhandled();
+	}
+	bDragging = true;
+	PickAt(MyGeometry, MouseEvent.GetScreenSpacePosition());
+	return FReply::Handled().CaptureMouse(SharedThis(this));
+}
+
+FReply SGlobePicker::OnMouseMove(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (bDragging)
+	{
+		PickAt(MyGeometry, MouseEvent.GetScreenSpacePosition());
+	}
+	return FReply::Handled();
+}
+
+FReply SGlobePicker::OnMouseButtonUp(const FGeometry&, const FPointerEvent&)
+{
+	bDragging = false;
+	return FReply::Handled().ReleaseMouseCapture();
+}
+
+void SGlobePicker::PickAt(const FGeometry& MyGeometry, const FVector2D& ScreenPosition)
+{
+	const FVector2D Size = MyGeometry.GetLocalSize();
+	FVector2D Center;
+	float R = 0.0f;
+	GlobeLayout(Size, Center, R);
+	const FVector2D Local = MyGeometry.AbsoluteToLocal(ScreenPosition);
+	if (R <= 1.0f)
+	{
+		return;
+	}
+	const double Dx = (Local.X - Center.X) / R;
+	const double Dy = (Center.Y - Local.Y) / R;
+	// Outside the disc: keep the previous pick instead of snapping to a pole,
+	// which would make a near-miss click look like "Antarctica".
+	if (Dx * Dx + Dy * Dy > 1.0)
+	{
+		return;
+	}
+	const double Latitude = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(Dy, -1.0, 1.0)));
+	PickedLatDeg = static_cast<float>(Latitude);
+	Invalidate(EInvalidateWidgetReason::Paint);
+	OnLatitudePicked.ExecuteIfBound(PickedLatDeg);
+}
+
 /* --------------------------------------------------------------- widget -- */
 
 void SGwsSubsolarWidget::Construct(const FArguments& InArgs)
@@ -117,6 +555,9 @@ void SGwsSubsolarWidget::Construct(const FArguments& InArgs)
 	OnPlayToggled = InArgs._OnPlayToggled;
 	OnReturn = InArgs._OnReturn;
 	OnToDiurnal = InArgs._OnToDiurnal;
+	OnGroundPathToggled = InArgs._OnGroundPathToggled;
+	OnGlobeLatitudePicked = InArgs._OnGlobeLatitudePicked;
+	OnGlobeEnterDelegate = InArgs._OnGlobeEnter;
 
 	const FSlateColor PanelText(FLinearColor(0.88f, 0.93f, 0.99f, 1.0f));
 	const FSlateColor LabelText(FLinearColor(0.70f, 0.86f, 1.00f, 1.0f));
@@ -256,6 +697,14 @@ void SGwsSubsolarWidget::Construct(const FArguments& InArgs)
 							SNew(STextBlock).Text(FText::FromString(TEXT("GRATICULE / 经纬网"))).ColorAndOpacity(PanelText)
 						]
 					]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(SCheckBox).IsChecked(true)
+						.OnCheckStateChanged_Lambda([this](ECheckBoxState State) { OnLayerChanged(5, State); })
+						[
+							SNew(STextBlock).Text(FText::FromString(TEXT("SUN PATH / 太阳轨迹"))).ColorAndOpacity(PanelText)
+						]
+					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 12.0f, 0.0f, 8.0f))
 					[
 						SNew(STextBlock)
@@ -282,6 +731,13 @@ void SGwsSubsolarWidget::Construct(const FArguments& InArgs)
 						SNew(SButton).OnClicked_Lambda([this]() { return OnViewClicked(2); })
 						[
 							SNew(STextBlock).Text(FText::FromString(TEXT("FOLLOW / 追踪地球"))).ColorAndOpacity(PanelText)
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 5.0f))
+					[
+						SNew(SButton).OnClicked_Lambda([this]() { return OnViewClicked(4); })
+						[
+							SNew(STextBlock).Text(FText::FromString(TEXT("GLOBE / 地球选点 点经纬度"))).ColorAndOpacity(PanelText)
 						]
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 5.0f))
@@ -386,16 +842,39 @@ void SGwsSubsolarWidget::Construct(const FArguments& InArgs)
 					+ SHorizontalBox::Slot().FillWidth(1.0f).MinWidth(200.0f).VAlign(VAlign_Center)
 					[
 						SNew(SSlider)
-						.MinValue(-60.0f)
-						.MaxValue(60.0f)
+						.MinValue(-89.5f)
+						.MaxValue(89.5f)
 						.Value(GroundLatitude)
 						.OnValueChanged_Lambda([this](float Value) { OnLatitudeSliderChanged(Value); })
 					]
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(8.0f, 0.0f, 0.0f, 0.0f))
 					[
-						SNew(STextBlock).Text(FText::FromString(TEXT("地面观测纬度")))
+						SNew(STextBlock).Text(FText::FromString(TEXT("地面观测纬度（可到极圈内）")))
 						.Font(FCoreStyle::GetDefaultFontStyle("Regular", 12))
 						.ColorAndOpacity(FSlateColor(FLinearColor(0.60f, 0.72f, 0.84f, 1.0f)))
+					]
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 6.0f, 0.0f, 0.0f))
+				[
+					SAssignNew(CompassRow, SHorizontalBox)
+					.Visibility(EVisibility::Collapsed)
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.0f, 0.0f, 10.0f, 0.0f))
+					[
+						SNew(SButton).OnClicked_Lambda([this]() { return OnPathClicked(); })
+						[
+							SAssignNew(PathButtonLabel, STextBlock)
+							.Text(GetPathButtonLabel())
+							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
+							.ColorAndOpacity(FSlateColor(FLinearColor(0.98f, 0.82f, 0.40f, 1.0f)))
+						]
+					]
+					+ SHorizontalBox::Slot().FillWidth(1.0f).VAlign(VAlign_Center)
+					[
+						SNew(STextBlock)
+						.Text(FText::FromString(
+							TEXT("方位：东 E · 南 S · 西 W · 北 N（球面天文方位，随纬度/季节变化）")))
+						.Font(FCoreStyle::GetDefaultFontStyle("Regular", 12))
+						.ColorAndOpacity(FSlateColor(FLinearColor(0.72f, 0.84f, 0.96f, 1.0f)))
 					]
 				]
 				+ SVerticalBox::Slot().AutoHeight()
@@ -445,6 +924,140 @@ void SGwsSubsolarWidget::Construct(const FArguments& InArgs)
 				]
 			]
 		]
+		+ SOverlay::Slot()
+		.HAlign(HAlign_Right)
+		.VAlign(VAlign_Bottom)
+		.Padding(FMargin(0.0f, 0.0f, 18.0f, 18.0f))
+		[
+			// Ground-stage compass rose: N/E/S/W with the sun, rise, set and
+			// view bearings. Visible only while the ground view is active.
+			SAssignNew(CompassBox, SBorder)
+			.Visibility(EVisibility::Collapsed)
+			.BorderBackgroundColor(FLinearColor(0.02f, 0.05f, 0.09f, 0.90f))
+			.Padding(FMargin(6.0f))
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(2.0f, 0.0f, 0.0f, 2.0f))
+				[
+					SNew(STextBlock)
+					.Text(FText::FromString(TEXT("COMPASS / 方位盘")))
+					.Font(FCoreStyle::GetDefaultFontStyle("Bold", 12))
+					.ColorAndOpacity(FSlateColor(FLinearColor(0.98f, 0.82f, 0.30f, 1.0f)))
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SBox)
+					.WidthOverride(200.0f)
+					.HeightOverride(200.0f)
+					[
+						SAssignNew(CompassRose, SCompassRose)
+					]
+				]
+			]
+		]
+		+ SOverlay::Slot()
+		[
+			// Globe page: a full-screen sheet so nothing from the orbital view
+			// distracts from the sphere. Collapsed until GLOBE is selected.
+			SAssignNew(GlobeLayer, SBorder)
+			.Visibility(EVisibility::Collapsed)
+			.BorderBackgroundColor(FLinearColor(0.008f, 0.016f, 0.032f, 0.995f))
+			.Padding(FMargin(0.0f))
+			[
+				SNew(SBox)
+				.HAlign(HAlign_Center)
+				.VAlign(VAlign_Center)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+					[
+						SNew(SBox)
+						.WidthOverride(560.0f)
+						.HeightOverride(560.0f)
+						[
+							SAssignNew(GlobePicker, SGlobePicker)
+							.OnLatitudePicked_Lambda([this](float LatitudeDeg) { OnGlobePicked(LatitudeDeg); })
+						]
+					]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+					.Padding(FMargin(24.0f, 0.0f, 0.0f, 0.0f))
+					[
+						SNew(SBox)
+						.WidthOverride(360.0f)
+						[
+							SNew(SVerticalBox)
+							+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 6.0f))
+							[
+								SNew(STextBlock)
+								.Text(FText::FromString(TEXT("EARTH GLOBE / 地球选点")))
+								.Font(FCoreStyle::GetDefaultFontStyle("Bold", 20))
+								.ColorAndOpacity(FSlateColor(FLinearColor(0.98f, 0.82f, 0.30f, 1.0f)))
+							]
+							+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 12.0f))
+							[
+								SNew(STextBlock)
+								.Text(FText::FromString(TEXT("在地球上点击任意位置 → 以该纬度进入地面观察")))
+								.AutoWrapText(true)
+								.Font(FCoreStyle::GetDefaultFontStyle("Regular", 13))
+								.ColorAndOpacity(FSlateColor(FLinearColor(0.72f, 0.84f, 0.96f, 1.0f)))
+							]
+							+ SVerticalBox::Slot().AutoHeight()
+							[
+								SAssignNew(GlobeValue, STextBlock)
+								.Text(GetPickLabel())
+								.AutoWrapText(true)
+								.Font(FCoreStyle::GetDefaultFontStyle("Bold", 15))
+								.ColorAndOpacity(FSlateColor(FLinearColor(0.20f, 0.90f, 0.55f, 1.0f)))
+							]
+							+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 6.0f, 0.0f, 12.0f))
+							[
+								SAssignNew(GlobePolarValue, STextBlock)
+								.Text(GetPolarLabel())
+								.AutoWrapText(true)
+								.Font(FCoreStyle::GetDefaultFontStyle("Regular", 13))
+								.ColorAndOpacity(FSlateColor(FLinearColor(0.94f, 0.72f, 0.42f, 1.0f)))
+							]
+							+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 14.0f))
+							[
+								SNew(STextBlock)
+								.Text(FText::FromString(
+									TEXT("图例  黄线 赤道   橙线 回归线 23.44°\n蓝线 极圈 66.56°   红线 当前直射纬度\n绿线 选中纬度   橙色/深蓝 极昼/极夜区")))
+								.AutoWrapText(true)
+								.Font(FCoreStyle::GetDefaultFontStyle("Regular", 12))
+								.ColorAndOpacity(FSlateColor(FLinearColor(0.62f, 0.74f, 0.88f, 1.0f)))
+							]
+							+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 6.0f))
+							[
+								SNew(SButton).OnClicked_Lambda([this]()
+								{
+									OnGlobeEnterDelegate.ExecuteIfBound();
+									return FReply::Handled();
+								})
+								[
+									SNew(STextBlock)
+									.Text(FText::FromString(TEXT("进入地面观察  →")))
+									.Font(FCoreStyle::GetDefaultFontStyle("Bold", 16))
+									.ColorAndOpacity(FSlateColor(FLinearColor(0.98f, 0.86f, 0.50f, 1.0f)))
+								]
+							]
+							+ SVerticalBox::Slot().AutoHeight()
+							[
+								SNew(SButton).OnClicked_Lambda([this]
+								{
+									// Back to the orbit view; the picked latitude is kept.
+									OnViewSelected.ExecuteIfBound(0);
+									return FReply::Handled();
+								})
+								[
+									SNew(STextBlock)
+									.Text(FText::FromString(TEXT("关闭 / 返回轨道"))).ColorAndOpacity(FSlateColor(FLinearColor(0.86f, 0.90f, 0.96f, 1.0f)))
+								]
+							]
+						]
+					]
+				]
+			]
+		]
 	];
 }
 
@@ -469,6 +1082,40 @@ FText SGwsSubsolarWidget::GetLatitudeLabel() const
 		FMath::Abs(GroundLatitude), Hemisphere));
 }
 
+FText SGwsSubsolarWidget::GetPickLabel() const
+{
+	const TCHAR* Hemisphere = PickedLatitude >= 0.0f ? TEXT("N") : TEXT("S");
+	const float Abs = FMath::Abs(PickedLatitude);
+	const TCHAR* Zone = Abs >= PolarCircleLatitude
+		? TEXT("（极圈内）")
+		: (Abs <= CurveMaxLatitude ? TEXT("（热带）") : TEXT("（温带）"));
+	return FText::FromString(FString::Printf(TEXT("选中纬度 %.1f°%s %s"),
+		Abs, Hemisphere, Zone));
+}
+
+FText SGwsSubsolarWidget::GetPolarLabel() const
+{
+	// The polar day / night boundary is 90 - |declination|; from |decl| = 23.44
+	// at the solstices it falls exactly on the polar circles (66.56 deg).
+	const float Boundary = 90.0f - FMath::Abs(DeclinationDeg);
+	if (Boundary >= 89.99f)
+	{
+		return FText::FromString(TEXT("极昼/极夜：赤纬 0°，无（春/秋分）"));
+	}
+	const TCHAR* Summer = DeclinationDeg >= 0.0f ? TEXT("N") : TEXT("S");
+	const TCHAR* Winter = DeclinationDeg >= 0.0f ? TEXT("S") : TEXT("N");
+	return FText::FromString(FString::Printf(
+		TEXT("极昼 %s %.1f°以上   极夜 %s %.1f°以下  （赤纬 %.1f°）"),
+		Summer, Boundary, Winter, Boundary, DeclinationDeg));
+}
+
+FText SGwsSubsolarWidget::GetPathButtonLabel() const
+{
+	return FText::FromString(bShowSunPath
+		? TEXT("太阳轨迹：显示中  ▸ 点击隐藏")
+		: TEXT("太阳轨迹：已隐藏  ▸ 点击显示"));
+}
+
 void SGwsSubsolarWidget::OnLatitudeSliderChanged(float Value)
 {
 	GroundLatitude = Value;
@@ -481,11 +1128,67 @@ void SGwsSubsolarWidget::OnLatitudeSliderChanged(float Value)
 
 void SGwsSubsolarWidget::SetLatitude(float InLatitude)
 {
-	GroundLatitude = FMath::Clamp(InLatitude, -60.0f, 60.0f);
+	GroundLatitude = FMath::Clamp(InLatitude, -89.5f, 89.5f);
 	if (LatitudeLabel.IsValid())
 	{
 		LatitudeLabel->SetText(GetLatitudeLabel());
 	}
+}
+
+void SGwsSubsolarWidget::SetGlobeMode(bool bInGlobe)
+{
+	if (GlobeLayer.IsValid())
+	{
+		GlobeLayer->SetVisibility(bInGlobe ? EVisibility::Visible : EVisibility::Collapsed);
+	}
+}
+
+void SGwsSubsolarWidget::SetGlobeState(float InDeclinationDeg, float InPickedLatDeg)
+{
+	DeclinationDeg = InDeclinationDeg;
+	PickedLatitude = FMath::Clamp(InPickedLatDeg, -89.5f, 89.5f);
+	if (GlobePicker.IsValid())
+	{
+		GlobePicker->SetState(DeclinationDeg, PickedLatitude);
+	}
+	if (GlobeValue.IsValid())
+	{
+		GlobeValue->SetText(GetPickLabel());
+	}
+	if (GlobePolarValue.IsValid())
+	{
+		GlobePolarValue->SetText(GetPolarLabel());
+	}
+}
+
+void SGwsSubsolarWidget::SetGroundPathVisible(bool bVisible)
+{
+	bShowSunPath = bVisible;
+	if (PathButtonLabel.IsValid())
+	{
+		PathButtonLabel->SetText(GetPathButtonLabel());
+	}
+}
+
+void SGwsSubsolarWidget::OnGlobePicked(float LatitudeDeg)
+{
+	PickedLatitude = LatitudeDeg;
+	if (GlobeValue.IsValid())
+	{
+		GlobeValue->SetText(GetPickLabel());
+	}
+	OnGlobeLatitudePicked.ExecuteIfBound(LatitudeDeg);
+}
+
+FReply SGwsSubsolarWidget::OnPathClicked()
+{
+	bShowSunPath = !bShowSunPath;
+	if (PathButtonLabel.IsValid())
+	{
+		PathButtonLabel->SetText(GetPathButtonLabel());
+	}
+	OnGroundPathToggled.ExecuteIfBound(bShowSunPath);
+	return FReply::Handled();
 }
 
 void SGwsSubsolarWidget::SetGroundMode(bool bInGround)
@@ -497,6 +1200,24 @@ void SGwsSubsolarWidget::SetGroundMode(bool bInGround)
 	if (GroundInfo.IsValid())
 	{
 		GroundInfo->SetVisibility(bInGround ? EVisibility::Visible : EVisibility::Collapsed);
+	}
+	if (CompassRow.IsValid())
+	{
+		CompassRow->SetVisibility(bInGround ? EVisibility::Visible : EVisibility::Collapsed);
+	}
+	if (CompassBox.IsValid())
+	{
+		CompassBox->SetVisibility(bInGround ? EVisibility::Visible : EVisibility::Collapsed);
+	}
+}
+
+void SGwsSubsolarWidget::SetCompassState(float InSunAzimuthDeg, float InRiseAzimuthDeg,
+	float InSetAzimuthDeg, float InViewAzimuthDeg, bool bHasCrossing)
+{
+	if (CompassRose.IsValid())
+	{
+		CompassRose->SetState(InSunAzimuthDeg, InRiseAzimuthDeg, InSetAzimuthDeg,
+			InViewAzimuthDeg, bHasCrossing);
 	}
 }
 

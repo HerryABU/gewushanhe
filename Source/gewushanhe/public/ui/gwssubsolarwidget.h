@@ -19,6 +19,8 @@ DECLARE_DELEGATE_OneParam(FOnGwsSubsolarViewSelected, int32 /*0=top 1=side 2=fol
 DECLARE_DELEGATE(FOnGwsSubsolarPlayToggled);
 DECLARE_DELEGATE(FOnGwsSubsolarReturn);
 DECLARE_DELEGATE(FOnGwsSubsolarToDiurnal);
+DECLARE_DELEGATE_OneParam(FOnGwsGlobePathToggled, bool /*bVisible*/);DECLARE_DELEGATE_OneParam(FOnGwsGlobeLatPicked, float /*LatitudeDeg*/);
+DECLARE_DELEGATE(FOnGwsGlobeEnter);
 
 /** Annual subsolar-latitude cycle, drawn with official Slate primitives. */
 class SSubsolarCurve : public SLeafWidget
@@ -51,6 +53,71 @@ struct FGwsSubsolarReadout
 };
 
 /**
+ * Plan-view compass rose for the ground stage: N/E/S/W plus the Chinese names,
+ * sun bearing, sunrise / sunset bearings and the current view direction. The
+ * 3D deck letters are billboarded, but a first-person eye can only see a slice
+ * of the horizon at a time, so the rose is what guarantees "east is here" is
+ * always readable no matter where the camera points.
+ */
+class SCompassRose : public SLeafWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SCompassRose) {}
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& InArgs);
+	void SetState(float InSunAzimuthDeg, float InRiseAzimuthDeg, float InSetAzimuthDeg,
+		float InViewAzimuthDeg, bool bInHasCrossing);
+
+	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry,
+		const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements,
+		int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+	virtual FVector2D ComputeDesiredSize(float LayoutScaleMultiplier) const override;
+
+private:
+	float SunAzimuthDeg = 90.0f;
+	float RiseAzimuthDeg = 90.0f;
+	float SetAzimuthDeg = 270.0f;
+	float ViewAzimuthDeg = 90.0f;
+	bool bHasCrossing = true;
+};
+
+/**
+ * Orthographic lat/long globe used as the "pick a place" page: parallels and
+ * meridians every 15 deg, plus the equator / tropics / polar circles, the live
+ * subsolar parallel and the polar-day / polar-night bands for the current month.
+ * A click anywhere on the disc is converted back to a latitude, so the polar
+ * caps are directly reachable and polar day / night can be demonstrated.
+ */
+class SGlobePicker : public SLeafWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SGlobePicker) {}
+		SLATE_EVENT(FOnGwsGlobeLatPicked, OnLatitudePicked)
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& InArgs);
+	void SetState(float InDeclinationDeg, float InPickedLatDeg);
+
+	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry,
+		const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements,
+		int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+	virtual FVector2D ComputeDesiredSize(float LayoutScaleMultiplier) const override;
+
+	virtual FReply OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
+	virtual FReply OnMouseMove(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
+	virtual FReply OnMouseButtonUp(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
+
+private:
+	void PickAt(const FGeometry& MyGeometry, const FVector2D& ScreenPosition);
+
+	FOnGwsGlobeLatPicked OnLatitudePicked;
+	float DeclinationDeg = 0.0f;
+	float PickedLatDeg = 39.9f;
+	bool bDragging = false;
+};
+
+/**
  * Slate overlay for the revolution / subsolar-point stage. It ports the
  * teaching elements of the reference page: month scrubber, solar-term
  * shortcuts, annual cycle chart, layer toggles and top / side / follow views.
@@ -67,6 +134,9 @@ public:
 		SLATE_EVENT(FOnGwsSubsolarPlayToggled, OnPlayToggled)
 		SLATE_EVENT(FOnGwsSubsolarReturn, OnReturn)
 		SLATE_EVENT(FOnGwsSubsolarToDiurnal, OnToDiurnal)
+		SLATE_EVENT(FOnGwsGlobePathToggled, OnGroundPathToggled)
+		SLATE_EVENT(FOnGwsGlobeLatPicked, OnGlobeLatitudePicked)
+		SLATE_EVENT(FOnGwsGlobeEnter, OnGlobeEnter)
 		SLATE_EVENT(FOnGwsAstroViewDrag, OnViewDrag)
 		SLATE_EVENT(FOnGwsAstroViewPan, OnViewPan)
 		SLATE_EVENT(FOnGwsAstroViewZoom, OnViewZoom)
@@ -80,17 +150,29 @@ public:
 	void SetLatitude(float InLatitude);
 	void SetGroundInfo(const FString& InInfo);
 
+	// Globe picker page.
+	void SetGlobeMode(bool bInGlobe);
+	void SetGlobeState(float InDeclinationDeg, float InPickedLatDeg);
+	void SetGroundPathVisible(bool bVisible);
+	void SetCompassState(float InSunAzimuthDeg, float InRiseAzimuthDeg,
+		float InSetAzimuthDeg, float InViewAzimuthDeg, bool bHasCrossing);
+
 private:
 	FText GetMonthLabel() const;
 	FText GetSpeedLabel() const;
 	FText GetLatitudeLabel() const;
+	FText GetPickLabel() const;
+	FText GetPolarLabel() const;
+	FText GetPathButtonLabel() const;
 	void OnMonthSliderChanged(float Value);
 	void OnLatitudeSliderChanged(float Value);
 	void OnSpeedSliderChanged(float Value);
 	void JumpToMonth(float Value);
 	FReply OnPlayClicked();
 	FReply OnViewClicked(int32 ViewId);
+	FReply OnPathClicked();
 	void OnLayerChanged(int32 LayerId, ECheckBoxState State);
+	void OnGlobePicked(float LatitudeDeg);
 
 	FOnGwsSubsolarMonthChanged OnMonthChanged;
 	FOnGwsSubsolarSpeedChanged OnSpeedChanged;
@@ -100,11 +182,17 @@ private:
 	FOnGwsSubsolarPlayToggled OnPlayToggled;
 	FOnGwsSubsolarReturn OnReturn;
 	FOnGwsSubsolarToDiurnal OnToDiurnal;
+	FOnGwsGlobePathToggled OnGroundPathToggled;
+	FOnGwsGlobeLatPicked OnGlobeLatitudePicked;
+	FOnGwsGlobeEnter OnGlobeEnterDelegate;
 
 	float Month = 3.0f;
 	float SpeedMultiplier = 1.0f;
 	float GroundLatitude = 39.9f;
+	float DeclinationDeg = 0.0f;
+	float PickedLatitude = 39.9f;
 	bool bPlaying = true;
+	bool bShowSunPath = true;
 
 	TSharedPtr<STextBlock> MonthLabel;
 	TSharedPtr<STextBlock> SpeedLabel;
@@ -119,5 +207,15 @@ private:
 	TSharedPtr<STextBlock> DistanceValue;
 	TSharedPtr<STextBlock> SpeedValue;
 	TSharedPtr<STextBlock> PlayLabel;
+	TSharedPtr<STextBlock> PathButtonLabel;
 	TSharedPtr<SSubsolarCurve> Curve;
+
+	// Globe page: full-screen layer with the painted sphere and its readouts.
+	TSharedPtr<SWidget> GlobeLayer;
+	TSharedPtr<SGlobePicker> GlobePicker;
+	TSharedPtr<STextBlock> GlobeValue;
+	TSharedPtr<STextBlock> GlobePolarValue;
+	TSharedPtr<SWidget> CompassRow;
+	TSharedPtr<SWidget> CompassBox;
+	TSharedPtr<SCompassRose> CompassRose;
 };

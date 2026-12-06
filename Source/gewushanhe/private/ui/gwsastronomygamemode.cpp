@@ -47,6 +47,10 @@ namespace
 	constexpr double GroundRadius = 620.0;
 	constexpr double GnomonHeight = 260.0;
 
+	// The observer latitude reaches past both polar circles (66.56 deg) on
+	// purpose: polar day and polar night only exist above them.
+	constexpr double MaxObserverLatitude = 89.5;
+
 	// 8-point compass label for an azimuth counted clockwise from north.
 	const TCHAR* Compass8(double AzimuthDeg)
 	{
@@ -179,6 +183,9 @@ void AGwsAstronomyGameMode::BeginPlay()
 			.OnPlayToggled(FOnGwsSubsolarPlayToggled::CreateUObject(this, &AGwsAstronomyGameMode::HandleSubsolarPlayToggle))
 			.OnReturn(FOnGwsSubsolarReturn::CreateUObject(this, &AGwsAstronomyGameMode::HandleReturn))
 			.OnToDiurnal(FOnGwsSubsolarToDiurnal::CreateUObject(this, &AGwsAstronomyGameMode::SwitchToDiurnal))
+			.OnGroundPathToggled(FOnGwsGlobePathToggled::CreateUObject(this, &AGwsAstronomyGameMode::HandleGroundPathToggle))
+			.OnGlobeLatitudePicked(FOnGwsGlobeLatPicked::CreateUObject(this, &AGwsAstronomyGameMode::HandleGlobePicked))
+			.OnGlobeEnter(FOnGwsGlobeEnter::CreateUObject(this, &AGwsAstronomyGameMode::HandleGlobeEnter))
 			.OnViewDrag(FOnGwsAstroViewDrag::CreateUObject(this, &AGwsAstronomyGameMode::HandleViewDrag))
 			.OnViewPan(FOnGwsAstroViewPan::CreateUObject(this, &AGwsAstronomyGameMode::HandleViewPan))
 			.OnViewZoom(FOnGwsAstroViewZoom::CreateUObject(this, &AGwsAstronomyGameMode::HandleViewZoom));
@@ -198,7 +205,8 @@ void AGwsAstronomyGameMode::BeginPlay()
 		float LatOverride = GroundLatitude;
 		if (FParse::Value(FCommandLine::Get(), TEXT("gwslat="), LatOverride))
 		{
-			GroundLatitude = FMath::Clamp(LatOverride, -60.0f, 60.0f);
+			GroundLatitude = FMath::Clamp(LatOverride,
+				static_cast<float>(-MaxObserverLatitude), static_cast<float>(MaxObserverLatitude));
 			SubsolarWidget->SetLatitude(GroundLatitude);
 		}
 		float MonthOverride = CurrentMonth;
@@ -206,9 +214,25 @@ void AGwsAstronomyGameMode::BeginPlay()
 		{
 			HandleSubsolarMonth(FMath::Clamp(MonthOverride, 3.0f, 15.0f));
 		}
+		if (FParse::Param(FCommandLine::Get(), TEXT("gwsglobe")))
+		{
+			SelectSubsolarView(4);
+		}
+		float PickOverride = 0.0f;
+		if (FParse::Value(FCommandLine::Get(), TEXT("gwspick="), PickOverride))
+		{
+			// Headless stand-in for a click on the globe page.
+			HandleGlobePicked(PickOverride);
+		}
 		if (FParse::Param(FCommandLine::Get(), TEXT("gwsground")))
 		{
 			SelectSubsolarView(3);
+		}
+		int32 SunPathOverride = 1;
+		if (FParse::Value(FCommandLine::Get(), TEXT("gwssunpath="), SunPathOverride))
+		{
+			// Headless stand-in for the SUN PATH button / LAYERS checkbox.
+			HandleGroundPathToggle(SunPathOverride != 0);
 		}
 		const bool bEarthMovable = RevEarth && RevEarth->GetRootComponent()
 			&& RevEarth->GetRootComponent()->GetMobility() == EComponentMobility::Movable;
@@ -364,6 +388,13 @@ void AGwsAstronomyGameMode::Tick(float DeltaSeconds)
 		}
 	}
 
+	// Globe page keeps tracking the season so the polar-day / polar-night bands
+	// follow the month slider live.
+	if (bGlobeMode)
+	{
+		UpdateGlobePicker();
+	}
+
 	if (bCameraTransition)
 	{
 		CameraFocus = FMath::VInterpTo(CameraFocus, TargetCameraFocus, DeltaSeconds, 3.0f);
@@ -413,6 +444,9 @@ void AGwsAstronomyGameMode::UpdateGroundObservation(float DeltaSeconds)
 	if (GroundSun)
 	{
 		GroundSun->SetActorLocation(GroundOrigin + SunDir * GroundRadius);
+		// Polar night: the sun stays below the horizon all day, so it must not
+		// be drawn hanging underneath the deck.
+		GroundSun->SetActorHiddenInGame(Sun.ElevationDeg <= -0.6);
 	}
 
 	// Season/latitude geometry only. The rise/set azimuth is read off the sun
@@ -474,7 +508,7 @@ void AGwsAstronomyGameMode::UpdateGroundObservation(float DeltaSeconds)
 				FMath::Cos(SampleAltRad) * FMath::Cos(SampleAzRad),
 				FMath::Sin(SampleAltRad));
 			const bool bVisible = Sample.ElevationDeg > -2.0;
-			Dot->SetActorHiddenInGame(!bVisible);
+			Dot->SetActorHiddenInGame(!bVisible || !bShowGroundPath);
 			if (bVisible)
 			{
 				Dot->SetActorLocation(GroundOrigin + SampleDir * (GroundRadius * 0.94));
@@ -506,6 +540,16 @@ void AGwsAstronomyGameMode::UpdateGroundObservation(float DeltaSeconds)
 	ApplyBeam(GroundRiseRay, GroundOrigin, GroundOrigin + FlatDir(RiseAz) * GroundRadius, 0.030f);
 	ApplyBeam(GroundSetRay, GroundOrigin, GroundOrigin + FlatDir(SetAz) * GroundRadius, 0.030f);
 	ApplyBeam(GroundNoonRay, GroundOrigin, GroundOrigin + NoonDir * GroundRadius, 0.030f);
+	// Polar day / polar night have no rise or set azimuth at all: hide the two
+	// guides instead of leaving stale arrows aimed at yesterday's bearing.
+	if (GroundRiseRay)
+	{
+		GroundRiseRay->SetActorHiddenInGame(!bGroundHasCrossing);
+	}
+	if (GroundSetRay)
+	{
+		GroundSetRay->SetActorHiddenInGame(!bGroundHasCrossing);
+	}
 	const auto PlaceLabel = [](ATextRenderActor* Label, const FVector& Point, const FString& Text)
 	{
 		if (!Label)
@@ -527,6 +571,31 @@ void AGwsAstronomyGameMode::UpdateGroundObservation(float DeltaSeconds)
 			: FString(TEXT("SET -- polar")));
 	PlaceLabel(GroundNoonLabel, GroundOrigin + NoonDir * (GroundRadius * 0.72),
 		FString::Printf(TEXT("NOON %.1f"), NoonAlt));
+	if (GroundRiseLabel)
+	{
+		GroundRiseLabel->SetActorHiddenInGame(!bGroundHasCrossing);
+	}
+	if (GroundSetLabel)
+	{
+		GroundSetLabel->SetActorHiddenInGame(!bGroundHasCrossing);
+	}
+
+	// Compass letters face the camera. A TextRender's glyph plane points along
+	// the actor's local +X, so aiming +X at the eye keeps "N" readable no
+	// matter where the first-person eye stands or how the view is dragged.
+	const FVector EyePos = OrbitCamera ? OrbitCamera->GetActorLocation() : GroundOrigin;
+	for (ATextRenderActor* DirLabel : GroundDirLabels)
+	{
+		if (!DirLabel)
+		{
+			continue;
+		}
+		const FVector ToEye = EyePos - DirLabel->GetActorLocation();
+		if (!ToEye.IsNearlyZero())
+		{
+			DirLabel->SetActorRotation(ToEye.Rotation());
+		}
+	}
 
 	// Shadow lies on the pale deck opposite the sun's horizontal projection.
 	// It is a wide dark slab so the sweeping shadow is actually visible.
@@ -572,6 +641,10 @@ void AGwsAstronomyGameMode::UpdateGroundObservation(float DeltaSeconds)
 	// Mirror the same numbers into the Slate panel: a deck-level TextRender can
 	// sit outside a first-person view, and the latitude/season difference is the
 	// whole point of this mode.
+	// View azimuth for the compass rose: actor yaw 0 looks along +X, which is
+	// due east (azimuth 90), so the bearing is yaw + 90.
+	const double ViewAzimuth = FMath::Fmod(
+		static_cast<double>(CameraYaw) + 450.0, 360.0);
 	if (SubsolarWidget.IsValid())
 	{
 		const int32 Hour = FMath::FloorToInt(static_cast<float>(GroundHour));
@@ -590,24 +663,75 @@ void AGwsAstronomyGameMode::UpdateGroundObservation(float DeltaSeconds)
 			LastGroundInfo = Info;
 			SubsolarWidget->SetGroundInfo(Info);
 		}
+		SubsolarWidget->SetCompassState(static_cast<float>(Sun.AzimuthDeg),
+			static_cast<float>(RiseAz), static_cast<float>(SetAz),
+			static_cast<float>(ViewAzimuth), bGroundHasCrossing);
 	}
 
 	UE_LOG(LogTemp, Display,
-		TEXT("GwsAstro GROUND lat=%.1f hour=%.2f alt=%.1f az=%.1f decl=%.1f noon=%.1f noon_az=%.1f rise=%s %.0f north_of_east=%.0f set=%s %.0f north_of_west=%.0f path=%d cross=%d"),
+		TEXT("GwsAstro GROUND lat=%.1f hour=%.2f alt=%.1f az=%.1f decl=%.1f noon=%.1f noon_az=%.1f rise=%s %.0f north_of_east=%.0f set=%s %.0f north_of_west=%.0f path=%d cross=%d view=%.0f"),
 		LatitudeDeg, GroundHour, Sun.ElevationDeg, Sun.AzimuthDeg, DeclDeg, NoonAlt, NoonAz,
 		RiseCompass, RiseAz, RiseNorth, SetCompass, SetAz, SetNorth,
-		GroundPathDots.Num(), bGroundHasCrossing ? 1 : 0);
+		GroundPathDots.Num(), bGroundHasCrossing ? 1 : 0, ViewAzimuth);
 }
 
 void AGwsAstronomyGameMode::HandleGroundLatitude(float LatitudeDeg)
 {
-	GroundLatitude = FMath::Clamp(LatitudeDeg, -60.0f, 60.0f);
+	GroundLatitude = FMath::Clamp(LatitudeDeg,
+		static_cast<float>(-MaxObserverLatitude), static_cast<float>(MaxObserverLatitude));
+	GlobePickLat = GroundLatitude;
 	if (bGroundMode)
 	{
 		UpdateGroundObservation(0.0f);
 	}
+	if (bGlobeMode)
+	{
+		UpdateGlobePicker();
+	}
 	UE_LOG(LogTemp, Display, TEXT("GwsAstro LAT %.1f (ground observer)"), GroundLatitude);
 }
+
+/* -------------------------------------------------------------- globe page -- */
+
+void AGwsAstronomyGameMode::HandleGlobePicked(float LatitudeDeg)
+{
+	// A click on the globe sets the observer latitude; ±89.5 keeps the point
+	// strictly inside the polar circles so the click target stays clickable.
+	GlobePickLat = FMath::Clamp(LatitudeDeg,
+		static_cast<float>(-MaxObserverLatitude), static_cast<float>(MaxObserverLatitude));
+	if (SubsolarWidget.IsValid())
+	{
+		SubsolarWidget->SetLatitude(GlobePickLat);
+	}
+	UpdateGlobePicker();
+	UE_LOG(LogTemp, Display, TEXT("GwsAstro GLOBE pick lat=%.1f"), GlobePickLat);
+}
+
+void AGwsAstronomyGameMode::HandleGlobeEnter()
+{
+	// Entering the ground stage from the globe page: commit the picked
+	// latitude first so the deck boots at the clicked parallel.
+	GroundLatitude = GlobePickLat;
+	if (SubsolarWidget.IsValid())
+	{
+		SubsolarWidget->SetLatitude(GroundLatitude);
+	}
+	SelectSubsolarView(3);
+}
+
+void AGwsAstronomyGameMode::UpdateGlobePicker()
+{
+	if (!SubsolarWidget.IsValid())
+	{
+		return;
+	}
+	const int32 DayOfYear = 80 + FMath::RoundToInt((CurrentMonth - 3.0) * 365.0 / 12.0);
+	const FDateTime Date = FDateTime(2025, 1, 1) + FTimespan::FromDays(DayOfYear - 1);
+	const double Declination = GwsAstronomy::ComputeSolarDeclinationDeg(
+		GwsAstronomy::JulianDateFromUtc(Date));
+	SubsolarWidget->SetGlobeState(static_cast<float>(Declination), GlobePickLat);
+}
+
 
 /* ------------------------------------------------------- revolution mode -- */
 
@@ -722,6 +846,15 @@ void AGwsAstronomyGameMode::CollectRevolutionActors()
 				else if (Tag == TEXT("ground-set-label"))
 				{
 					GroundSetLabel = Cast<ATextRenderActor>(Actor);
+				}
+				else if (Tag.StartsWith(TEXT("ground-dir-label-")))
+				{
+					// N / NE / E / ... letters around the deck. Rotated toward
+					// the camera in UpdateGroundObservation.
+					if (ATextRenderActor* DirLabel = Cast<ATextRenderActor>(Actor))
+					{
+						GroundDirLabels.Add(DirLabel);
+					}
 				}
 				else if (Tag.StartsWith(TEXT("ground-path-")))
 				{
@@ -1007,6 +1140,12 @@ void AGwsAstronomyGameMode::HandleSubsolarSpeed(float SpeedMultiplier)
 
 void AGwsAstronomyGameMode::HandleSubsolarLayer(int32 LayerId, bool bVisible)
 {
+	// Layer 5 is the ground-stage hourly sun path, not a revolution layer.
+	if (LayerId == 5)
+	{
+		HandleGroundPathToggle(bVisible);
+		return;
+	}
 	const TArray<TObjectPtr<AActor>>* Groups[] = {
 		&RevOrbitActors, &RevAxisActors, &RevSubsolarActors, &RevTermActors, &RevGraticuleActors
 	};
@@ -1023,6 +1162,29 @@ void AGwsAstronomyGameMode::HandleSubsolarLayer(int32 LayerId, bool bVisible)
 	}
 }
 
+void AGwsAstronomyGameMode::HandleGroundPathToggle(bool bVisible)
+{
+	// The hourly markers are placed by UpdateGroundObservation, but toggling
+	// only flips visibility: the geometry cache stays valid, so the switch is
+	// instant and does not recompute the whole day arc.
+	bShowGroundPath = bVisible;
+	for (AActor* Dot : GroundPathDots)
+	{
+		if (Dot)
+		{
+			Dot->SetActorHiddenInGame(!bVisible);
+		}
+	}
+	// Keep the panel button label in sync with the LAYERS checkbox: both drive
+	// the same state, so neither can show a stale "shown/hidden" caption.
+	if (SubsolarWidget.IsValid())
+	{
+		SubsolarWidget->SetGroundPathVisible(bVisible);
+	}
+	UE_LOG(LogTemp, Display, TEXT("GwsAstro SUNPATH visible=%d dots=%d"),
+		bVisible ? 1 : 0, GroundPathDots.Num());
+}
+
 void AGwsAstronomyGameMode::HandleSubsolarPlayToggle()
 {
 	bPlaying = !bPlaying;
@@ -1035,6 +1197,57 @@ void AGwsAstronomyGameMode::HandleSubsolarPlayToggle()
 void AGwsAstronomyGameMode::SelectSubsolarView(int32 ViewId)
 {
 	CurrentView = ViewId;
+	if (ViewId == 4)
+	{
+		// Globe picker: a full-screen Slate page (lat/long sphere you click to
+		// choose an observer latitude). Every 3D stage is hidden so the page
+		// reads as one clean globe, not as an orbit view with an overlay.
+		bGroundMode = false;
+		bGlobeMode = true;
+		GlobePickLat = GroundLatitude;
+		for (AActor* Actor : GroundActors)
+		{
+			if (Actor)
+			{
+				Actor->SetActorHiddenInGame(true);
+			}
+		}
+		for (AActor* Actor : AllRevolutionActors)
+		{
+			if (Actor)
+			{
+				Actor->SetActorHiddenInGame(true);
+			}
+		}
+		for (AActor* Actor : StaticDiurnalActors)
+		{
+			if (Actor)
+			{
+				Actor->SetActorHiddenInGame(true);
+			}
+		}
+		CameraFocus = TargetCameraFocus = GroundOrigin + FVector(0.0, 0.0, 5200.0);
+		CameraYaw = TargetCameraYaw = 0.0f;
+		CameraPitch = TargetCameraPitch = -6.0f;
+		CameraDistance = TargetCameraDistance = 2400.0f;
+		bCameraTransition = false;
+		UpdateCamera();
+		if (SubsolarWidget.IsValid())
+		{
+			SubsolarWidget->SetGroundMode(false);
+			SubsolarWidget->SetGlobeMode(true);
+			SubsolarWidget->SetLatitude(GlobePickLat);
+		}
+		UpdateGlobePicker();
+		UE_LOG(LogTemp, Display, TEXT("GwsAstro GLOBE page pick=%.1f month=%.2f"),
+			GlobePickLat, CurrentMonth);
+		return;
+	}
+	bGlobeMode = false;
+	if (SubsolarWidget.IsValid())
+	{
+		SubsolarWidget->SetGlobeMode(false);
+	}
 	if (ViewId == 3)
 	{
 		// Ground observation: fly to the gnomon deck and animate local solar time.
@@ -1086,11 +1299,11 @@ void AGwsAstronomyGameMode::SelectSubsolarView(int32 ViewId)
 		bCameraTransition = false;
 		UpdateCamera();
 		UpdateGroundObservation(0.0f);
-		UE_LOG(LogTemp, Display, TEXT("GwsAstro GROUND actors=%d sun=%d shadow=%d readout=%d rays=%d/%d/%d labels=%d/%d/%d path=%d start_hour=%.2f"),
+		UE_LOG(LogTemp, Display, TEXT("GwsAstro GROUND actors=%d sun=%d shadow=%d readout=%d rays=%d/%d/%d labels=%d/%d/%d path=%d dir=%d sunpath=%d start_hour=%.2f"),
 			GroundActors.Num(), GroundSun ? 1 : 0, GroundShadow ? 1 : 0, GroundReadout ? 1 : 0,
 			GroundRiseRay ? 1 : 0, GroundNoonRay ? 1 : 0, GroundSetRay ? 1 : 0,
 			GroundRiseLabel ? 1 : 0, GroundNoonLabel ? 1 : 0, GroundSetLabel ? 1 : 0,
-			GroundPathDots.Num(), GroundHour);
+			GroundPathDots.Num(), GroundDirLabels.Num(), bShowGroundPath ? 1 : 0, GroundHour);
 		return;
 	}
 	bGroundMode = false;
@@ -1158,6 +1371,9 @@ void AGwsAstronomyGameMode::SwitchToSubsolar()
 			.OnPlayToggled(FOnGwsSubsolarPlayToggled::CreateUObject(this, &AGwsAstronomyGameMode::HandleSubsolarPlayToggle))
 			.OnReturn(FOnGwsSubsolarReturn::CreateUObject(this, &AGwsAstronomyGameMode::HandleReturn))
 			.OnToDiurnal(FOnGwsSubsolarToDiurnal::CreateUObject(this, &AGwsAstronomyGameMode::SwitchToDiurnal))
+			.OnGroundPathToggled(FOnGwsGlobePathToggled::CreateUObject(this, &AGwsAstronomyGameMode::HandleGroundPathToggle))
+			.OnGlobeLatitudePicked(FOnGwsGlobeLatPicked::CreateUObject(this, &AGwsAstronomyGameMode::HandleGlobePicked))
+			.OnGlobeEnter(FOnGwsGlobeEnter::CreateUObject(this, &AGwsAstronomyGameMode::HandleGlobeEnter))
 			.OnViewDrag(FOnGwsAstroViewDrag::CreateUObject(this, &AGwsAstronomyGameMode::HandleViewDrag))
 			.OnViewPan(FOnGwsAstroViewPan::CreateUObject(this, &AGwsAstronomyGameMode::HandleViewPan))
 			.OnViewZoom(FOnGwsAstroViewZoom::CreateUObject(this, &AGwsAstronomyGameMode::HandleViewZoom));
@@ -1168,6 +1384,11 @@ void AGwsAstronomyGameMode::SwitchToSubsolar()
 	}
 	bSubsolarMode = true;
 	bGroundMode = false;
+	bGlobeMode = false;
+	if (SubsolarWidget.IsValid())
+	{
+		SubsolarWidget->SetGlobeMode(false);
+	}
 	for (AActor* Actor : GroundActors)
 	{
 		if (Actor)
@@ -1248,6 +1469,11 @@ void AGwsAstronomyGameMode::SwitchToDiurnal()
 	}
 	bSubsolarMode = false;
 	bGroundMode = false;
+	bGlobeMode = false;
+	if (SubsolarWidget.IsValid())
+	{
+		SubsolarWidget->SetGlobeMode(false);
+	}
 	CurrentView = -1;
 	for (AActor* Actor : GroundActors)
 	{
