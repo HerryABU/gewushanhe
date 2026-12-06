@@ -357,7 +357,7 @@ def earth_graticule(subsystem, center, radius, mats, sink):
     """Surface equator, tropics, polar circles and 15-degree interval meridians.
 
     Points are computed in the earth's local frame then rolled about X with
-    the same sign as the earth actor (roll = -AXIAL_TILT), so every line stays
+    the same sign as the earth actor (roll = +AXIAL_TILT), so every line stays
     glued to the textured sphere from any orbit angle.
     """
     tilt = math.radians(AXIAL_TILT)
@@ -369,7 +369,7 @@ def earth_graticule(subsystem, center, radius, mats, sink):
         x = surface * math.cos(lat) * math.cos(lon)
         y = surface * math.cos(lat) * math.sin(lon)
         z = surface * math.sin(lat)
-        # Roll by -AXIAL_TILT, identical to reference_planes' tilted ring.
+        # Roll by +AXIAL_TILT, identical to reference_planes' tilted ring.
         y2 = y * math.cos(tilt) + z * math.sin(tilt)
         z2 = -y * math.sin(tilt) + z * math.cos(tilt)
         return (center[0] + x, center[1] + y2, center[2] + z2)
@@ -453,7 +453,7 @@ def add_revolution_stage(subsystem, earth_path, mats, sink):
               REV_SUN[1] + dy / norm * (REV_ORBIT_B + outward), REV_SUN[2] + 120),
              "rev-term-%02d" % int(month), sink, 19)
 
-    # The earth starts at the spring equinox. Axis roll=-AXIAL_TILT keeps its
+    # The earth starts at the spring equinox. Axis roll=+AXIAL_TILT keeps its
     # north pole pointing +Y, so summer solstice (earth at -Y) faces the sun.
     start = revolution_earth_position(3.0)
 
@@ -486,7 +486,7 @@ def add_revolution_stage(subsystem, earth_path, mats, sink):
     # real light and the night side falls dark. Exposure is locked (see
     # lock_exposure) so the lit side reads naturally instead of blowing out.
     spawn(subsystem, earth_path, start, (3.8, 3.8, 3.8), "rev-earth", sink,
-          rotation=(-AXIAL_TILT, 0, 0), material=pick(mats, "EarthTextured", "Ocean"))
+          rotation=(AXIAL_TILT, 0, 0), material=pick(mats, "EarthTextured", "Ocean"))
 
     surface = REV_EARTH_RADIUS + 3.0
 
@@ -495,7 +495,7 @@ def add_revolution_stage(subsystem, earth_path, mats, sink):
         x = surface * scale * math.cos(lat) * math.cos(lon)
         y = surface * scale * math.cos(lat) * math.sin(lon)
         z = surface * scale * math.sin(lat)
-        # Roll by -AXIAL_TILT, matching the earth actor's rotation.
+        # Roll by +AXIAL_TILT, matching the earth actor's rotation.
         y2 = y * math.cos(tilt) + z * math.sin(tilt)
         z2 = -y * math.sin(tilt) + z * math.cos(tilt)
         return (start[0] + x, start[1] + y2, start[2] + z2)
@@ -721,7 +721,7 @@ def fill_school(subsystem, earth_path, mats, sink):
 
     # A small sun-earth model that previews the astronomy demo next door.
     spawn(subsystem, earth_path, (900, -320, 200), (0.55, 0.55, 0.55), "model-earth", sink,
-          rotation=(-AXIAL_TILT, 0, 0), material=pick(mats, "EarthTextured", "Ocean"))
+          rotation=(AXIAL_TILT, 0, 0), material=pick(mats, "EarthTextured", "Ocean"))
     spawn(subsystem, SPHERE_SRC, (1180, -320, 260), (1.1, 1.1, 1.1), "model-sun", sink,
           material=mats["Sun"])
     beam(subsystem, (1180, -320, 260), (900, -320, 200), 0.06, "model-ray", sink, mats["Sun"])
@@ -761,7 +761,7 @@ def fill_sun_earth(subsystem, earth_path, mats, sink):
 def fill_earth_moon(subsystem, earth_path, mats, sink):
     earth_center = (0.0, 0.0, 430.0)
     spawn(subsystem, earth_path, earth_center, (4.0, 4.0, 4.0), "shared-earth", sink,
-          rotation=(-AXIAL_TILT, 0, 0), material=pick(mats, "EarthTextured", "Ocean"))
+          rotation=(AXIAL_TILT, 0, 0), material=pick(mats, "EarthTextured", "Ocean"))
     reference_planes(subsystem, earth_center, 300.0, mats, sink)
     earth_graticule(subsystem, earth_center, 200.0, mats, sink)
     spawn(subsystem, SPHERE_SRC, (1300, 0, 820), (6.0, 6.0, 6.0), "sun", sink, material=mats["Sun"])
@@ -801,7 +801,7 @@ def fill_solar_system(subsystem, earth_path, mats, sink):
         scale = min(2.6, max(0.55, radius * 0.55))
         mesh_path = earth_path if name == "Earth" else SPHERE_SRC
         material = pick(mats, "EarthTextured", "Ocean") if name == "Earth" else mats["Planet" + name]
-        tilt = (-AXIAL_TILT, 0, 0) if name == "Earth" else None
+        tilt = (AXIAL_TILT, 0, 0) if name == "Earth" else None
         spawn(subsystem, mesh_path, (x, y, sun_pos[2]), (scale, scale, scale),
               "planet-" + name.lower(), sink, rotation=tilt, material=material)
         # Real orbit is a closed concentric ring on the ecliptic, not a spoke

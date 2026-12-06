@@ -156,7 +156,9 @@ def main():
             if target_tag and target_tag in actor_tags:
                 try:
                     rot = actor.get_actor_rotation()
-                    tilt_ok = abs(abs(rot.roll) - AXIAL_TILT) < 0.01
+                    # +roll is required: -roll puts the texture's north pole
+                    # on -Y while the graticule / C++ PoleAxis assume +Y.
+                    tilt_ok = abs(rot.roll - AXIAL_TILT) < 0.01
                 except Exception:  # noqa: BLE001
                     tilt_ok = False
 

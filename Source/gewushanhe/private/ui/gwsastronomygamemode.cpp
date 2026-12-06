@@ -286,10 +286,14 @@ void AGwsAstronomyGameMode::Tick(float DeltaSeconds)
 		// globe keeps turning so the earth is visibly alive. 24 deg/s = 15 s/turn.
 		if (RevEarth)
 		{
-			RevEarth->AddActorLocalRotation(FRotator(0.0f, DeltaSeconds * 24.0f, 0.0f));
-			// Tracked separately from the world rotation (which mixes in the
-			// -23.44 deg axial roll) so the log proves local spin is advancing.
+			// Compose the spin as a quaternion ABOUT THE TILTED LOCAL Z axis.
+			// Repeated AddActorLocalRotation(FRotator) decomposes back to Euler
+			// angles every frame and can roll the pole over time ("earth lying
+			// down" in the follow view). Holding the initial -23.44deg tilt
+			// quaternion fixed keeps the pole direction constant in space.
 			EarthSpinDeg = FMath::Fmod(EarthSpinDeg + DeltaSeconds * 24.0f, 360.0f);
+			const FQuat SpinQuat(FVector::UpVector, FMath::DegreesToRadians(EarthSpinDeg));
+			RevEarth->SetActorRotation(EarthTiltQuat * SpinQuat);
 		}
 		if (bPlaying && FMath::Abs(CurrentSpeed) > 0.001f)
 		{
@@ -577,10 +581,11 @@ void AGwsAstronomyGameMode::CollectRevolutionActors()
 				Actor->AttachToActor(RevEarth, FAttachmentTransformRules::KeepWorldTransform);
 			}
 		}
-		// Record the earth's start point and each obliquity frame's offset from
-		// it, so UpdateRevolution can slide them along with the orbit without
-		// copying the globe's axial spin.
+		// Record the earth's start point and fixed axial-tilt quaternion. Spin
+		// is later applied as a local-Z quaternion product so the pole never
+		// rolls over; obliquity frames slide with orbit but not with spin.
 		EarthStartPos = RevEarth->GetActorLocation();
+		EarthTiltQuat = RevEarth->GetActorQuat();
 		for (AActor* Frame : ObliquityFrameActors)
 		{
 			ObliquityFrameOffsets.Add(Frame ? Frame->GetActorLocation() - EarthStartPos : FVector::ZeroVector);
@@ -740,8 +745,12 @@ void AGwsAstronomyGameMode::UpdateRevolution()
 		TargetCameraFocus = EarthPos;
 	}
 
-	UE_LOG(LogTemp, Display, TEXT("GwsAstro REV month=%.2f decl=%.2f marker_lat=%.2f earth=(%.0f,%.0f,%.0f) spin=%.1f marker=%d sun=(%.2f,%.2f,%.2f) mpc=%d"),
+	const FVector PoleWorld = RevEarth
+		? RevEarth->GetActorQuat().RotateVector(FVector::UpVector).GetSafeNormal()
+		: FVector::UpVector;
+	UE_LOG(LogTemp, Display, TEXT("GwsAstro REV month=%.2f decl=%.2f marker_lat=%.2f earth=(%.0f,%.0f,%.0f) spin=%.1f pole=(%.2f,%.2f,%.2f) marker=%d sun=(%.2f,%.2f,%.2f) mpc=%d"),
 		CurrentMonth, Declination, MarkerLatitude, EarthPos.X, EarthPos.Y, EarthPos.Z, EarthSpinDeg,
+		PoleWorld.X, PoleWorld.Y, PoleWorld.Z,
 		RevSubsolar ? 1 : 0, SunDirection.X, SunDirection.Y, SunDirection.Z, AstroMPC ? 1 : 0);
 }
 

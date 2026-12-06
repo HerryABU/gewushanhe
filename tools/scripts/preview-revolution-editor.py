@@ -118,7 +118,7 @@ def tick(delta):
     if globe:
         globe.set_actor_location(vec(earth), False)
         if not STATE["spun"]:
-            globe.set_actor_rotation(unreal.Rotator(-23.44, 0, 0), False)
+            globe.set_actor_rotation(unreal.Rotator(23.44, 0, 0), False)
             STATE["spun"] = True
         # Spin around the globe's LOCAL Z so the tilted axis stays fixed.
         globe.add_actor_local_rotation(unreal.Rotator(0, dt * 9.0, 0), False)
@@ -170,7 +170,7 @@ def main():
         STATE["handle"] = None
         write_sun_direction(SPRING_SUN)
         for globe in tagged("rev-earth"):
-            globe.set_actor_rotation(unreal.Rotator(-23.44, 0, 0), False)
+            globe.set_actor_rotation(unreal.Rotator(23.44, 0, 0), False)
         STATE["spun"] = False
         unreal.log("GwsAstro editor preview STOPPED")
         return
