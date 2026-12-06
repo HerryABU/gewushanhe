@@ -46,6 +46,54 @@ namespace
 	}
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsFrameHandednessTest, "Gws.Core.FrameHandedness", GWS_TEST_FLAGS)
+bool FGwsFrameHandednessTest::RunTest(const FString& Parameters)
+{
+	// Cardinal directions: azimuth from north clockwise -> UE left-handed +X east, +Y north.
+	const FVector North = GwsFrame::LeftHandedDirection(0.0, 0.0);
+	const FVector East = GwsFrame::LeftHandedDirection(90.0, 0.0);
+	const FVector South = GwsFrame::LeftHandedDirection(180.0, 0.0);
+	const FVector West = GwsFrame::LeftHandedDirection(270.0, 0.0);
+	TestTrue(TEXT("north = +Y"), North.Y > 0.999 && FMath::Abs(North.X) < 0.001);
+	TestTrue(TEXT("east = +X"), East.X > 0.999 && FMath::Abs(East.Y) < 0.001);
+	TestTrue(TEXT("south = -Y"), South.Y < -0.999 && FMath::Abs(South.X) < 0.001);
+	TestTrue(TEXT("west = -X"), West.X < -0.999 && FMath::Abs(West.Y) < 0.001);
+	TestTrue(TEXT("zenith = +Z"), GwsFrame::LeftHandedDirection(0.0, 90.0).Z > 0.999);
+
+	// Horizontal helper stays on the ground plane.
+	const FVector Flat = GwsFrame::LeftHandedHorizontal(90.0);
+	TestTrue(TEXT("horizontal Z=0"), FMath::Abs(Flat.Z) < 0.001 && Flat.X > 0.999);
+
+	// Round trip: geographic angle -> UE vector -> geographic angle.
+	for (double Az : {0.0, 45.0, 90.0, 137.5, 180.0, 270.0, 359.0})
+	{
+		for (double El : {-30.0, 0.0, 23.44, 75.0})
+		{
+			double OutAz = -1.0;
+			double OutEl = -1.0;
+			GwsFrame::RightHandedPolar(GwsFrame::LeftHandedDirection(Az, El), OutAz, OutEl);
+			TestTrue(TEXT("azimuth round trip"), FMath::Abs(FMath::FindDeltaAngleDegrees(Az, OutAz)) < 0.01);
+			TestTrue(TEXT("elevation round trip"), FMath::Abs(El - OutEl) < 0.01);
+		}
+	}
+
+	// yaw <-> azimuth: actor yaw 0 faces east (azimuth 90).
+	TestTrue(TEXT("azimuth 90 -> yaw 0"), FMath::IsNearlyEqual(GwsFrame::LeftHandedYaw(90.0), 0.0, 0.01));
+	TestTrue(TEXT("azimuth 0 -> yaw 90"), FMath::IsNearlyEqual(GwsFrame::LeftHandedYaw(0.0), 90.0, 0.01));
+	TestTrue(TEXT("yaw 0 -> azimuth 90"), FMath::IsNearlyEqual(GwsFrame::RightHandedAzimuth(0.0), 90.0, 0.01));
+
+	// Tilted spin: base tilt must be the LEFT factor. A tilted pole must keep its
+	// direction under spin about the tilted local +Z; reversing the order would
+	// roll the pole and reproduce the historical "earth lying down" bug.
+	const FQuat Tilt = FQuat(FVector::XAxisVector, FMath::DegreesToRadians(23.44));
+	const FVector PoleBefore = Tilt.RotateVector(FVector::UpVector).GetSafeNormal();
+	const FVector PoleAfter = GwsFrame::LeftHandedTiltedSpin(Tilt, 137.0).RotateVector(FVector::UpVector).GetSafeNormal();
+	TestTrue(TEXT("tilted pole invariant under spin"), FVector::DistSquared(PoleBefore, PoleAfter) < 0.0001);
+	const FQuat Reversed = GwsFrame::LeftHandedSpin(137.0) * Tilt;
+	TestTrue(TEXT("wrong spin order rolls pole"), FVector::DistSquared(PoleBefore, Reversed.RotateVector(FVector::UpVector).GetSafeNormal()) > 0.01);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsCardCodecTest, "Gws.Core.CardCodec", GWS_TEST_FLAGS)
 bool FGwsCardCodecTest::RunTest(const FString& Parameters)
 {

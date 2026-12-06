@@ -56,6 +56,48 @@ namespace
 	}
 }
 
+FVector GwsFrame::LeftHandedDirection(double AzimuthDeg, double ElevationDeg)
+{
+	const double AzRad = AzimuthDeg * RadPerDeg;
+	const double ElRad = ElevationDeg * RadPerDeg;
+	const double CosEl = FMath::Cos(ElRad);
+	return FVector(CosEl * FMath::Sin(AzRad), CosEl * FMath::Cos(AzRad), FMath::Sin(ElRad));
+}
+
+FVector GwsFrame::LeftHandedHorizontal(double AzimuthDeg)
+{
+	const double AzRad = AzimuthDeg * RadPerDeg;
+	return FVector(FMath::Sin(AzRad), FMath::Cos(AzRad), 0.0);
+}
+
+void GwsFrame::RightHandedPolar(const FVector& UEDirection, double& OutAzimuthDeg, double& OutElevationDeg)
+{
+	const FVector Unit = UEDirection.GetSafeNormal();
+	OutElevationDeg = FMath::Asin(FMath::Clamp(Unit.Z, -1.0, 1.0)) * DegPerRad;
+	// atan2(X, Y) because azimuth is measured from +Y (north) towards +X (east).
+	OutAzimuthDeg = Norm360(FMath::Atan2(Unit.X, Unit.Y) * DegPerRad);
+}
+
+double GwsFrame::LeftHandedYaw(double AzimuthDeg)
+{
+	return Norm360(90.0 - AzimuthDeg);
+}
+
+double GwsFrame::RightHandedAzimuth(double UeYawDeg)
+{
+	return Norm360(UeYawDeg + 90.0);
+}
+
+FQuat GwsFrame::LeftHandedSpin(double SpinDeg)
+{
+	return FQuat(FVector::UpVector, FMath::DegreesToRadians(SpinDeg));
+}
+
+FQuat GwsFrame::LeftHandedTiltedSpin(const FQuat& BaseTiltQuat, double SpinDeg)
+{
+	return BaseTiltQuat * LeftHandedSpin(SpinDeg);
+}
+
 double GwsAstronomy::JulianDateFromUtc(const FDateTime& Utc)
 {
 	return 2440587.5 + static_cast<double>(Utc.ToUnixTimestamp()) / 86400.0;

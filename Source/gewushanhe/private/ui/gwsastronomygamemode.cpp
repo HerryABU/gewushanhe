@@ -365,14 +365,12 @@ void AGwsAstronomyGameMode::Tick(float DeltaSeconds)
 		// globe keeps turning so the earth is visibly alive. 24 deg/s = 15 s/turn.
 		if (RevEarth)
 		{
-			// Compose the spin as a quaternion ABOUT THE TILTED LOCAL Z axis.
+			// Compose the spin via GwsFrame: tilt * local-Z spin, in that order.
 			// Repeated AddActorLocalRotation(FRotator) decomposes back to Euler
 			// angles every frame and can roll the pole over time ("earth lying
-			// down" in the follow view). Holding the initial -23.44deg tilt
-			// quaternion fixed keeps the pole direction constant in space.
+			// down" in the follow view). The helper keeps the order fixed.
 			EarthSpinDeg = FMath::Fmod(EarthSpinDeg + DeltaSeconds * 24.0f, 360.0f);
-			const FQuat SpinQuat(FVector::UpVector, FMath::DegreesToRadians(EarthSpinDeg));
-			RevEarth->SetActorRotation(EarthTiltQuat * SpinQuat);
+			RevEarth->SetActorRotation(GwsFrame::LeftHandedTiltedSpin(EarthTiltQuat, EarthSpinDeg));
 		}
 		if (bPlaying && FMath::Abs(CurrentSpeed) > 0.001f)
 		{
@@ -455,13 +453,8 @@ void AGwsAstronomyGameMode::UpdateGroundObservation(float DeltaSeconds)
 	const double DeclDeg = GwsAstronomy::ComputeSolarDeclinationDeg(JulianDay);
 	const FGwsSunState Sun = GwsAstronomy::ComputeSun(JulianDay, LatitudeDeg, 0.0, 0.0);
 
-	const double AltRad = FMath::DegreesToRadians(Sun.ElevationDeg);
-	const double AzRad = FMath::DegreesToRadians(Sun.AzimuthDeg);
-	// Horizontal from north: +Y = north, +X = east; vertical +Z.
-	const FVector SunDir(
-		FMath::Cos(AltRad) * FMath::Sin(AzRad),
-		FMath::Cos(AltRad) * FMath::Cos(AzRad),
-		FMath::Sin(AltRad));
+	// All geographic-to-UE handedness lives in GwsFrame; never hand-roll sin/cos here.
+	const FVector SunDir = GwsFrame::LeftHandedDirection(Sun.AzimuthDeg, Sun.ElevationDeg);
 
 	if (GroundSun)
 	{
@@ -523,12 +516,7 @@ void AGwsAstronomyGameMode::UpdateGroundObservation(float DeltaSeconds)
 			}
 			const FGwsSunState Sample = GwsAstronomy::ComputeSun(
 				DayStartJd + static_cast<double>(Index) / 24.0, LatitudeDeg, 0.0, 0.0);
-			const double SampleAltRad = FMath::DegreesToRadians(Sample.ElevationDeg);
-			const double SampleAzRad = FMath::DegreesToRadians(Sample.AzimuthDeg);
-			const FVector SampleDir(
-				FMath::Cos(SampleAltRad) * FMath::Sin(SampleAzRad),
-				FMath::Cos(SampleAltRad) * FMath::Cos(SampleAzRad),
-				FMath::Sin(SampleAltRad));
+			const FVector SampleDir = GwsFrame::LeftHandedDirection(Sample.AzimuthDeg, Sample.ElevationDeg);
 			const bool bVisible = Sample.ElevationDeg > -2.0;
 			Dot->SetActorHiddenInGame(!bVisible || !bShowGroundPath);
 			if (bVisible)
@@ -551,13 +539,9 @@ void AGwsAstronomyGameMode::UpdateGroundObservation(float DeltaSeconds)
 	const double SetNorth = SetAz - 270.0;
 	const auto FlatDir = [](double AzimuthDeg) -> FVector
 	{
-		const double Rad = FMath::DegreesToRadians(AzimuthDeg);
-		return FVector(FMath::Sin(Rad), FMath::Cos(Rad), 0.0);
+		return GwsFrame::LeftHandedHorizontal(AzimuthDeg);
 	};
-	const FVector NoonDir(
-		FMath::Cos(FMath::DegreesToRadians(NoonAlt)) * FMath::Sin(FMath::DegreesToRadians(NoonAz)),
-		FMath::Cos(FMath::DegreesToRadians(NoonAlt)) * FMath::Cos(FMath::DegreesToRadians(NoonAz)),
-		FMath::Sin(FMath::DegreesToRadians(NoonAlt)));
+	const FVector NoonDir = GwsFrame::LeftHandedDirection(NoonAz, NoonAlt);
 
 	ApplyBeam(GroundRiseRay, GroundOrigin, GroundOrigin + FlatDir(RiseAz) * GroundRadius, 0.030f);
 	ApplyBeam(GroundSetRay, GroundOrigin, GroundOrigin + FlatDir(SetAz) * GroundRadius, 0.030f);
@@ -626,7 +610,7 @@ void AGwsAstronomyGameMode::UpdateGroundObservation(float DeltaSeconds)
 		const FVector Flat(-SunDir.X, -SunDir.Y, 0.0);
 		const bool bAboveHorizon = Sun.ElevationDeg > 0.5;
 		const double ShadowLen = bAboveHorizon
-			? FMath::Min(GroundRadius * 0.92, GnomonHeight / FMath::Tan(FMath::Max(AltRad, 0.05)))
+			? FMath::Min(GroundRadius * 0.92, GnomonHeight / FMath::Tan(FMath::Max(FMath::DegreesToRadians(Sun.ElevationDeg), 0.05)))
 			: GroundRadius * 0.92;
 		const FVector ShadowFlat = Flat.GetSafeNormal();
 		GroundShadow->SetActorHiddenInGame(!bAboveHorizon);
@@ -663,10 +647,8 @@ void AGwsAstronomyGameMode::UpdateGroundObservation(float DeltaSeconds)
 	// Mirror the same numbers into the Slate panel: a deck-level TextRender can
 	// sit outside a first-person view, and the latitude/season difference is the
 	// whole point of this mode.
-	// View azimuth for the compass rose: actor yaw 0 looks along +X, which is
-	// due east (azimuth 90), so the bearing is yaw + 90.
-	const double ViewAzimuth = FMath::Fmod(
-		static_cast<double>(CameraYaw) + 450.0, 360.0);
+	// Compass bearing from the camera's UE yaw (left-handed) -> geographic azimuth.
+	const double ViewAzimuth = GwsFrame::RightHandedAzimuth(static_cast<double>(CameraYaw));
 	if (SubsolarWidget.IsValid())
 	{
 		const int32 Hour = FMath::FloorToInt(static_cast<float>(GroundHour));
@@ -1665,12 +1647,7 @@ void AGwsAstronomyGameMode::HandleParamsChanged(float LatitudeDeg, int32 DayOfYe
 	}
 
 	const FVector Observer(0.0, -EarthRadius - 30.0, EarthCenterZ + 40.0);
-	const double LiveAltitudeRad = FMath::DegreesToRadians(Sun.ElevationDeg);
-	const double LiveAzimuthRad = FMath::DegreesToRadians(Sun.AzimuthDeg);
-	const FVector LiveDirection(
-		FMath::Cos(LiveAltitudeRad) * FMath::Sin(LiveAzimuthRad),
-		FMath::Cos(LiveAltitudeRad) * FMath::Cos(LiveAzimuthRad),
-		FMath::Sin(LiveAltitudeRad));
+	const FVector LiveDirection = GwsFrame::LeftHandedDirection(Sun.AzimuthDeg, Sun.ElevationDeg);
 	const FVector LiveSunPosition = Observer + LiveDirection * 430.0;
 	if (LiveSun)
 	{
@@ -1680,8 +1657,7 @@ void AGwsAstronomyGameMode::HandleParamsChanged(float LatitudeDeg, int32 DayOfYe
 
 	const auto AzimuthPoint = [&Observer](double AzimuthDeg) -> FVector
 	{
-		const double Radians = FMath::DegreesToRadians(AzimuthDeg);
-		return Observer + FVector(FMath::Sin(Radians), FMath::Cos(Radians), 0.0) * 430.0;
+		return Observer + GwsFrame::LeftHandedHorizontal(AzimuthDeg) * 430.0;
 	};
 	ApplyBeam(LiveRiseRay, Observer, AzimuthPoint(RiseAzimuth), 0.055f);
 	ApplyBeam(LiveSetRay, Observer, AzimuthPoint(SetAzimuth), 0.055f);

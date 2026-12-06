@@ -6,7 +6,7 @@
 ; Output: installer/RealmOfObservation-0.1.0-x64.exe
 ;
 ; Build (from repo root):
-;   "C:\Users\QBZ95\AppData\Local\Programs\Inno Setup 6\ISCC.exe" tools\installer\build_installer.iss
+;   "C:\Users\QBZ95\AppData\Local\Programs\Inno Setup 6\ISCC.exe" tools\installer\build-installer.iss
 ;
 ; 排除项：*.pdb (356 MB 调试符号，终端用户不需要)、Manifest_*Debug*。
 
@@ -56,7 +56,7 @@ LicenseFile=..\..\LICENSE
 UninstallDisplayIcon={app}\{#MyExeName},0
 
 [Languages]
-Name: "zh"; MessagesFile: "ChineseSimplified.isl"
+Name: "zh"; MessagesFile: "chinese-simplified.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
