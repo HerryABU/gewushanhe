@@ -173,6 +173,7 @@ private:
 	bool bPlaying = true;
 	float CurrentSpeed = 1.0f;
 	float CurrentMonth = 3.0f;
+	float EarthSpinDeg = 0.0f; // local-Z spin, logged to prove the globe really turns
 	float GroundHour = 6.0f;   // 0..24, animated in ground-observation mode
 	int32 CurrentView = 0;
 };

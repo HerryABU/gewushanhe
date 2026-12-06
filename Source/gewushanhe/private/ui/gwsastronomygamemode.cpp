@@ -16,7 +16,9 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialParameterCollection.h"
@@ -168,9 +170,16 @@ void AGwsAstronomyGameMode::BeginPlay()
 		CameraDistance = TargetCameraDistance = 2900.0f;
 		UpdateCamera();
 		UpdateRevolution();
-		UE_LOG(LogTemp, Display, TEXT("GwsAstro READY mode=revolution earth=%d marker=%d ray=%d stage=%d hidden_static=%d mpc=%d"),
+		// Verification hook: "-gwsground" boots straight into the gnomon stage
+		// so a headless -game run can prove the ground actors are wired.
+		if (FParse::Param(FCommandLine::Get(), TEXT("gwsground")))
+		{
+			SelectSubsolarView(3);
+		}
+		UE_LOG(LogTemp, Display, TEXT("GwsAstro READY mode=revolution earth=%d marker=%d ray=%d stage=%d hidden_static=%d mpc=%d ground=%d/%d/%d"),
 			RevEarth ? 1 : 0, RevSubsolar ? 1 : 0, RevDirectRay ? 1 : 0,
-			RevOrbitActors.Num(), StaticDiurnalActors.Num(), AstroMPC ? 1 : 0);
+			RevOrbitActors.Num(), StaticDiurnalActors.Num(), AstroMPC ? 1 : 0,
+			GroundActors.Num(), GroundSun ? 1 : 0, GroundReadout ? 1 : 0);
 		return;
 	}
 
@@ -270,6 +279,9 @@ void AGwsAstronomyGameMode::Tick(float DeltaSeconds)
 		if (RevEarth)
 		{
 			RevEarth->AddActorLocalRotation(FRotator(0.0f, DeltaSeconds * 24.0f, 0.0f));
+			// Tracked separately from the world rotation (which mixes in the
+			// -23.44 deg axial roll) so the log proves local spin is advancing.
+			EarthSpinDeg = FMath::Fmod(EarthSpinDeg + DeltaSeconds * 24.0f, 360.0f);
 		}
 		if (bPlaying && FMath::Abs(CurrentSpeed) > 0.001f)
 		{
@@ -436,27 +448,35 @@ void AGwsAstronomyGameMode::CollectRevolutionActors()
 		for (const FName& TagName : Actor->Tags)
 		{
 			const FString Tag = TagName.ToString();
+			// Ground-stage actors are tagged "ground-*", not "rev-*": check
+			// them before the revolution-prefix filter, otherwise the ground
+			// view never finds its sun / shadow / readout.
+			if (Tag.StartsWith(TEXT("ground-")))
+			{
+				if (!GroundActors.ContainsByPredicate(
+					[Actor](const TObjectPtr<AActor>& Item) { return Item == Actor; }))
+				{
+					GroundActors.Add(Actor);
+				}
+				if (Tag == TEXT("ground-sun"))
+				{
+					GroundSun = Cast<AStaticMeshActor>(Actor);
+				}
+				else if (Tag == TEXT("ground-shadow"))
+				{
+					GroundShadow = Cast<AStaticMeshActor>(Actor);
+				}
+				else if (Tag == TEXT("ground-readout"))
+				{
+					GroundReadout = Cast<ATextRenderActor>(Actor);
+				}
+				continue;
+			}
 			if (!Tag.StartsWith(TEXT("rev-")))
 			{
 				continue;
 			}
-			if (Tag.StartsWith(TEXT("ground-")))
-			{
-				GroundActors.Add(Actor);
-			}
-			if (Tag == TEXT("ground-sun"))
-			{
-				GroundSun = Cast<AStaticMeshActor>(Actor);
-			}
-			else if (Tag == TEXT("ground-shadow"))
-			{
-				GroundShadow = Cast<AStaticMeshActor>(Actor);
-			}
-			else if (Tag == TEXT("ground-readout"))
-			{
-				GroundReadout = Cast<ATextRenderActor>(Actor);
-			}
-			else if (Tag == TEXT("rev-earth"))
+			if (Tag == TEXT("rev-earth"))
 			{
 				RevEarth = Cast<AStaticMeshActor>(Actor);
 			}
@@ -471,6 +491,7 @@ void AGwsAstronomyGameMode::CollectRevolutionActors()
 			else if (Tag == TEXT("rev-subsolar-sign"))
 			{
 				RevSubsolarSign = Cast<ATextRenderActor>(Actor);
+				RevSubsolarActors.Add(Actor);
 			}
 			else if (Tag == TEXT("rev-subsolar"))
 			{
@@ -480,10 +501,6 @@ void AGwsAstronomyGameMode::CollectRevolutionActors()
 			else if (Tag == TEXT("rev-direct-ray"))
 			{
 				RevDirectRay = Cast<AStaticMeshActor>(Actor);
-				RevSubsolarActors.Add(Actor);
-			}
-			else if (Tag == TEXT("rev-subsolar-sign"))
-			{
 				RevSubsolarActors.Add(Actor);
 			}
 			else if (Tag == TEXT("rev-earth-axis"))
@@ -698,9 +715,9 @@ void AGwsAstronomyGameMode::UpdateRevolution()
 		TargetCameraFocus = EarthPos;
 	}
 
-	UE_LOG(LogTemp, Display, TEXT("GwsAstro REV month=%.2f decl=%.2f marker_lat=%.2f earth=(%.0f,%.0f,%.0f) marker=%d sun=(%.2f,%.2f,%.2f) mpc=%d"),
-		CurrentMonth, Declination, MarkerLatitude, EarthPos.X, EarthPos.Y, EarthPos.Z, RevSubsolar ? 1 : 0,
-		SunDirection.X, SunDirection.Y, SunDirection.Z, AstroMPC ? 1 : 0);
+	UE_LOG(LogTemp, Display, TEXT("GwsAstro REV month=%.2f decl=%.2f marker_lat=%.2f earth=(%.0f,%.0f,%.0f) spin=%.1f marker=%d sun=(%.2f,%.2f,%.2f) mpc=%d"),
+		CurrentMonth, Declination, MarkerLatitude, EarthPos.X, EarthPos.Y, EarthPos.Z, EarthSpinDeg,
+		RevSubsolar ? 1 : 0, SunDirection.X, SunDirection.Y, SunDirection.Z, AstroMPC ? 1 : 0);
 }
 
 void AGwsAstronomyGameMode::HandleSubsolarMonth(float Month)
@@ -765,6 +782,8 @@ void AGwsAstronomyGameMode::SelectSubsolarView(int32 ViewId)
 		TargetCameraDistance = 1450.0f;
 		bCameraTransition = true;
 		UpdateGroundObservation(0.0f);
+		UE_LOG(LogTemp, Display, TEXT("GwsAstro GROUND actors=%d sun=%d shadow=%d readout=%d"),
+			GroundActors.Num(), GroundSun ? 1 : 0, GroundShadow ? 1 : 0, GroundReadout ? 1 : 0);
 		return;
 	}
 	bGroundMode = false;
@@ -829,6 +848,14 @@ void AGwsAstronomyGameMode::SwitchToSubsolar()
 		GEngine->GameViewport->AddViewportWidgetContent(SubsolarWidget.ToSharedRef());
 	}
 	bSubsolarMode = true;
+	bGroundMode = false;
+	for (AActor* Actor : GroundActors)
+	{
+		if (Actor)
+		{
+			Actor->SetActorHiddenInGame(true);
+		}
+	}
 	for (AActor* Actor : StaticDiurnalActors)
 	{
 		if (Actor)
@@ -901,7 +928,15 @@ void AGwsAstronomyGameMode::SwitchToDiurnal()
 		GEngine->GameViewport->AddViewportWidgetContent(AstroWidget.ToSharedRef());
 	}
 	bSubsolarMode = false;
+	bGroundMode = false;
 	CurrentView = -1;
+	for (AActor* Actor : GroundActors)
+	{
+		if (Actor)
+		{
+			Actor->SetActorHiddenInGame(true);
+		}
+	}
 	for (AActor* Actor : StaticDiurnalActors)
 	{
 		if (Actor)
