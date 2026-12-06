@@ -47,6 +47,27 @@ namespace
 	constexpr double GroundRadius = 620.0;
 	constexpr double GnomonHeight = 260.0;
 
+	// 8-point compass label for an azimuth counted clockwise from north.
+	const TCHAR* Compass8(double AzimuthDeg)
+	{
+		static const TCHAR* Names[] = {
+			TEXT("N"), TEXT("NE"), TEXT("E"), TEXT("SE"),
+			TEXT("S"), TEXT("SW"), TEXT("W"), TEXT("NW"), TEXT("N") };
+		return Names[FMath::Clamp(FMath::RoundToInt(AzimuthDeg / 45.0), 0, 8)];
+	}
+
+	// A latitude/declination pair has a real sunrise and sunset unless the sun
+	// stays above (polar day) or below (polar night) the horizon all day.
+	bool HasHorizonCrossing(double LatitudeDeg, double DeclinationDeg)
+	{
+		const double LatRad = FMath::DegreesToRadians(LatitudeDeg);
+		const double DecRad = FMath::DegreesToRadians(DeclinationDeg);
+		const double HorizonRad = FMath::DegreesToRadians(90.833);
+		const double CosHourAngle = (FMath::Cos(HorizonRad) - FMath::Sin(LatRad) * FMath::Sin(DecRad))
+			/ (FMath::Cos(LatRad) * FMath::Cos(DecRad));
+		return FMath::Abs(CosHourAngle) <= 1.0;
+	}
+
 	UStaticMesh* LoadMeshSafe(const TCHAR* Path)
 	{
 		return LoadObject<UStaticMesh>(nullptr, Path);
@@ -375,10 +396,9 @@ void AGwsAstronomyGameMode::UpdateGroundObservation(float DeltaSeconds)
 	// Declination follows the live revolution month so the ground view and the
 	// orbital view agree on the season.
 	const int32 DayOfYear = 80 + FMath::RoundToInt((CurrentMonth - 3.0) * 365.0 / 12.0);
-	const FDateTime ObsDate = FDateTime(2025, 1, 1)
-		+ FTimespan::FromDays(DayOfYear - 1)
-		+ FTimespan::FromHours(static_cast<double>(GroundHour));
-	const double JulianDay = GwsAstronomy::JulianDateFromUtc(ObsDate);
+	const FDateTime DayStart = FDateTime(2025, 1, 1) + FTimespan::FromDays(DayOfYear - 1);
+	const double DayStartJd = GwsAstronomy::JulianDateFromUtc(DayStart);
+	const double JulianDay = DayStartJd + GroundHour / 24.0;
 	const double DeclDeg = GwsAstronomy::ComputeSolarDeclinationDeg(JulianDay);
 	const FGwsSunState Sun = GwsAstronomy::ComputeSun(JulianDay, LatitudeDeg, 0.0, 0.0);
 
@@ -395,17 +415,84 @@ void AGwsAstronomyGameMode::UpdateGroundObservation(float DeltaSeconds)
 		GroundSun->SetActorLocation(GroundOrigin + SunDir * GroundRadius);
 	}
 
-	// Latitude comparison: sin(amplitude) = sin(declination) / cos(latitude).
-	const double LatRad = FMath::DegreesToRadians(LatitudeDeg);
-	const double DeclRad = FMath::DegreesToRadians(DeclDeg);
-	const double Amplitude = FMath::RadiansToDegrees(FMath::Asin(
-		FMath::Clamp(FMath::Sin(DeclRad) / FMath::Cos(LatRad), -1.0, 1.0)));
-	const double RiseAz = 90.0 - Amplitude;
-	const double SetAz = 270.0 + Amplitude;
-	const double NoonAlt = 90.0 - FMath::Abs(LatitudeDeg - DeclDeg);
-	const double NoonAz = LatitudeDeg >= DeclDeg ? 180.0 : 0.0;
-	const TCHAR* RiseCompass = Amplitude > 0.5 ? TEXT("NE") : (Amplitude < -0.5 ? TEXT("SE") : TEXT("E"));
-	const TCHAR* SetCompass = Amplitude > 0.5 ? TEXT("NW") : (Amplitude < -0.5 ? TEXT("SW") : TEXT("W"));
+	// Season/latitude geometry only. The rise/set azimuth is read off the sun
+	// itself at the moment it crosses the horizon, so it tracks latitude and
+	// declination instead of being pinned to due east / due west. Recomputed
+	// whenever either input moves, which also refreshes the daily arc markers.
+	if (!bGroundGeomBuilt
+		|| FMath::Abs(DeclDeg - GroundGeomDecl) > 0.02
+		|| FMath::Abs(LatitudeDeg - GroundGeomLat) > 0.01)
+	{
+		GroundGeomDecl = DeclDeg;
+		GroundGeomLat = LatitudeDeg;
+		bGroundGeomBuilt = true;
+		bGroundHasCrossing = HasHorizonCrossing(LatitudeDeg, DeclDeg);
+
+		if (bGroundHasCrossing)
+		{
+			const FGwsSunState AtRise = GwsAstronomy::ComputeSun(
+				DayStartJd + Sun.SunriseUtcHours / 24.0, LatitudeDeg, 0.0, 0.0);
+			const FGwsSunState AtSet = GwsAstronomy::ComputeSun(
+				DayStartJd + Sun.SunsetUtcHours / 24.0, LatitudeDeg, 0.0, 0.0);
+			GroundRiseAz = AtRise.AzimuthDeg;
+			GroundSetAz = AtSet.AzimuthDeg;
+		}
+
+		// Noon = the day's highest sun, sampled so it matches what the sphere
+		// actually does rather than an idealised 90 - |lat - decl| shortcut.
+		double BestAlt = -90.0;
+		double BestAz = 180.0;
+		constexpr int32 NoonSamples = 48;
+		for (int32 Step = 0; Step <= NoonSamples; ++Step)
+		{
+			const FGwsSunState Sample = GwsAstronomy::ComputeSun(
+				DayStartJd + static_cast<double>(Step) / NoonSamples, LatitudeDeg, 0.0, 0.0);
+			if (Sample.ElevationDeg > BestAlt)
+			{
+				BestAlt = Sample.ElevationDeg;
+				BestAz = Sample.AzimuthDeg;
+			}
+		}
+		GroundNoonAlt = BestAlt;
+		GroundNoonAz = BestAz;
+
+		// Daily arc: one marker per hour, so the tilted path across the sky is
+		// visible and clearly not a vertical circle over the east-west line.
+		for (int32 Index = 0; Index < GroundPathDots.Num(); ++Index)
+		{
+			AActor* Dot = GroundPathDots[Index];
+			if (!Dot)
+			{
+				continue;
+			}
+			const FGwsSunState Sample = GwsAstronomy::ComputeSun(
+				DayStartJd + static_cast<double>(Index) / 24.0, LatitudeDeg, 0.0, 0.0);
+			const double SampleAltRad = FMath::DegreesToRadians(Sample.ElevationDeg);
+			const double SampleAzRad = FMath::DegreesToRadians(Sample.AzimuthDeg);
+			const FVector SampleDir(
+				FMath::Cos(SampleAltRad) * FMath::Sin(SampleAzRad),
+				FMath::Cos(SampleAltRad) * FMath::Cos(SampleAzRad),
+				FMath::Sin(SampleAltRad));
+			const bool bVisible = Sample.ElevationDeg > -2.0;
+			Dot->SetActorHiddenInGame(!bVisible);
+			if (bVisible)
+			{
+				Dot->SetActorLocation(GroundOrigin + SampleDir * (GroundRadius * 0.94));
+			}
+		}
+	}
+
+	const double RiseAz = GroundRiseAz;
+	const double SetAz = GroundSetAz;
+	const double NoonAlt = GroundNoonAlt;
+	const double NoonAz = GroundNoonAz;
+	const TCHAR* RiseCompass = bGroundHasCrossing ? Compass8(RiseAz) : TEXT("--");
+	const TCHAR* SetCompass = bGroundHasCrossing ? Compass8(SetAz) : TEXT("--");
+	// Signed offset from the cardinal due-east / due-west point, measured
+	// towards north: azimuth grows clockwise from north, so a rise azimuth
+	// below 90 means the sun comes up NORTH of due east (and vice versa).
+	const double RiseNorth = 90.0 - RiseAz;
+	const double SetNorth = SetAz - 270.0;
 	const auto FlatDir = [](double AzimuthDeg) -> FVector
 	{
 		const double Rad = FMath::DegreesToRadians(AzimuthDeg);
@@ -429,9 +516,15 @@ void AGwsAstronomyGameMode::UpdateGroundObservation(float DeltaSeconds)
 		Label->GetTextRender()->SetText(FText::FromString(Text));
 	};
 	PlaceLabel(GroundRiseLabel, GroundOrigin + FlatDir(RiseAz) * (GroundRadius + 70.0),
-		FString::Printf(TEXT("RISE %s %.0f"), RiseCompass, RiseAz));
+		bGroundHasCrossing
+			? FString::Printf(TEXT("RISE %s %.0f  %.0f%s of E"), RiseCompass, RiseAz,
+				FMath::Abs(RiseNorth), RiseNorth >= 0.0 ? TEXT("N") : TEXT("S"))
+			: FString(TEXT("RISE -- polar")));
 	PlaceLabel(GroundSetLabel, GroundOrigin + FlatDir(SetAz) * (GroundRadius + 70.0),
-		FString::Printf(TEXT("SET %s %.0f"), SetCompass, SetAz));
+		bGroundHasCrossing
+			? FString::Printf(TEXT("SET %s %.0f  %.0f%s of W"), SetCompass, SetAz,
+				FMath::Abs(SetNorth), SetNorth >= 0.0 ? TEXT("N") : TEXT("S"))
+			: FString(TEXT("SET -- polar")));
 	PlaceLabel(GroundNoonLabel, GroundOrigin + NoonDir * (GroundRadius * 0.72),
 		FString::Printf(TEXT("NOON %.1f"), NoonAlt));
 
@@ -458,21 +551,52 @@ void AGwsAstronomyGameMode::UpdateGroundObservation(float DeltaSeconds)
 		const int32 Hour = FMath::FloorToInt(static_cast<float>(GroundHour));
 		const int32 Minute = FMath::FloorToInt(static_cast<float>((GroundHour - Hour) * 60.0f));
 		const TCHAR* Phase = Sun.ElevationDeg <= 0.0f
-			? TEXT("NIGHT / 夜间")
-			: (Sun.AzimuthDeg < 180.0 ? TEXT("AM / 上午") : TEXT("PM / 下午"));
+			? TEXT("NIGHT")
+			: (Sun.AzimuthDeg < 180.0 ? TEXT("AM") : TEXT("PM"));
 		const TCHAR* Hemisphere = LatitudeDeg >= 0.0 ? TEXT("N") : TEXT("S");
+		const FString RiseText = bGroundHasCrossing
+			? FString::Printf(TEXT("%s %.0f (%.0f%s)"), RiseCompass, RiseAz,
+				FMath::Abs(RiseNorth), RiseNorth >= 0.0 ? TEXT("N") : TEXT("S"))
+			: FString(TEXT("polar"));
+		const FString SetText = bGroundHasCrossing
+			? FString::Printf(TEXT("%s %.0f (%.0f%s)"), SetCompass, SetAz,
+				FMath::Abs(SetNorth), SetNorth >= 0.0 ? TEXT("N") : TEXT("S"))
+			: FString(TEXT("polar"));
 		const FString Text = FString::Printf(
-			TEXT("%02d:%02d  %s\nALT %.1f deg  AZ %.1f deg\nLAT %.1f%s  DECL %.1f  NOON %.1f\nRISE %s %.0f  SET %s %.0f"),
+			TEXT("%02d:%02d %s  ALT %.1f deg  AZ %.1f deg\nLAT %.1f%s  DECL %.1f  NOON %.1f\nRISE %s  SET %s"),
 			Hour, Minute, Phase, Sun.ElevationDeg, Sun.AzimuthDeg,
-			FMath::Abs(LatitudeDeg), Hemisphere, DeclDeg, NoonAlt,
-			RiseCompass, RiseAz, SetCompass, SetAz);
+			FMath::Abs(LatitudeDeg), Hemisphere, DeclDeg, NoonAlt, *RiseText, *SetText);
 		GroundReadout->GetTextRender()->SetText(FText::FromString(Text));
 	}
 
+	// Mirror the same numbers into the Slate panel: a deck-level TextRender can
+	// sit outside a first-person view, and the latitude/season difference is the
+	// whole point of this mode.
+	if (SubsolarWidget.IsValid())
+	{
+		const int32 Hour = FMath::FloorToInt(static_cast<float>(GroundHour));
+		const int32 Minute = FMath::FloorToInt(static_cast<float>((GroundHour - Hour) * 60.0f));
+		const TCHAR* Hemisphere = LatitudeDeg >= 0.0 ? TEXT("N") : TEXT("S");
+		const FString Info = FString::Printf(
+			TEXT("%02d:%02d   高度角 %.1f°   方位角 %.1f°   正午 %.1f°\n")
+			TEXT("纬度 %.1f°%s   赤纬 %.1f°\n")
+			TEXT("日出 %s %.0f°（正东偏%s %.0f°）   日落 %s %.0f°（正西偏%s %.0f°）"),
+			Hour, Minute, Sun.ElevationDeg, Sun.AzimuthDeg, NoonAlt,
+			FMath::Abs(LatitudeDeg), Hemisphere, DeclDeg,
+			RiseCompass, RiseAz, RiseNorth >= 0.0 ? TEXT("北") : TEXT("南"), FMath::Abs(RiseNorth),
+			SetCompass, SetAz, SetNorth >= 0.0 ? TEXT("北") : TEXT("南"), FMath::Abs(SetNorth));
+		if (Info != LastGroundInfo)
+		{
+			LastGroundInfo = Info;
+			SubsolarWidget->SetGroundInfo(Info);
+		}
+	}
+
 	UE_LOG(LogTemp, Display,
-		TEXT("GwsAstro GROUND lat=%.1f hour=%.2f alt=%.1f az=%.1f decl=%.1f noon=%.1f rise=%s %.0f set=%s %.0f"),
-		LatitudeDeg, GroundHour, Sun.ElevationDeg, Sun.AzimuthDeg, DeclDeg, NoonAlt,
-		RiseCompass, RiseAz, SetCompass, SetAz);
+		TEXT("GwsAstro GROUND lat=%.1f hour=%.2f alt=%.1f az=%.1f decl=%.1f noon=%.1f noon_az=%.1f rise=%s %.0f north_of_east=%.0f set=%s %.0f north_of_west=%.0f path=%d cross=%d"),
+		LatitudeDeg, GroundHour, Sun.ElevationDeg, Sun.AzimuthDeg, DeclDeg, NoonAlt, NoonAz,
+		RiseCompass, RiseAz, RiseNorth, SetCompass, SetAz, SetNorth,
+		GroundPathDots.Num(), bGroundHasCrossing ? 1 : 0);
 }
 
 void AGwsAstronomyGameMode::HandleGroundLatitude(float LatitudeDeg)
@@ -598,6 +722,19 @@ void AGwsAstronomyGameMode::CollectRevolutionActors()
 				else if (Tag == TEXT("ground-set-label"))
 				{
 					GroundSetLabel = Cast<ATextRenderActor>(Actor);
+				}
+				else if (Tag.StartsWith(TEXT("ground-path-")))
+				{
+					// "ground-path-00" .. "ground-path-24": one marker per hour.
+					const int32 DotIndex = FCString::Atoi(*Tag.RightChop(12));
+					if (DotIndex >= 0 && DotIndex < 32)
+					{
+						if (GroundPathDots.Num() <= DotIndex)
+						{
+							GroundPathDots.SetNum(DotIndex + 1);
+						}
+						GroundPathDots[DotIndex] = Actor;
+					}
 				}
 				continue;
 			}
@@ -902,7 +1039,22 @@ void AGwsAstronomyGameMode::SelectSubsolarView(int32 ViewId)
 	{
 		// Ground observation: fly to the gnomon deck and animate local solar time.
 		bGroundMode = true;
+		// Season/latitude geometry is recomputed on entry, and the clock starts a
+		// little before the real sunrise so the first thing visible is the sun
+		// coming up at its true azimuth for this latitude and season - not at a
+		// hard-coded due-east point.
+		bGroundGeomBuilt = false;
 		GroundHour = 6.0f;
+		{
+			const int32 EntryDay = 80 + FMath::RoundToInt((CurrentMonth - 3.0) * 365.0 / 12.0);
+			const double EntryJd = GwsAstronomy::JulianDateFromUtc(
+				FDateTime(2025, 1, 1) + FTimespan::FromDays(EntryDay - 1));
+			const FGwsSunState EntrySun = GwsAstronomy::ComputeSun(EntryJd, GroundLatitude, 0.0, 0.0);
+			if (HasHorizonCrossing(GroundLatitude, EntrySun.DeclinationDeg))
+			{
+				GroundHour = static_cast<float>(FMath::Fmod(EntrySun.SunriseUtcHours + 23.6, 24.0));
+			}
+		}
 		if (SubsolarWidget.IsValid())
 		{
 			SubsolarWidget->SetGroundMode(true);
@@ -934,10 +1086,11 @@ void AGwsAstronomyGameMode::SelectSubsolarView(int32 ViewId)
 		bCameraTransition = false;
 		UpdateCamera();
 		UpdateGroundObservation(0.0f);
-		UE_LOG(LogTemp, Display, TEXT("GwsAstro GROUND actors=%d sun=%d shadow=%d readout=%d rays=%d/%d/%d labels=%d/%d/%d"),
+		UE_LOG(LogTemp, Display, TEXT("GwsAstro GROUND actors=%d sun=%d shadow=%d readout=%d rays=%d/%d/%d labels=%d/%d/%d path=%d start_hour=%.2f"),
 			GroundActors.Num(), GroundSun ? 1 : 0, GroundShadow ? 1 : 0, GroundReadout ? 1 : 0,
 			GroundRiseRay ? 1 : 0, GroundNoonRay ? 1 : 0, GroundSetRay ? 1 : 0,
-			GroundRiseLabel ? 1 : 0, GroundNoonLabel ? 1 : 0, GroundSetLabel ? 1 : 0);
+			GroundRiseLabel ? 1 : 0, GroundNoonLabel ? 1 : 0, GroundSetLabel ? 1 : 0,
+			GroundPathDots.Num(), GroundHour);
 		return;
 	}
 	bGroundMode = false;

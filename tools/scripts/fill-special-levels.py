@@ -54,6 +54,7 @@ COLORS = {
     "EclipticFill": (0.95, 0.78, 0.25, 0.18),  # translucent gold plane
     "EquatorFill": (0.25, 0.78, 0.95, 0.18),   # translucent cyan plane
     "GroundSky": (0.16, 0.42, 0.78, 1.0),      # unlit two-sided sky dome
+    "SunPath": (1.00, 0.86, 0.46, 1.0),        # unlit hourly sun-path markers
     "GraticuleEquator": (0.95, 0.94, 0.30, 1.0),  # yellow: surface equator
     "GraticuleTropic": (0.98, 0.46, 0.14, 1.0),   # orange: tropics +/-23.44
     "GraticulePolar": (0.46, 0.86, 1.00, 1.0),    # ice blue: polar circles
@@ -226,10 +227,10 @@ def make_shared_assets(sink):
             earth = unreal.load_asset(SPHERE_SRC)
 
     mats = {name: make_material(MAT_PREFIX + kebab(name), color, sink,
-                                emissive=(name in ("Sun", "SubsolarDot", "GroundSky")),
+                                emissive=(name in ("Sun", "SubsolarDot", "GroundSky", "SunPath")),
                                 corona=(name == "SunCorona"),
                                 translucent=name.endswith("Fill"),
-                                unlit=(name in ("SubsolarDot", "GroundSky")),
+                                unlit=(name in ("SubsolarDot", "GroundSky", "SunPath")),
                                 two_sided=(name == "GroundSky"))
             for name, color in COLORS.items()}
     for _name, _au, _radius, color in PLANETS:
@@ -748,6 +749,14 @@ def add_ground_observation_stage(subsystem, mats, sink):
           "ground-sun", sink, material=mats["Sun"])
     spawn(subsystem, CUBE, (ox, oy, oz + 11.0), (1.0, 0.70, 0.22),
           "ground-shadow", sink, material=mats.get("Chalkboard"))
+
+    # Daily sun-path markers, one per hour. The GameMode puts each dot at the
+    # sun's real position for that hour, so the arc visibly tilts and shifts
+    # north/south of the east-west line as latitude and season change - the sun
+    # only rises due east at the equinoxes.
+    for hour in range(25):
+        spawn(subsystem, SPHERE_SRC, (ox + r * 0.94, oy, oz), (0.45, 0.45, 0.45),
+              "ground-path-%02d" % hour, sink, material=mats["SunPath"])
 
     # Rise / noon / set guides. The GameMode re-aims these when latitude or
     # season changes, so students can compare latitudes on the same deck.

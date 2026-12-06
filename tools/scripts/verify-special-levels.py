@@ -29,11 +29,11 @@ GRATICULE_MATERIALS = [
     "M-astro-graticule-polar", "M-astro-meridian",
 ]
 REVOLUTION_MATERIALS = ["M-astro-subsolar-dot", "M-astro-ecliptic-fill",
-                        "M-astro-equator-fill", "M-astro-ground-sky"]
+                        "M-astro-equator-fill", "M-astro-ground-sky", "M-astro-sun-path"]
 MOBILITY_TAGS = [
     "rev-earth", "rev-sun", "rev-subsolar", "rev-direct-ray",
     "rev-graticule-equator-00", "ground-sun", "sun-light",
-    "rev-ecliptic-r-fill", "rev-equator-r-fill",
+    "rev-ecliptic-r-fill", "rev-equator-r-fill", "ground-path-12",
 ]
 SHADOW_TAGS = [
     "rev-ecliptic-r-0", "rev-equator-r-0",
@@ -49,6 +49,7 @@ REVOLUTION_TAGS = [
     "rev-label-equator", "rev-label-tropic-north", "rev-label-polar-south",
     "rev-stage-title",
     "ground-horizon-", "ground-sky", "ground-deck", "ground-gnomon", "ground-sun", "ground-shadow",
+    "ground-path-00", "ground-path-24",
     "ground-rise-ray", "ground-noon-ray", "ground-set-ray",
     "ground-rise-label", "ground-noon-label", "ground-set-label", "ground-readout",
 ]

@@ -78,6 +78,7 @@ public:
 	void SetPlaying(bool bPlaying);
 	void SetGroundMode(bool bInGround);
 	void SetLatitude(float InLatitude);
+	void SetGroundInfo(const FString& InInfo);
 
 private:
 	FText GetMonthLabel() const;
@@ -109,6 +110,7 @@ private:
 	TSharedPtr<STextBlock> SpeedLabel;
 	TSharedPtr<SWidget> LatitudeRow;
 	TSharedPtr<STextBlock> LatitudeLabel;
+	TSharedPtr<STextBlock> GroundInfo;
 	TSharedPtr<SSlider> MonthSlider;
 	TSharedPtr<STextBlock> MonthValue;
 	TSharedPtr<STextBlock> TermValue;

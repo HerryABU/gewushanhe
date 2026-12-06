@@ -400,6 +400,15 @@ void SGwsSubsolarWidget::Construct(const FArguments& InArgs)
 				]
 				+ SVerticalBox::Slot().AutoHeight()
 				[
+					SAssignNew(GroundInfo, STextBlock)
+					.Text(FText::GetEmpty())
+					.Visibility(EVisibility::Collapsed)
+					.AutoWrapText(true)
+					.Font(FCoreStyle::GetDefaultFontStyle("Regular", 13))
+					.ColorAndOpacity(FSlateColor(FLinearColor(0.90f, 0.94f, 1.0f, 1.0f)))
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(FMargin(0.0f, 0.0f, 6.0f, 0.0f))
 					[
@@ -484,6 +493,18 @@ void SGwsSubsolarWidget::SetGroundMode(bool bInGround)
 	if (LatitudeRow.IsValid())
 	{
 		LatitudeRow->SetVisibility(bInGround ? EVisibility::Visible : EVisibility::Collapsed);
+	}
+	if (GroundInfo.IsValid())
+	{
+		GroundInfo->SetVisibility(bInGround ? EVisibility::Visible : EVisibility::Collapsed);
+	}
+}
+
+void SGwsSubsolarWidget::SetGroundInfo(const FString& InInfo)
+{
+	if (GroundInfo.IsValid())
+	{
+		GroundInfo->SetText(FText::FromString(InInfo));
 	}
 }
 

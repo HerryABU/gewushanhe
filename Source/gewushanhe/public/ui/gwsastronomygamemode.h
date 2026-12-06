@@ -174,6 +174,11 @@ private:
 	UPROPERTY()
 	TObjectPtr<ATextRenderActor> GroundSetLabel = nullptr;
 
+	// Hourly sun-path markers (0..24), so the daily arc is visible and tilts
+	// with latitude and season instead of looking like a due-east/west line.
+	UPROPERTY()
+	TArray<TObjectPtr<AActor>> GroundPathDots;
+
 	// All ground-stage actors; hidden unless the GROUND view is active.
 	UPROPERTY()
 	TArray<TObjectPtr<AActor>> GroundActors;
@@ -202,5 +207,18 @@ private:
 	FQuat EarthTiltQuat = FQuat::Identity; // fixed -23.44deg axial tilt captured at BeginPlay
 	float GroundHour = 6.0f;   // 0..24, animated in ground-observation mode
 	float GroundLatitude = 39.9f; // observer latitude, changed by the ground slider
+
+	// Season/latitude-only geometry, cached and recomputed when either moves.
+	// Rise/set azimuth comes from the real horizon crossing of the sun, so it is
+	// never hard-coded to due east or due west.
+	double GroundGeomDecl = 999.0;
+	double GroundGeomLat = 999.0;
+	bool bGroundGeomBuilt = false;
+	bool bGroundHasCrossing = true;
+	double GroundRiseAz = 90.0;
+	double GroundSetAz = 270.0;
+	double GroundNoonAlt = 0.0;
+	double GroundNoonAz = 180.0;
+	FString LastGroundInfo;
 	int32 CurrentView = 0;
 };
