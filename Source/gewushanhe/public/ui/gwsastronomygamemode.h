@@ -38,6 +38,10 @@ public:
 	// Public so the debug console command can drive camera modes in tests.
 	void SelectSubsolarView(int32 ViewId);
 
+	// Headless visual check: -gwsshot=<path> grabs one frame after the scene
+	// settles, so a screenshot can be inspected without watching the window.
+	void QueueScreenshot(const FString& InPath, float DelaySeconds);
+
 private:
 	// Diurnal mode.
 	void HandleParamsChanged(float LatitudeDeg, int32 DayOfYear, float HourUtc);
@@ -215,6 +219,10 @@ private:
 	bool bGlobeMode = false;
 	bool bShowGroundPath = true; // SUN PATH toggle for the hourly arc markers
 	float GlobePickLat = 39.9f;  // latitude chosen on the globe page
+	bool bScreenshotPending = false;
+	float ScreenshotCountdown = 0.0f;
+	FString ScreenshotPath;
+	bool bScreenshotWithUI = false;
 	bool bPlaying = true;
 	float CurrentSpeed = 1.0f;
 	float CurrentMonth = 3.0f;

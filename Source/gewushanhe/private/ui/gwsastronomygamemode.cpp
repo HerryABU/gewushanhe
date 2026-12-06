@@ -21,6 +21,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "UnrealClient.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Kismet/KismetMaterialLibrary.h"
@@ -234,6 +235,12 @@ void AGwsAstronomyGameMode::BeginPlay()
 			// Headless stand-in for the SUN PATH button / LAYERS checkbox.
 			HandleGroundPathToggle(SunPathOverride != 0);
 		}
+		FString ShotPath;
+		if (FParse::Value(FCommandLine::Get(), TEXT("gwsshot="), ShotPath))
+		{
+			bScreenshotWithUI = FParse::Param(FCommandLine::Get(), TEXT("gwsshotui"));
+			QueueScreenshot(ShotPath, 1.5f);
+		}
 		const bool bEarthMovable = RevEarth && RevEarth->GetRootComponent()
 			&& RevEarth->GetRootComponent()->GetMobility() == EComponentMobility::Movable;
 		const bool bLightMovable = SunLight && SunLight->GetRootComponent()
@@ -324,6 +331,21 @@ void AGwsAstronomyGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 void AGwsAstronomyGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	if (bScreenshotPending)
+	{
+		ScreenshotCountdown -= DeltaSeconds;
+		if (ScreenshotCountdown <= 0.0f)
+		{
+			bScreenshotPending = false;
+			// bShowUI=false captures the 3D scene only, which is what the
+			// pixel probe wants for a horizon check; the globe page is pure
+			// Slate, so it needs -gwsshotui to be visible at all.
+			FScreenshotRequest::RequestScreenshot(ScreenshotPath, bScreenshotWithUI, false);
+			UE_LOG(LogTemp, Display, TEXT("GwsAstro SHOT %s ui=%d"),
+				*ScreenshotPath, bScreenshotWithUI ? 1 : 0);
+		}
+	}
 
 	if (bGroundMode)
 	{
@@ -673,6 +695,13 @@ void AGwsAstronomyGameMode::UpdateGroundObservation(float DeltaSeconds)
 		LatitudeDeg, GroundHour, Sun.ElevationDeg, Sun.AzimuthDeg, DeclDeg, NoonAlt, NoonAz,
 		RiseCompass, RiseAz, RiseNorth, SetCompass, SetAz, SetNorth,
 		GroundPathDots.Num(), bGroundHasCrossing ? 1 : 0, ViewAzimuth);
+}
+
+void AGwsAstronomyGameMode::QueueScreenshot(const FString& InPath, float DelaySeconds)
+{
+	ScreenshotPath = InPath;
+	ScreenshotCountdown = DelaySeconds;
+	bScreenshotPending = true;
 }
 
 void AGwsAstronomyGameMode::HandleGroundLatitude(float LatitudeDeg)

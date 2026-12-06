@@ -53,7 +53,8 @@ COLORS = {
     "Equator": (0.20, 0.72, 0.86, 1.0),    # cyan: Earth's equatorial plane
     "EclipticFill": (0.95, 0.78, 0.25, 0.18),  # translucent gold plane
     "EquatorFill": (0.25, 0.78, 0.95, 0.18),   # translucent cyan plane
-    "GroundSky": (0.16, 0.42, 0.78, 1.0),      # unlit two-sided sky dome
+    "GroundSky": (0.004, 0.020, 0.160, 1.0),  # unlit two-sided sky dome
+    "GroundTerrain": (0.26, 0.30, 0.24, 1.0),  # land plane reaching the skyline
     "SunPath": (1.00, 0.86, 0.46, 1.0),        # unlit hourly sun-path markers
     "GraticuleEquator": (0.95, 0.94, 0.30, 1.0),  # yellow: surface equator
     "GraticuleTropic": (0.98, 0.46, 0.14, 1.0),   # orange: tropics +/-23.44
@@ -91,6 +92,9 @@ REV_EARTH_RADIUS = 190.0
 # gwsastronomygamemode.cpp (GROUND_ORIGIN / GROUND_RADIUS).
 GROUND_ORIGIN = (2600.0, 2600.0, 520.0)
 GROUND_RADIUS = 620.0
+# Sky dome AND land plane radius: matching them makes the horizon seamless, so
+# the visible sky is one dome instead of half a dome over a grey void.
+GROUND_SKY_RADIUS = 3000.0
 GNOMON_HEIGHT = 260.0
 
 
@@ -700,7 +704,8 @@ def add_ground_observation_stage(subsystem, mats, sink):
 
     # Sky dome: the observer stands INSIDE this two-sided unlit sphere, so the
     # ground view is an actual horizon scene rather than an orbit overview.
-    dome = spawn(subsystem, SPHERE_SRC, (ox, oy, oz), (60.0, 60.0, 60.0),
+    dome = spawn(subsystem, SPHERE_SRC, (ox, oy, oz),
+                 (GROUND_SKY_RADIUS / 50.0, GROUND_SKY_RADIUS / 50.0, GROUND_SKY_RADIUS / 50.0),
                  "ground-sky", sink, material=mats["GroundSky"])
     if dome:
         try:
@@ -708,6 +713,21 @@ def add_ground_observation_stage(subsystem, mats, sink):
                 "cast_shadow", False)
         except Exception as exc:  # noqa: BLE001
             log("  sky dome shadow skipped: %s" % exc, sink)
+
+    # Land plane out to the skyline. With only the 620-radius observation disc,
+    # the inside of the sky sphere was visible past its rim, so the frame showed
+    # a bright half-dome above a grey void - "only half the sky". The plane
+    # radius equals the sky radius, so ground and sky meet exactly at the
+    # horizon and the visible sky is one continuous dome.
+    terrain = spawn(subsystem, CYLINDER, (ox, oy, oz - 10.0),
+                    (GROUND_SKY_RADIUS / 50.0, GROUND_SKY_RADIUS / 50.0, 0.06),
+                    "ground-terrain", sink, material=mats.get("GroundTerrain"))
+    if terrain:
+        try:
+            terrain.get_editor_property("static_mesh_component").set_editor_property(
+                "cast_shadow", False)
+        except Exception as exc:  # noqa: BLE001
+            log("  terrain shadow skipped: %s" % exc, sink)
 
     # Horizon ring (32 segments) on the observation deck.
     segments = 32

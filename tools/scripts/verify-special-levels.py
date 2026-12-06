@@ -48,7 +48,7 @@ REVOLUTION_TAGS = [
     "rev-graticule-polar-south-", "rev-meridian-180-",
     "rev-label-equator", "rev-label-tropic-north", "rev-label-polar-south",
     "rev-stage-title",
-    "ground-horizon-", "ground-sky", "ground-deck", "ground-gnomon", "ground-sun", "ground-shadow",
+    "ground-horizon-", "ground-sky", "ground-terrain", "ground-deck", "ground-gnomon", "ground-sun", "ground-shadow",
     "ground-path-00", "ground-path-24",
     "ground-rise-ray", "ground-noon-ray", "ground-set-ray",
     "ground-rise-label", "ground-noon-label", "ground-set-label", "ground-readout",

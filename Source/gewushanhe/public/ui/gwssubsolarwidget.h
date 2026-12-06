@@ -19,7 +19,8 @@ DECLARE_DELEGATE_OneParam(FOnGwsSubsolarViewSelected, int32 /*0=top 1=side 2=fol
 DECLARE_DELEGATE(FOnGwsSubsolarPlayToggled);
 DECLARE_DELEGATE(FOnGwsSubsolarReturn);
 DECLARE_DELEGATE(FOnGwsSubsolarToDiurnal);
-DECLARE_DELEGATE_OneParam(FOnGwsGlobePathToggled, bool /*bVisible*/);DECLARE_DELEGATE_OneParam(FOnGwsGlobeLatPicked, float /*LatitudeDeg*/);
+DECLARE_DELEGATE_OneParam(FOnGwsGlobePathToggled, bool /*bVisible*/);
+DECLARE_DELEGATE_OneParam(FOnGwsGlobeLatPicked, float /*LatitudeDeg*/);
 DECLARE_DELEGATE(FOnGwsGlobeEnter);
 
 /** Annual subsolar-latitude cycle, drawn with official Slate primitives. */
@@ -94,6 +95,7 @@ class SGlobePicker : public SLeafWidget
 public:
 	SLATE_BEGIN_ARGS(SGlobePicker) {}
 		SLATE_EVENT(FOnGwsGlobeLatPicked, OnLatitudePicked)
+		SLATE_EVENT(FOnGwsGlobeEnter, OnEnterRequested)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
@@ -112,9 +114,14 @@ private:
 	void PickAt(const FGeometry& MyGeometry, const FVector2D& ScreenPosition);
 
 	FOnGwsGlobeLatPicked OnLatitudePicked;
+	/** Fire only for a clean click (press + release without dragging), which
+	 *  is the "click a place and go there" gesture. A drag is just tuning. */
+	FOnGwsGlobeEnter OnEnterRequested;
 	float DeclinationDeg = 0.0f;
 	float PickedLatDeg = 39.9f;
 	bool bDragging = false;
+	bool bDragged = false;
+	FVector2D PressScreenPos = FVector2D::ZeroVector;
 };
 
 /**
@@ -211,6 +218,7 @@ private:
 	TSharedPtr<SSubsolarCurve> Curve;
 
 	// Globe page: full-screen layer with the painted sphere and its readouts.
+	TSharedPtr<SWidget> LeftPanel;
 	TSharedPtr<SWidget> GlobeLayer;
 	TSharedPtr<SGlobePicker> GlobePicker;
 	TSharedPtr<STextBlock> GlobeValue;

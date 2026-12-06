@@ -24,8 +24,8 @@ namespace
 	// lands where the disc is actually drawn.
 	void GlobeLayout(const FVector2D& Size, FVector2D& OutCenter, float& OutRadius)
 	{
-		OutCenter = FVector2D(Size.X * 0.52f, Size.Y * 0.50f);
-		OutRadius = FMath::Min(Size.Y * 0.40f, Size.X * 0.40f);
+		OutCenter = FVector2D(Size.X * 0.50f, Size.Y * 0.50f);
+		OutRadius = FMath::Min(Size.Y * 0.42f, Size.X * 0.42f);
 	}
 
 	TSharedRef<SWidget> MakeSubsolarReadout(TSharedPtr<STextBlock>& OutText, const TCHAR* Label)
@@ -165,16 +165,15 @@ int32 SCompassRose::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 	};
 
 	// Disc background, reset per scanline so the panel behind never shows through.
-	TArray<FVector2D> Segment;
-	for (float Y = Center.Y - R; Y <= Center.Y + R; Y += 2.0f)
+	const FSlateBrush* DiscBrush = FCoreStyle::Get().GetBrush("WhiteBrush");
+	for (float Y = Center.Y - R; Y <= Center.Y + R; Y += 1.5f)
 	{
 		const float Dy = Y - Center.Y;
 		const float HalfW = FMath::Sqrt(FMath::Max(0.0f, R * R - Dy * Dy));
-		Segment.Reset();
-		Segment.Add(FVector2D(Center.X - HalfW, Y));
-		Segment.Add(FVector2D(Center.X + HalfW, Y));
-		FSlateDrawElement::MakeLines(OutDrawElements, LayerId, Paint, Segment,
-			ESlateDrawEffect::None, FLinearColor(0.035f, 0.055f, 0.090f, 1.0f), false, 2.6f);
+		FSlateDrawElement::MakeBox(OutDrawElements, LayerId,
+			AllottedGeometry.ToPaintGeometry(FVector2D(HalfW * 2.0f, 1.8f),
+				FSlateLayoutTransform(FVector2D(Center.X - HalfW, Y))),
+			DiscBrush, ESlateDrawEffect::None, FLinearColor(0.035f, 0.055f, 0.090f, 1.0f));
 	}
 	// Two rings so the disc reads as an instrument, not a blob.
 	for (int32 Ring = 0; Ring < 2; ++Ring)
@@ -292,6 +291,7 @@ int32 SCompassRose::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 void SGlobePicker::Construct(const FArguments& InArgs)
 {
 	OnLatitudePicked = InArgs._OnLatitudePicked;
+	OnEnterRequested = InArgs._OnEnterRequested;
 }
 
 void SGlobePicker::SetState(float InDeclinationDeg, float InPickedLatDeg)
@@ -320,6 +320,18 @@ int32 SGlobePicker::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 	float R = 0.0f;
 	GlobeLayout(Size, Center, R);
 	const FPaintGeometry Paint = AllottedGeometry.ToPaintGeometry();
+	// One-shot geometry report: a wrong allotted size makes the disc a
+	// postage stamp and the click mapping useless, and that is invisible in
+	// the painting code itself.
+	{
+		static int32 ReportCount = 0;
+		if (ReportCount < 3)
+		{
+			++ReportCount;
+			UE_LOG(LogTemp, Display, TEXT("GwsGlobePaint size=(%.1f,%.1f) center=(%.1f,%.1f) r=%.1f"),
+				Size.X, Size.Y, Center.X, Center.Y, R);
+		}
+	}
 
 	// Orthographic projection: (lat, lon) -> disc. +Y up, lon 0 faces the eye,
 	// so only |lon| <= 90 deg is on the visible hemisphere.
@@ -340,7 +352,10 @@ int32 SGlobePicker::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 		return R * static_cast<float>(FMath::Cos(FMath::DegreesToRadians(LatDeg)));
 	};
 	// Scanline fill between two latitudes: exact for a disc and independent of
-	// any texture, so the polar bands read as solid zones.
+	// any texture, so the polar bands read as solid zones. Filled with BOX
+	// elements, not lines: a 1-px line has no thickness on every renderer and
+	// the disc then looked like a couple of stray parallels.
+	const FSlateBrush* FillBrush = FCoreStyle::Get().GetBrush("WhiteBrush");
 	const auto FillBand = [&](double LatLow, double LatHigh, const FLinearColor& Color) -> int32
 	{
 		const double YLow = LatitudeY(LatHigh);   // higher latitude = smaller Y
@@ -349,16 +364,20 @@ int32 SGlobePicker::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 		{
 			return 0;
 		}
-		TArray<FVector2D> Segment;
-		for (double Y = YLow; Y <= YHigh; Y += 2.0)
+		for (double Y = YLow; Y < YHigh; Y += 1.5)
 		{
 			const double Dy = Y - Center.Y;
 			const double HalfW = FMath::Sqrt(FMath::Max(0.0, R * R - Dy * Dy));
-			Segment.Reset();
-			Segment.Add(FVector2D(Center.X - HalfW, Y));
-			Segment.Add(FVector2D(Center.X + HalfW, Y));
-			FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 1, Paint, Segment,
-				ESlateDrawEffect::None, Color, false, 2.6f);
+			if (HalfW < 0.5)
+			{
+				continue;
+			}
+			FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 1,
+				AllottedGeometry.ToPaintGeometry(
+					FVector2D(static_cast<float>(HalfW * 2.0), 1.8f),
+					FSlateLayoutTransform(
+						FVector2D(static_cast<float>(Center.X - HalfW), static_cast<float>(Y)))),
+				FillBrush, ESlateDrawEffect::None, Color);
 		}
 		return 1;
 	};
@@ -499,6 +518,8 @@ FReply SGlobePicker::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoint
 		return FReply::Unhandled();
 	}
 	bDragging = true;
+	bDragged = false;
+	PressScreenPos = MouseEvent.GetScreenSpacePosition();
 	PickAt(MyGeometry, MouseEvent.GetScreenSpacePosition());
 	return FReply::Handled().CaptureMouse(SharedThis(this));
 }
@@ -507,6 +528,13 @@ FReply SGlobePicker::OnMouseMove(const FGeometry& MyGeometry, const FPointerEven
 {
 	if (bDragging)
 	{
+		// A few pixels of slack: a real click always jitters slightly, and
+		// treating that as a drag would make the page impossible to enter.
+		if (!bDragged
+			&& FVector2D::Distance(MouseEvent.GetScreenSpacePosition(), PressScreenPos) > 6.0f)
+		{
+			bDragged = true;
+		}
 		PickAt(MyGeometry, MouseEvent.GetScreenSpacePosition());
 	}
 	return FReply::Handled();
@@ -515,6 +543,12 @@ FReply SGlobePicker::OnMouseMove(const FGeometry& MyGeometry, const FPointerEven
 FReply SGlobePicker::OnMouseButtonUp(const FGeometry&, const FPointerEvent&)
 {
 	bDragging = false;
+	if (!bDragged)
+	{
+		// Clean click on the sphere = "take me to this place".
+		OnEnterRequested.ExecuteIfBound();
+	}
+	bDragged = false;
 	return FReply::Handled().ReleaseMouseCapture();
 }
 
@@ -580,7 +614,8 @@ void SGwsSubsolarWidget::Construct(const FArguments& InArgs)
 			SNew(SBox)
 			.WidthOverride(420.0f)
 			[
-				SNew(SBorder)
+				SAssignNew(LeftPanel, SBorder)
+				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 				.BorderBackgroundColor(FLinearColor(0.02f, 0.05f, 0.09f, 0.92f))
 				.Padding(FMargin(16.0f))
 				[
@@ -646,6 +681,7 @@ void SGwsSubsolarWidget::Construct(const FArguments& InArgs)
 			.WidthOverride(250.0f)
 			[
 				SNew(SBorder)
+				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 				.BorderBackgroundColor(FLinearColor(0.02f, 0.05f, 0.09f, 0.92f))
 				.Padding(FMargin(14.0f))
 				[
@@ -770,6 +806,7 @@ void SGwsSubsolarWidget::Construct(const FArguments& InArgs)
 		.Padding(FMargin(0.0f, 0.0f, 0.0f, 24.0f))
 		[
 			SNew(SBorder)
+			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 			.BorderBackgroundColor(FLinearColor(0.02f, 0.05f, 0.09f, 0.92f))
 			.Padding(FMargin(16.0f, 12.0f))
 			[
@@ -933,6 +970,7 @@ void SGwsSubsolarWidget::Construct(const FArguments& InArgs)
 			// view bearings. Visible only while the ground view is active.
 			SAssignNew(CompassBox, SBorder)
 			.Visibility(EVisibility::Collapsed)
+			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 			.BorderBackgroundColor(FLinearColor(0.02f, 0.05f, 0.09f, 0.90f))
 			.Padding(FMargin(6.0f))
 			[
@@ -961,31 +999,35 @@ void SGwsSubsolarWidget::Construct(const FArguments& InArgs)
 			// distracts from the sphere. Collapsed until GLOBE is selected.
 			SAssignNew(GlobeLayer, SBorder)
 			.Visibility(EVisibility::Collapsed)
+			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 			.BorderBackgroundColor(FLinearColor(0.008f, 0.016f, 0.032f, 0.995f))
 			.Padding(FMargin(0.0f))
 			[
-				SNew(SBox)
-				.HAlign(HAlign_Center)
-				.VAlign(VAlign_Center)
+				// The globe takes whatever width is left over, so the disc is as
+				// large as the window allows instead of a hard-coded 560 px that
+				// ends up a postage stamp under a high-DPI layout scale.
+				// HAlign_Fill is load-bearing: a centred alignment keeps the
+				// leaf at its desired 560 px and the disc never grows with the
+				// window, which is exactly the "tiny globe" symptom.
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().FillWidth(1.0f).HAlign(HAlign_Fill).VAlign(VAlign_Fill)
 				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-					[
-						SNew(SBox)
-						.WidthOverride(560.0f)
-						.HeightOverride(560.0f)
-						[
-							SAssignNew(GlobePicker, SGlobePicker)
-							.OnLatitudePicked_Lambda([this](float LatitudeDeg) { OnGlobePicked(LatitudeDeg); })
-						]
-					]
+					SAssignNew(GlobePicker, SGlobePicker)
+					.OnLatitudePicked_Lambda([this](float LatitudeDeg) { OnGlobePicked(LatitudeDeg); })
+					.OnEnterRequested_Lambda([this]() { OnGlobeEnterDelegate.ExecuteIfBound(); })
+				]
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 					.Padding(FMargin(24.0f, 0.0f, 0.0f, 0.0f))
 					[
 						SNew(SBox)
-						.WidthOverride(360.0f)
+						.WidthOverride(380.0f)
 						[
-							SNew(SVerticalBox)
+							SNew(SBorder)
+							.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+							.BorderBackgroundColor(FLinearColor(0.03f, 0.06f, 0.11f, 0.96f))
+							.Padding(FMargin(18.0f))
+							[
+								SNew(SVerticalBox)
 							+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 6.0f))
 							[
 								SNew(STextBlock)
@@ -1140,6 +1182,12 @@ void SGwsSubsolarWidget::SetGlobeMode(bool bInGlobe)
 	if (GlobeLayer.IsValid())
 	{
 		GlobeLayer->SetVisibility(bInGlobe ? EVisibility::Visible : EVisibility::Collapsed);
+	}
+	// The globe sheet is opaque, but collapsing the orbit panels keeps them
+	// from stealing mouse input and from flashing through during the fade.
+	if (LeftPanel.IsValid())
+	{
+		LeftPanel->SetVisibility(bInGlobe ? EVisibility::Collapsed : EVisibility::Visible);
 	}
 }
 
