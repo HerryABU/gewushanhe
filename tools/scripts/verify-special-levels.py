@@ -28,6 +28,10 @@ GRATICULE_MATERIALS = [
     "M-astro-graticule-equator", "M-astro-graticule-tropic",
     "M-astro-graticule-polar", "M-astro-meridian",
 ]
+MOBILITY_TAGS = [
+    "rev-earth", "rev-sun", "rev-subsolar", "rev-direct-ray",
+    "rev-graticule-equator-00", "ground-sun", "sun-light",
+]
 REVOLUTION_TAGS = [
     "rev-sun", "rev-sun-corona", "rev-earth", "rev-subsolar", "rev-direct-ray", "rev-earth-axis",
     "rev-orbit-", "rev-ecliptic-r-", "rev-equator-r-", "rev-obliquity",
@@ -119,6 +123,7 @@ def main():
         materials = set()
         tilt_ok = None
         filler = 0
+        mobility = {}
         for actor in actors:
             try:
                 actor_tags = [str(t) for t in actor.get_editor_property("tags")]
@@ -126,6 +131,14 @@ def main():
                 actor_tags = []
             for tag in actor_tags:
                 tags.add(tag)
+                if tag in MOBILITY_TAGS:
+                    for prop in ("static_mesh_component", "light_component", "text_render"):
+                        try:
+                            comp = actor.get_editor_property(prop)
+                            if comp:
+                                mobility[tag] = str(comp.get_editor_property("mobility"))
+                        except Exception:  # noqa: BLE001
+                            pass
             if TAG in actor_tags:
                 filler += 1
             if isinstance(actor, unreal.StaticMeshActor):
@@ -154,8 +167,12 @@ def main():
         present_forbidden = [frag for frag in req.get("forbidden_tags", [])
                              if any(frag in tag for tag in tags)]
         tilt_required = "tilt_actor" in req
+        mobility_required = entry_id == "sun-earth"
+        missing_mobility = ([tag for tag in MOBILITY_TAGS if "MOVABLE" not in mobility.get(tag, "")]
+                            if mobility_required else [])
+        mobility_ok = not missing_mobility
         ok = (filler > 0 and not missing_tags and not missing_meshes and not missing_materials
-              and not present_forbidden
+              and not present_forbidden and mobility_ok
               and (not tilt_required or tilt_ok is True) and game_mode_ok)
         all_ok = all_ok and ok
 
@@ -170,6 +187,8 @@ def main():
             sink.append("  missing materials: %s" % missing_materials)
         if present_forbidden:
             sink.append("  FORBIDDEN static actors present: %s" % present_forbidden)
+        if mobility_required:
+            sink.append("  mobility movable=%s missing=%s" % (mobility_ok, missing_mobility))
         if tilt_required:
             sink.append("  axial_tilt=%.2fdeg ok=%s" % (AXIAL_TILT, tilt_ok))
         sink.append("  tags=%s" % sorted(t for t in tags if TAG not in t))

@@ -4,6 +4,7 @@
 
 #include "Camera/CameraActor.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/PointLight.h"
@@ -176,10 +177,17 @@ void AGwsAstronomyGameMode::BeginPlay()
 		{
 			SelectSubsolarView(3);
 		}
-		UE_LOG(LogTemp, Display, TEXT("GwsAstro READY mode=revolution earth=%d marker=%d ray=%d stage=%d hidden_static=%d mpc=%d ground=%d/%d/%d"),
-			RevEarth ? 1 : 0, RevSubsolar ? 1 : 0, RevDirectRay ? 1 : 0,
+		const bool bEarthMovable = RevEarth && RevEarth->GetRootComponent()
+			&& RevEarth->GetRootComponent()->GetMobility() == EComponentMobility::Movable;
+		const bool bLightMovable = SunLight && SunLight->GetRootComponent()
+			&& SunLight->GetRootComponent()->GetMobility() == EComponentMobility::Movable;
+		UE_LOG(LogTemp, Display, TEXT("GwsAstro READY mode=revolution earth=%d(%s) marker=%d ray=%d stage=%d hidden_static=%d mpc=%d ground=%d/%d/%d earth_movable=%d light_movable=%d light_actor=%s"),
+			RevEarth ? 1 : 0, RevEarth ? *RevEarth->GetName() : TEXT("none"),
+			RevSubsolar ? 1 : 0, RevDirectRay ? 1 : 0,
 			RevOrbitActors.Num(), StaticDiurnalActors.Num(), AstroMPC ? 1 : 0,
-			GroundActors.Num(), GroundSun ? 1 : 0, GroundReadout ? 1 : 0);
+			GroundActors.Num(), GroundSun ? 1 : 0, GroundReadout ? 1 : 0,
+			bEarthMovable ? 1 : 0, bLightMovable ? 1 : 0,
+			SunLight ? *SunLight->GetName() : TEXT("none"));
 		return;
 	}
 
@@ -413,6 +421,23 @@ void AGwsAstronomyGameMode::CollectRevolutionActors()
 		if (!Actor)
 		{
 			continue;
+		}
+
+		// Authoring-time assets were Static/Stationary, which keeps transforms
+		// in logs but prevents the renderer from moving them or applying
+		// dynamic light. Force runtime mobility on every stage actor, light
+		// included, before collecting / attaching anything.
+		if (Actor->ActorHasTag(FName(TEXT("GwsSpecialFiller"))))
+		{
+			TArray<USceneComponent*> SceneComponents;
+			Actor->GetComponents(SceneComponents);
+			for (USceneComponent* Component : SceneComponents)
+			{
+				if (Component && Component->GetMobility() != EComponentMobility::Movable)
+				{
+					Component->SetMobility(EComponentMobility::Movable);
+				}
+			}
 		}
 
 		// Hide the original static observation deck while the moving stage is

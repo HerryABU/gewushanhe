@@ -213,6 +213,13 @@ def spawn(subsystem, mesh_path, location, scale, tag, sink, rotation=None, mater
     comp.set_static_mesh(mesh)
     if material:
         comp.set_material(0, material)
+    # Every filler mesh can be animated by the astronomy GameMode. Static
+    # mobility keeps the transform in the actor list but does NOT update the
+    # rendered transform / dynamic lighting, which looks like "bound but dead".
+    try:
+        comp.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
+    except Exception as exc:  # noqa: BLE001
+        log("  mobility skipped: %s" % exc, sink)
     actor.set_actor_scale3d(unreal.Vector(*scale))
     if rotation is not None:
         actor.set_actor_rotation(unreal.Rotator(*rotation), False)
@@ -229,6 +236,7 @@ def sign(subsystem, text, location, tag, sink, size=22.0):
         comp.set_text(unreal.Text(str(text)))
         comp.set_editor_property("world_size", size)
         comp.set_editor_property("horizontal_alignment", unreal.HorizTextAligment.EHTA_CENTER)
+        comp.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
     except Exception as exc:  # noqa: BLE001
         log("  sign text skipped: %s" % exc, sink)
     actor.set_actor_rotation(unreal.Rotator(0, 0, 90), False)
@@ -244,9 +252,13 @@ def light(subsystem, light_class, location, rotation, tag, sink, intensity=None)
     if intensity is not None:
         try:
             key = "directional_light_component" if light_class is unreal.DirectionalLight else "light_component"
-            actor.get_editor_property(key).set_editor_property("intensity", intensity)
+            comp = actor.get_editor_property(key)
+            comp.set_editor_property("intensity", intensity)
+            # Stationary lights do not produce runtime dynamic lighting on
+            # movable objects. The sun must be Movable for the moving earth.
+            comp.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
         except Exception as exc:  # noqa: BLE001
-            log("  intensity skipped: %s" % exc, sink)
+            log("  intensity/mobility skipped: %s" % exc, sink)
     actor.set_editor_property("tags", [unreal.Name(TAG), unreal.Name(tag)])
     return actor
 
@@ -293,6 +305,10 @@ def beam(subsystem, start, end, thickness, tag, sink, material=None):
     comp.set_static_mesh(unreal.load_asset(CUBE))
     if material:
         comp.set_material(0, material)
+    try:
+        comp.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
+    except Exception as exc:  # noqa: BLE001
+        log("  beam mobility skipped: %s" % exc, sink)
     actor.set_actor_scale3d(unreal.Vector(length / 100.0, thickness, thickness))
     actor.set_actor_rotation(rot, False)
     actor.set_editor_property("tags", [unreal.Name(TAG), unreal.Name(tag)])
