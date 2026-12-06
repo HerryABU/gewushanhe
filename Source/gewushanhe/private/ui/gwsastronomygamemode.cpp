@@ -547,6 +547,12 @@ void AGwsAstronomyGameMode::CollectRevolutionActors()
 		for (const FName& TagName : Actor->Tags)
 		{
 			const FString Tag = TagName.ToString();
+			if (Tag.StartsWith(TEXT("rev-"))
+				&& !AllRevolutionActors.ContainsByPredicate(
+					[Actor](const TObjectPtr<AActor>& Item) { return Item == Actor; }))
+			{
+				AllRevolutionActors.Add(Actor);
+			}
 			// Ground-stage actors are tagged "ground-*", not "rev-*": check
 			// them before the revolution-prefix filter, otherwise the ground
 			// view never finds its sun / shadow / readout.
@@ -902,6 +908,15 @@ void AGwsAstronomyGameMode::SelectSubsolarView(int32 ViewId)
 			SubsolarWidget->SetGroundMode(true);
 			SubsolarWidget->SetLatitude(GroundLatitude);
 		}
+		// Hide the whole space stage: ground view must be an eye-level scene,
+		// not an overview of the orbit floating in space.
+		for (AActor* Actor : AllRevolutionActors)
+		{
+			if (Actor)
+			{
+				Actor->SetActorHiddenInGame(true);
+			}
+		}
 		for (AActor* Actor : GroundActors)
 		{
 			if (Actor)
@@ -909,11 +924,15 @@ void AGwsAstronomyGameMode::SelectSubsolarView(int32 ViewId)
 				Actor->SetActorHiddenInGame(false);
 			}
 		}
-		TargetCameraFocus = GroundOrigin;
-		TargetCameraYaw = -55.0f;
-		TargetCameraPitch = -22.0f;
-		TargetCameraDistance = 1450.0f;
-		bCameraTransition = true;
+		// Stand west-southwest of the gnomon and look east toward the sunrise
+		// horizon. CameraDistance=1 keeps this first-person, not orbital.
+		const FVector Eye = GroundOrigin + FVector(-420.0, -140.0, 210.0);
+		CameraFocus = TargetCameraFocus = Eye;
+		CameraYaw = TargetCameraYaw = 0.0f;
+		CameraPitch = TargetCameraPitch = -4.0f;
+		CameraDistance = TargetCameraDistance = 1.0f;
+		bCameraTransition = false;
+		UpdateCamera();
 		UpdateGroundObservation(0.0f);
 		UE_LOG(LogTemp, Display, TEXT("GwsAstro GROUND actors=%d sun=%d shadow=%d readout=%d rays=%d/%d/%d labels=%d/%d/%d"),
 			GroundActors.Num(), GroundSun ? 1 : 0, GroundShadow ? 1 : 0, GroundReadout ? 1 : 0,
@@ -931,6 +950,13 @@ void AGwsAstronomyGameMode::SelectSubsolarView(int32 ViewId)
 		if (Actor)
 		{
 			Actor->SetActorHiddenInGame(true);
+		}
+	}
+	for (AActor* Actor : AllRevolutionActors)
+	{
+		if (Actor)
+		{
+			Actor->SetActorHiddenInGame(false);
 		}
 	}
 	switch (ViewId)

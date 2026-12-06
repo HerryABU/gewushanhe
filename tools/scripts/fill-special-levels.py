@@ -53,6 +53,7 @@ COLORS = {
     "Equator": (0.20, 0.72, 0.86, 1.0),    # cyan: Earth's equatorial plane
     "EclipticFill": (0.95, 0.78, 0.25, 0.18),  # translucent gold plane
     "EquatorFill": (0.25, 0.78, 0.95, 0.18),   # translucent cyan plane
+    "GroundSky": (0.16, 0.42, 0.78, 1.0),      # unlit two-sided sky dome
     "GraticuleEquator": (0.95, 0.94, 0.30, 1.0),  # yellow: surface equator
     "GraticuleTropic": (0.98, 0.46, 0.14, 1.0),   # orange: tropics +/-23.44
     "GraticulePolar": (0.46, 0.86, 1.00, 1.0),    # ice blue: polar circles
@@ -117,9 +118,28 @@ def clear_filler(subsystem, sink):
     return removed
 
 
-def make_material(path, color, sink, emissive=False, corona=False, translucent=False, unlit=False):
+def make_material(path, color, sink, emissive=False, corona=False, translucent=False,
+                  unlit=False, two_sided=False):
     if unreal.EditorAssetLibrary.does_asset_exist(path):
-        return unreal.load_asset(path)
+        mat = unreal.load_asset(path)
+        # Existing unlit assets may have been created before the emissive
+        # connection was added (unlit shading reads Emissive, not BaseColor).
+        if mat and (unlit or two_sided):
+            lib = unreal.MaterialEditingLibrary
+            colour = lib.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector,
+                                                    -420, -80)
+            colour.set_editor_property("constant", unreal.LinearColor(*color))
+            try:
+                if unlit:
+                    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+                    lib.connect_material_property(colour, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+                if two_sided:
+                    mat.set_editor_property("two_sided", True)
+                lib.recompile_material(mat)
+                unreal.EditorAssetLibrary.save_asset(path)
+            except Exception as exc:  # noqa: BLE001
+                log("  existing material repair skipped for %s: %s" % (path, exc), sink)
+        return mat
     unreal.EditorAssetLibrary.make_directory(path.rsplit("/", 1)[0])
     tools = unreal.AssetToolsHelpers.get_asset_tools()
     mat = tools.create_asset(
@@ -169,6 +189,11 @@ def make_material(path, color, sink, emissive=False, corona=False, translucent=F
             mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
         except Exception as exc:  # noqa: BLE001
             log("  unlit shading skipped for %s: %s" % (path, exc), sink)
+    if two_sided:
+        try:
+            mat.set_editor_property("two_sided", True)
+        except Exception as exc:  # noqa: BLE001
+            log("  two-sided skipped for %s: %s" % (path, exc), sink)
     if translucent:
         # Filled reference planes: see through them from both sides, and do
         # not let them occlude / shade the globe. Shadow casting is disabled
@@ -201,10 +226,11 @@ def make_shared_assets(sink):
             earth = unreal.load_asset(SPHERE_SRC)
 
     mats = {name: make_material(MAT_PREFIX + kebab(name), color, sink,
-                                emissive=(name == "Sun"),
+                                emissive=(name in ("Sun", "SubsolarDot", "GroundSky")),
                                 corona=(name == "SunCorona"),
                                 translucent=name.endswith("Fill"),
-                                unlit=(name == "SubsolarDot"))
+                                unlit=(name in ("SubsolarDot", "GroundSky")),
+                                two_sided=(name == "GroundSky"))
             for name, color in COLORS.items()}
     for _name, _au, _radius, color in PLANETS:
         key = "Planet" + _name
@@ -670,6 +696,17 @@ def add_ground_observation_stage(subsystem, mats, sink):
     """
     ox, oy, oz = GROUND_ORIGIN
     r = GROUND_RADIUS
+
+    # Sky dome: the observer stands INSIDE this two-sided unlit sphere, so the
+    # ground view is an actual horizon scene rather than an orbit overview.
+    dome = spawn(subsystem, SPHERE_SRC, (ox, oy, oz), (60.0, 60.0, 60.0),
+                 "ground-sky", sink, material=mats["GroundSky"])
+    if dome:
+        try:
+            dome.get_editor_property("static_mesh_component").set_editor_property(
+                "cast_shadow", False)
+        except Exception as exc:  # noqa: BLE001
+            log("  sky dome shadow skipped: %s" % exc, sink)
 
     # Horizon ring (32 segments) on the observation deck.
     segments = 32
