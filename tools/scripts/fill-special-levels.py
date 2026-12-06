@@ -44,12 +44,15 @@ COLORS = {
     "SunCorona": (1.0, 0.42, 0.06, 0.42),
     "Moon": (0.68, 0.68, 0.66, 1.0),
     "Subsolar": (0.92, 0.12, 0.10, 1.0),
+    "SubsolarDot": (1.00, 0.05, 0.03, 1.0),  # unlit flat red dot, no glass specular
     "SubsolarHalo": (1.00, 0.34, 0.10, 0.35),
     "Chalkboard": (0.05, 0.18, 0.10, 1.0),
     "Desk": (0.48, 0.32, 0.18, 1.0),
     "Bench": (0.34, 0.38, 0.42, 1.0),
     "Ecliptic": (0.85, 0.70, 0.22, 1.0),   # gold: Earth's orbital plane
     "Equator": (0.20, 0.72, 0.86, 1.0),    # cyan: Earth's equatorial plane
+    "EclipticFill": (0.95, 0.78, 0.25, 0.18),  # translucent gold plane
+    "EquatorFill": (0.25, 0.78, 0.95, 0.18),   # translucent cyan plane
     "GraticuleEquator": (0.95, 0.94, 0.30, 1.0),  # yellow: surface equator
     "GraticuleTropic": (0.98, 0.46, 0.14, 1.0),   # orange: tropics +/-23.44
     "GraticulePolar": (0.46, 0.86, 1.00, 1.0),    # ice blue: polar circles
@@ -114,7 +117,7 @@ def clear_filler(subsystem, sink):
     return removed
 
 
-def make_material(path, color, sink, emissive=False, corona=False):
+def make_material(path, color, sink, emissive=False, corona=False, translucent=False, unlit=False):
     if unreal.EditorAssetLibrary.does_asset_exist(path):
         return unreal.load_asset(path)
     unreal.EditorAssetLibrary.make_directory(path.rsplit("/", 1)[0])
@@ -160,6 +163,24 @@ def make_material(path, color, sink, emissive=False, corona=False):
             lib.connect_material_property(alpha, "", unreal.MaterialProperty.MP_OPACITY)
         except Exception as exc:  # noqa: BLE001
             log("  corona blend skipped for %s: %s" % (path, exc), sink)
+    if unlit:
+        # Subsolar marker must read as a flat red dot, not a lit/glass bead.
+        try:
+            mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+        except Exception as exc:  # noqa: BLE001
+            log("  unlit shading skipped for %s: %s" % (path, exc), sink)
+    if translucent:
+        # Filled reference planes: see through them from both sides, and do
+        # not let them occlude / shade the globe. Shadow casting is disabled
+        # on the actor side as well.
+        try:
+            mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+            mat.set_editor_property("two_sided", True)
+            alpha = lib.create_material_expression(mat, unreal.MaterialExpressionConstant, -420, 300)
+            alpha.set_editor_property("r", color[3] if len(color) > 3 else 0.2)
+            lib.connect_material_property(alpha, "", unreal.MaterialProperty.MP_OPACITY)
+        except Exception as exc:  # noqa: BLE001
+            log("  translucent blend skipped for %s: %s" % (path, exc), sink)
     lib.recompile_material(mat)
     unreal.EditorAssetLibrary.save_asset(path)
     return mat
@@ -181,7 +202,9 @@ def make_shared_assets(sink):
 
     mats = {name: make_material(MAT_PREFIX + kebab(name), color, sink,
                                 emissive=(name == "Sun"),
-                                corona=(name == "SunCorona"))
+                                corona=(name == "SunCorona"),
+                                translucent=name.endswith("Fill"),
+                                unlit=(name == "SubsolarDot"))
             for name, color in COLORS.items()}
     for _name, _au, _radius, color in PLANETS:
         key = "Planet" + _name
@@ -307,8 +330,11 @@ def beam(subsystem, start, end, thickness, tag, sink, material=None):
         comp.set_material(0, material)
     try:
         comp.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
+        # Decorative beams (orbit rings, graticule, obliquity outlines) must
+        # not paint dark stripes on the globe when the sun PointLight moves.
+        comp.set_editor_property("cast_shadow", False)
     except Exception as exc:  # noqa: BLE001
-        log("  beam mobility skipped: %s" % exc, sink)
+        log("  beam flags skipped: %s" % exc, sink)
     actor.set_actor_scale3d(unreal.Vector(length / 100.0, thickness, thickness))
     actor.set_actor_rotation(rot, False)
     actor.set_editor_property("tags", [unreal.Name(TAG), unreal.Name(tag)])
@@ -468,16 +494,34 @@ def add_revolution_stage(subsystem, earth_path, mats, sink):
             beam(subsystem, pts[i], pts[(i + 1) % 4], 0.030,
                  "%s-%d" % (tag, i), sink, mat)
 
+    def orect_fill(center, rotation, mat, tag):
+        # Engine Plane is 100x100 in local XY; scale it to the same footprint
+        # as the outline rectangle. Translucent material + cast_shadow=False
+        # makes this a teaching aid, not a physical occluder.
+        actor = spawn(subsystem, PLANE, center,
+                      (orect * 2.0 / 100.0, orect * 0.84 / 100.0, 1.0),
+                      tag, sink, rotation=rotation, material=mat)
+        if actor:
+            try:
+                actor.get_editor_property("static_mesh_component").set_editor_property(
+                    "cast_shadow", False)
+            except Exception as exc:  # noqa: BLE001
+                log("  fill shadow skipped: %s" % exc, sink)
+        return actor
+
     ex, ey, ez = start
     ecl_pts = [(ex - orect, ey - orect * 0.42, ez), (ex + orect, ey - orect * 0.42, ez),
                (ex + orect, ey + orect * 0.42, ez), (ex - orect, ey + orect * 0.42, ez)]
     orect_edges(ecl_pts, mats["Ecliptic"], "rev-ecliptic-r")
+    orect_fill((ex, ey, ez), (0.0, 0.0, 0.0), mats["EclipticFill"], "rev-ecliptic-r-fill")
     eq_pts = []
     for px, py, pz in ecl_pts:
         dy, dz = py - ey, pz - ez
         eq_pts.append((px, ey + dy * math.cos(tilt) - dz * math.sin(tilt),
                        ez + dy * math.sin(tilt) + dz * math.cos(tilt)))
     orect_edges(eq_pts, mats["Equator"], "rev-equator-r")
+    # UE roll +AXIAL_TILT reproduces the same X-axis rotation used for eq_pts.
+    orect_fill((ex, ey, ez), (AXIAL_TILT, 0.0, 0.0), mats["EquatorFill"], "rev-equator-r-fill")
     sign(subsystem, "OBLIQUITY 23.44 DEG - GOLD ECLIPTIC / CYAN EQUATOR",
          (ex, ey, ez + 560), "rev-obliquity", sink, 17)
 
@@ -535,11 +579,12 @@ def add_revolution_stage(subsystem, earth_path, mats, sink):
 
     sun_dx, sun_dy, sun_dz = REV_SUN[0] - start[0], REV_SUN[1] - start[1], REV_SUN[2] - start[2]
     sun_norm = math.sqrt(sun_dx * sun_dx + sun_dy * sun_dy + sun_dz * sun_dz)
-    subsolar = tuple(start[i] + (REV_EARTH_RADIUS + 4.0) * (REV_SUN[i] - start[i]) / sun_norm
+    subsolar = tuple(start[i] + (REV_EARTH_RADIUS + 2.0) * (REV_SUN[i] - start[i]) / sun_norm
                      for i in range(3))
-    # Subsolar marker: a single small dot + a thin direct ray. No halo sphere.
-    spawn(subsystem, SPHERE_SRC, subsolar, (0.55, 0.55, 0.55),
-          "rev-subsolar", sink, material=mats["Subsolar"])
+    # Subsolar marker: a tiny unlit flat-looking dot + a thin direct ray.
+    # No halo, no lit sphere: the old 0.55 lit sphere read as a pink glass bead.
+    spawn(subsystem, SPHERE_SRC, subsolar, (0.25, 0.25, 0.25),
+          "rev-subsolar", sink, material=mats["SubsolarDot"])
     beam(subsystem, REV_SUN, subsolar, 0.07, "rev-direct-ray", sink, mats["Subsolar"])
     sign(subsystem, "SUBSOLAR POINT (RED MARKER)",
          (subsolar[0] - 120, subsolar[1] - 220, subsolar[2] + 150),

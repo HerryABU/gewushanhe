@@ -28,13 +28,20 @@ GRATICULE_MATERIALS = [
     "M-astro-graticule-equator", "M-astro-graticule-tropic",
     "M-astro-graticule-polar", "M-astro-meridian",
 ]
+REVOLUTION_MATERIALS = ["M-astro-subsolar-dot", "M-astro-ecliptic-fill", "M-astro-equator-fill"]
 MOBILITY_TAGS = [
     "rev-earth", "rev-sun", "rev-subsolar", "rev-direct-ray",
     "rev-graticule-equator-00", "ground-sun", "sun-light",
+    "rev-ecliptic-r-fill", "rev-equator-r-fill",
+]
+SHADOW_TAGS = [
+    "rev-ecliptic-r-0", "rev-equator-r-0",
+    "rev-ecliptic-r-fill", "rev-equator-r-fill",
 ]
 REVOLUTION_TAGS = [
     "rev-sun", "rev-sun-corona", "rev-earth", "rev-subsolar", "rev-direct-ray", "rev-earth-axis",
-    "rev-orbit-", "rev-ecliptic-r-", "rev-equator-r-", "rev-obliquity",
+    "rev-orbit-", "rev-ecliptic-r-", "rev-equator-r-", "rev-ecliptic-r-fill",
+    "rev-equator-r-fill", "rev-obliquity",
     "exposure-lock", "rev-ecliptic-r-0",
     "rev-term-", "rev-graticule-equator-", "rev-graticule-tropic-north-",
     "rev-graticule-polar-south-", "rev-meridian-180-",
@@ -54,7 +61,7 @@ REQUIREMENTS = {
         # deck and no extra celestial bodies. Everything visible is animated.
         "tags": ["sun-light", "player-start"] + REVOLUTION_TAGS,
         "meshes": [EARTH_MESH.rsplit("/", 1)[1], "Sphere"],
-        "materials": [EARTH_TEXTURED_MAT] + GRATICULE_MATERIALS,
+        "materials": [EARTH_TEXTURED_MAT] + GRATICULE_MATERIALS + REVOLUTION_MATERIALS,
         "tilt_actor": "rev-earth",
         "forbidden_tags": ["sun-arc-", "noon-sun-", "compass-", "subsolar-point",
                            "observer", "horizon-ring-", "season-summer"],
@@ -122,8 +129,10 @@ def main():
         meshes = set()
         materials = set()
         tilt_ok = None
+        subsolar_scale = None
         filler = 0
         mobility = {}
+        cast_shadow = {}
         for actor in actors:
             try:
                 actor_tags = [str(t) for t in actor.get_editor_property("tags")]
@@ -139,6 +148,13 @@ def main():
                                 mobility[tag] = str(comp.get_editor_property("mobility"))
                         except Exception:  # noqa: BLE001
                             pass
+                if tag in SHADOW_TAGS:
+                    try:
+                        comp = actor.get_editor_property("static_mesh_component")
+                        if comp:
+                            cast_shadow[tag] = bool(comp.get_editor_property("cast_shadow"))
+                    except Exception:  # noqa: BLE001
+                        pass
             if TAG in actor_tags:
                 filler += 1
             if isinstance(actor, unreal.StaticMeshActor):
@@ -152,6 +168,11 @@ def main():
                         materials.add(material.get_path_name().rsplit("/", 1)[1].split(".")[0])
                 except Exception:  # noqa: BLE001
                     pass
+                if "rev-subsolar" in actor_tags:
+                    try:
+                        subsolar_scale = actor.get_actor_scale3d().x
+                    except Exception:  # noqa: BLE001
+                        pass
             target_tag = REQUIREMENTS[entry_id].get("tilt_actor")
             if target_tag and target_tag in actor_tags:
                 try:
@@ -173,8 +194,13 @@ def main():
         missing_mobility = ([tag for tag in MOBILITY_TAGS if "MOVABLE" not in mobility.get(tag, "")]
                             if mobility_required else [])
         mobility_ok = not missing_mobility
+        shadow_ok = mobility_required and all(tag in cast_shadow and not cast_shadow[tag]
+                                              for tag in SHADOW_TAGS)
+        subsolar_ok = (not mobility_required
+                       or (subsolar_scale is not None and subsolar_scale <= 0.3))
         ok = (filler > 0 and not missing_tags and not missing_meshes and not missing_materials
               and not present_forbidden and mobility_ok
+              and (not mobility_required or shadow_ok) and subsolar_ok
               and (not tilt_required or tilt_ok is True) and game_mode_ok)
         all_ok = all_ok and ok
 
@@ -191,6 +217,10 @@ def main():
             sink.append("  FORBIDDEN static actors present: %s" % present_forbidden)
         if mobility_required:
             sink.append("  mobility movable=%s missing=%s" % (mobility_ok, missing_mobility))
+            sink.append("  reference planes cast_shadow_off=%s values=%s" % (
+                shadow_ok, cast_shadow))
+            sink.append("  subsolar marker scale=%.3f ok=%s" % (
+                subsolar_scale or -1.0, subsolar_ok))
         if tilt_required:
             sink.append("  axial_tilt=%.2fdeg ok=%s" % (AXIAL_TILT, tilt_ok))
         sink.append("  tags=%s" % sorted(t for t in tags if TAG not in t))

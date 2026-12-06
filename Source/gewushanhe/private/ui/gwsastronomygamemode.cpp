@@ -688,7 +688,7 @@ void AGwsAstronomyGameMode::UpdateRevolution()
 		- PoleAxis * FVector::DotProduct(SunDirection, PoleAxis)).GetSafeNormal();
 	const FVector SubsolarDirection = (EquatorProjection * FMath::Cos(DeclinationRad)
 		+ PoleAxis * FMath::Sin(DeclinationRad)).GetSafeNormal();
-	const FVector SubsolarPos = EarthPos + SubsolarDirection * (RevEarthRadius + 4.0);
+	const FVector SubsolarPos = EarthPos + SubsolarDirection * (RevEarthRadius + 2.0);
 	if (RevSubsolar)
 	{
 		RevSubsolar->SetActorLocation(SubsolarPos);
