@@ -13,6 +13,7 @@ class STextBlock;
 
 DECLARE_DELEGATE_OneParam(FOnGwsSubsolarMonthChanged, float /*Month*/);
 DECLARE_DELEGATE_OneParam(FOnGwsSubsolarSpeedChanged, float /*SpeedMultiplier*/);
+DECLARE_DELEGATE_OneParam(FOnGwsSubsolarLatitudeChanged, float /*LatitudeDeg*/);
 DECLARE_DELEGATE_TwoParams(FOnGwsSubsolarLayerChanged, int32 /*LayerId*/, bool /*bVisible*/);
 DECLARE_DELEGATE_OneParam(FOnGwsSubsolarViewSelected, int32 /*0=top 1=side 2=follow*/);
 DECLARE_DELEGATE(FOnGwsSubsolarPlayToggled);
@@ -60,6 +61,7 @@ public:
 	SLATE_BEGIN_ARGS(SGwsSubsolarWidget) {}
 		SLATE_EVENT(FOnGwsSubsolarMonthChanged, OnMonthChanged)
 		SLATE_EVENT(FOnGwsSubsolarSpeedChanged, OnSpeedChanged)
+		SLATE_EVENT(FOnGwsSubsolarLatitudeChanged, OnGroundLatitudeChanged)
 		SLATE_EVENT(FOnGwsSubsolarLayerChanged, OnLayerChanged)
 		SLATE_EVENT(FOnGwsSubsolarViewSelected, OnViewSelected)
 		SLATE_EVENT(FOnGwsSubsolarPlayToggled, OnPlayToggled)
@@ -74,11 +76,15 @@ public:
 	void SetReadout(const FGwsSubsolarReadout& Readout);
 	void SetMonth(float InMonth);
 	void SetPlaying(bool bPlaying);
+	void SetGroundMode(bool bInGround);
+	void SetLatitude(float InLatitude);
 
 private:
 	FText GetMonthLabel() const;
 	FText GetSpeedLabel() const;
+	FText GetLatitudeLabel() const;
 	void OnMonthSliderChanged(float Value);
+	void OnLatitudeSliderChanged(float Value);
 	void OnSpeedSliderChanged(float Value);
 	void JumpToMonth(float Value);
 	FReply OnPlayClicked();
@@ -87,6 +93,7 @@ private:
 
 	FOnGwsSubsolarMonthChanged OnMonthChanged;
 	FOnGwsSubsolarSpeedChanged OnSpeedChanged;
+	FOnGwsSubsolarLatitudeChanged OnGroundLatitudeChanged;
 	FOnGwsSubsolarLayerChanged OnLayerChangedDelegate;
 	FOnGwsSubsolarViewSelected OnViewSelected;
 	FOnGwsSubsolarPlayToggled OnPlayToggled;
@@ -95,10 +102,13 @@ private:
 
 	float Month = 3.0f;
 	float SpeedMultiplier = 1.0f;
+	float GroundLatitude = 39.9f;
 	bool bPlaying = true;
 
 	TSharedPtr<STextBlock> MonthLabel;
 	TSharedPtr<STextBlock> SpeedLabel;
+	TSharedPtr<SWidget> LatitudeRow;
+	TSharedPtr<STextBlock> LatitudeLabel;
 	TSharedPtr<SSlider> MonthSlider;
 	TSharedPtr<STextBlock> MonthValue;
 	TSharedPtr<STextBlock> TermValue;

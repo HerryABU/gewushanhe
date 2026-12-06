@@ -111,6 +111,7 @@ void SGwsSubsolarWidget::Construct(const FArguments& InArgs)
 {
 	OnMonthChanged = InArgs._OnMonthChanged;
 	OnSpeedChanged = InArgs._OnSpeedChanged;
+	OnGroundLatitudeChanged = InArgs._OnGroundLatitudeChanged;
 	OnLayerChangedDelegate = InArgs._OnLayerChanged;
 	OnViewSelected = InArgs._OnViewSelected;
 	OnPlayToggled = InArgs._OnPlayToggled;
@@ -373,6 +374,32 @@ void SGwsSubsolarWidget::Construct(const FArguments& InArgs)
 				]
 				+ SVerticalBox::Slot().AutoHeight()
 				[
+					SAssignNew(LatitudeRow, SHorizontalBox)
+					.Visibility(EVisibility::Collapsed)
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.0f, 0.0f, 10.0f, 0.0f))
+					[
+						SAssignNew(LatitudeLabel, STextBlock)
+						.Text(GetLatitudeLabel())
+						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 14))
+						.ColorAndOpacity(FSlateColor(FLinearColor(0.50f, 0.92f, 0.72f, 1.0f)))
+					]
+					+ SHorizontalBox::Slot().FillWidth(1.0f).MinWidth(200.0f).VAlign(VAlign_Center)
+					[
+						SNew(SSlider)
+						.MinValue(-60.0f)
+						.MaxValue(60.0f)
+						.Value(GroundLatitude)
+						.OnValueChanged_Lambda([this](float Value) { OnLatitudeSliderChanged(Value); })
+					]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(8.0f, 0.0f, 0.0f, 0.0f))
+					[
+						SNew(STextBlock).Text(FText::FromString(TEXT("地面观测纬度")))
+						.Font(FCoreStyle::GetDefaultFontStyle("Regular", 12))
+						.ColorAndOpacity(FSlateColor(FLinearColor(0.60f, 0.72f, 0.84f, 1.0f)))
+					]
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(FMargin(0.0f, 0.0f, 6.0f, 0.0f))
 					[
@@ -424,6 +451,40 @@ FText SGwsSubsolarWidget::GetSpeedLabel() const
 	const TCHAR* Direction = SpeedMultiplier > 0.05f ? TEXT("正向")
 		: (SpeedMultiplier < -0.05f ? TEXT("反向") : TEXT("暂停"));
 	return FText::FromString(FString::Printf(TEXT("速度 %s %.1fx"), Direction, SpeedMultiplier));
+}
+
+FText SGwsSubsolarWidget::GetLatitudeLabel() const
+{
+	const TCHAR* Hemisphere = GroundLatitude >= 0.0f ? TEXT("N") : TEXT("S");
+	return FText::FromString(FString::Printf(TEXT("纬度 %.1f%s"),
+		FMath::Abs(GroundLatitude), Hemisphere));
+}
+
+void SGwsSubsolarWidget::OnLatitudeSliderChanged(float Value)
+{
+	GroundLatitude = Value;
+	if (LatitudeLabel.IsValid())
+	{
+		LatitudeLabel->SetText(GetLatitudeLabel());
+	}
+	OnGroundLatitudeChanged.ExecuteIfBound(GroundLatitude);
+}
+
+void SGwsSubsolarWidget::SetLatitude(float InLatitude)
+{
+	GroundLatitude = FMath::Clamp(InLatitude, -60.0f, 60.0f);
+	if (LatitudeLabel.IsValid())
+	{
+		LatitudeLabel->SetText(GetLatitudeLabel());
+	}
+}
+
+void SGwsSubsolarWidget::SetGroundMode(bool bInGround)
+{
+	if (LatitudeRow.IsValid())
+	{
+		LatitudeRow->SetVisibility(bInGround ? EVisibility::Visible : EVisibility::Collapsed);
+	}
 }
 
 void SGwsSubsolarWidget::OnSpeedSliderChanged(float Value)

@@ -47,7 +47,9 @@ REVOLUTION_TAGS = [
     "rev-graticule-polar-south-", "rev-meridian-180-",
     "rev-label-equator", "rev-label-tropic-north", "rev-label-polar-south",
     "rev-stage-title",
-    "ground-horizon-", "ground-gnomon", "ground-sun", "ground-shadow", "ground-readout",
+    "ground-horizon-", "ground-deck", "ground-gnomon", "ground-sun", "ground-shadow",
+    "ground-rise-ray", "ground-noon-ray", "ground-set-ray",
+    "ground-rise-label", "ground-noon-label", "ground-set-label", "ground-readout",
 ]
 # entry point -> (required tag fragments, mesh basenames, required material basenames)
 REQUIREMENTS = {

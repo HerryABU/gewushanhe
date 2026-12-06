@@ -688,18 +688,41 @@ def add_ground_observation_stage(subsystem, mats, sink):
               "ground-dir-" + tag, sink, material=mats.get("Moon"))
         sign(subsystem, label, (px, py, oz + 80), "ground-dir-label-" + tag, sink, 22)
 
+    # Pale circular deck makes the dark gnomon shadow readable. Cylinder is
+    # radius 50 / height 100, so scale 12 gives the same radius as the horizon.
+    deck = spawn(subsystem, CYLINDER, (ox, oy, oz - 4.0), (12.0, 12.0, 0.08),
+                 "ground-deck", sink, material=mats.get("Moon"))
+    if deck:
+        try:
+            deck.get_editor_property("static_mesh_component").set_editor_property(
+                "cast_shadow", False)
+        except Exception as exc:  # noqa: BLE001
+            log("  deck shadow skipped: %s" % exc, sink)
+
     # Gnomon: a vertical post at the deck centre. Cube is 100 tall, so scale Z
     # by GNOMON_HEIGHT/100 and keep X/Y thin.
     spawn(subsystem, CUBE, (ox, oy, oz + GNOMON_HEIGHT / 2.0),
           (0.16, 0.16, GNOMON_HEIGHT / 100.0), "ground-gnomon", sink, material=mats.get("Moon"))
     spawn(subsystem, SPHERE_SRC, (ox, oy, oz), (0.9, 0.9, 0.9),
-          "ground-base", sink, material=mats.get("Chalkboard"))
+          "ground-base", sink, material=mats.get("Moon"))
 
     # Moving sun and shadow are placed each frame by the GameMode.
     spawn(subsystem, SPHERE_SRC, (ox + r, oy, oz + r), (2.2, 2.2, 2.2),
           "ground-sun", sink, material=mats["Sun"])
-    spawn(subsystem, CUBE, (ox, oy, oz), (1.0, 0.28, 0.28),
+    spawn(subsystem, CUBE, (ox, oy, oz + 11.0), (1.0, 0.70, 0.22),
           "ground-shadow", sink, material=mats.get("Chalkboard"))
+
+    # Rise / noon / set guides. The GameMode re-aims these when latitude or
+    # season changes, so students can compare latitudes on the same deck.
+    beam(subsystem, (ox, oy, oz), (ox + r, oy, oz), 0.030,
+         "ground-rise-ray", sink, mats.get("GraticuleEquator"))
+    beam(subsystem, (ox, oy, oz), (ox, oy, oz + r), 0.030,
+         "ground-noon-ray", sink, mats["Subsolar"])
+    beam(subsystem, (ox, oy, oz), (ox - r, oy, oz), 0.030,
+         "ground-set-ray", sink, mats.get("GraticulePolar"))
+    sign(subsystem, "RISE", (ox + r + 40, oy, oz + 40), "ground-rise-label", sink, 18)
+    sign(subsystem, "NOON", (ox, oy + 40, oz + r * 0.6), "ground-noon-label", sink, 18)
+    sign(subsystem, "SET", (ox - r - 40, oy, oz + 40), "ground-set-label", sink, 18)
     sign(subsystem, "GROUND VIEW / 地面观察 - SUN RISE/SET + SHADOW",
          (ox, oy + r + 210, oz + 150), "ground-title", sink, 20)
     sign(subsystem, "TIME 06:00",

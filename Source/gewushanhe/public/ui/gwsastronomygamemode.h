@@ -8,6 +8,8 @@
 #include "ui/gwssubsolarwidget.h"
 #include "gwsastronomygamemode.generated.h"
 
+DECLARE_DELEGATE_OneParam(FOnGwsSubsolarLatitudeChanged, float /*LatitudeDeg*/);
+
 class ACameraActor;
 class APointLight;
 class AStaticMeshActor;
@@ -49,6 +51,7 @@ private:
 	void HandleSubsolarSpeed(float SpeedMultiplier);
 	void HandleSubsolarLayer(int32 LayerId, bool bVisible);
 	void HandleSubsolarPlayToggle();
+	void HandleGroundLatitude(float LatitudeDeg);
 
 	// Ground observation: a gnomon whose shadow tracks the sun through the day.
 	void UpdateGroundObservation(float DeltaSeconds);
@@ -149,6 +152,24 @@ private:
 	UPROPERTY()
 	TObjectPtr<ATextRenderActor> GroundReadout = nullptr;
 
+	UPROPERTY()
+	TObjectPtr<AStaticMeshActor> GroundRiseRay = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<AStaticMeshActor> GroundNoonRay = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<AStaticMeshActor> GroundSetRay = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<ATextRenderActor> GroundRiseLabel = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<ATextRenderActor> GroundNoonLabel = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<ATextRenderActor> GroundSetLabel = nullptr;
+
 	// All ground-stage actors; hidden unless the GROUND view is active.
 	UPROPERTY()
 	TArray<TObjectPtr<AActor>> GroundActors;
@@ -176,5 +197,6 @@ private:
 	float EarthSpinDeg = 0.0f; // local-Z spin, logged to prove the globe really turns
 	FQuat EarthTiltQuat = FQuat::Identity; // fixed -23.44deg axial tilt captured at BeginPlay
 	float GroundHour = 6.0f;   // 0..24, animated in ground-observation mode
+	float GroundLatitude = 39.9f; // observer latitude, changed by the ground slider
 	int32 CurrentView = 0;
 };
