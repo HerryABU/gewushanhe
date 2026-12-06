@@ -93,9 +93,6 @@ private:
 	TObjectPtr<AStaticMeshActor> RevSubsolar = nullptr;
 
 	UPROPERTY()
-	TObjectPtr<AStaticMeshActor> RevSubsolarHalo = nullptr;
-
-	UPROPERTY()
 	TObjectPtr<AStaticMeshActor> RevDirectRay = nullptr;
 
 	UPROPERTY()
@@ -104,7 +101,8 @@ private:
 	UPROPERTY()
 	TObjectPtr<APointLight> SunLight = nullptr;
 
-	// Feeds SunDirection to the HTML-style self-lit earth material.
+	// Legacy SunDirection collection (kept for the editor preview / other
+	// consumers); the runtime earth is now lit by a real PointLight instead.
 	UPROPERTY()
 	TObjectPtr<UMaterialParameterCollection> AstroMPC = nullptr;
 
@@ -131,6 +129,15 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<AActor>> RevGraticuleActors;
+
+	// Obliquity plane frames belong to the earth (as in the reference HTML):
+	// gold ecliptic + cyan equator. They move with the globe each frame.
+	// Parallel array stores each frame's offset from the earth's start point.
+	UPROPERTY()
+	TArray<TObjectPtr<AActor>> ObliquityFrameActors;
+
+	TArray<FVector> ObliquityFrameOffsets;
+	FVector EarthStartPos = FVector::ZeroVector;
 
 	// Ground observation stage (gnomon + moving sun + shadow + horizon).
 	UPROPERTY()

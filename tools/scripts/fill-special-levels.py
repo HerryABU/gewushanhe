@@ -41,6 +41,7 @@ COLORS = {
     "Ocean": (0.06, 0.28, 0.62, 1.0),
     "Land": (0.16, 0.44, 0.18, 1.0),
     "Sun": (1.0, 0.72, 0.16, 1.0),
+    "SunCorona": (1.0, 0.42, 0.06, 0.42),
     "Moon": (0.68, 0.68, 0.66, 1.0),
     "Subsolar": (0.92, 0.12, 0.10, 1.0),
     "SubsolarHalo": (1.00, 0.34, 0.10, 0.35),
@@ -113,7 +114,7 @@ def clear_filler(subsystem, sink):
     return removed
 
 
-def make_material(path, color, sink, emissive=False):
+def make_material(path, color, sink, emissive=False, corona=False):
     if unreal.EditorAssetLibrary.does_asset_exist(path):
         return unreal.load_asset(path)
     unreal.EditorAssetLibrary.make_directory(path.rsplit("/", 1)[0])
@@ -149,6 +150,16 @@ def make_material(path, color, sink, emissive=False):
         lib.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
     except Exception:  # noqa: BLE001
         pass
+    if corona:
+        # Additive translucent glow for the sun's corona (matches the HTML
+        # sunGlow sphere: additive blend, no depth write).
+        try:
+            mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+            alpha = lib.create_material_expression(mat, unreal.MaterialExpressionConstant, -420, 300)
+            alpha.set_editor_property("r", color[3] if len(color) > 3 else 0.4)
+            lib.connect_material_property(alpha, "", unreal.MaterialProperty.MP_OPACITY)
+        except Exception as exc:  # noqa: BLE001
+            log("  corona blend skipped for %s: %s" % (path, exc), sink)
     lib.recompile_material(mat)
     unreal.EditorAssetLibrary.save_asset(path)
     return mat
@@ -168,7 +179,9 @@ def make_shared_assets(sink):
             log("  FAILED to duplicate earth mesh; using engine sphere", sink)
             earth = unreal.load_asset(SPHERE_SRC)
 
-    mats = {name: make_material(MAT_PREFIX + kebab(name), color, sink, emissive=(name == "Sun"))
+    mats = {name: make_material(MAT_PREFIX + kebab(name), color, sink,
+                                emissive=(name == "Sun"),
+                                corona=(name == "SunCorona"))
             for name, color in COLORS.items()}
     for _name, _au, _radius, color in PLANETS:
         key = "Planet" + _name
@@ -236,6 +249,32 @@ def light(subsystem, light_class, location, rotation, tag, sink, intensity=None)
             log("  intensity skipped: %s" % exc, sink)
     actor.set_editor_property("tags", [unreal.Name(TAG), unreal.Name(tag)])
     return actor
+
+
+def lock_exposure(subsystem, sink, brightness=1.0):
+    """Unbound post-process volume with a FIXED exposure.
+
+    Without this, auto exposure (range -10..20 EV) sees the near-black space
+    behind the earth and cranks exposure up, blowing a lit earth into a white
+    ball. Pinning min==max makes brightness depend only on the real lights, so
+    the sun PointLight can honestly shade the day side and leave night dark.
+    """
+    ppv = subsystem.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0))
+    if not ppv:
+        return None
+    try:
+        ppv.set_editor_property("unbound", True)
+        settings = ppv.get_editor_property("settings")
+        settings.set_editor_property("auto_exposure_min_brightness", brightness)
+        settings.set_editor_property("auto_exposure_max_brightness", brightness)
+        settings.set_editor_property("auto_exposure_method", unreal.AutoExposureMethod.AEM_MANUAL)
+        settings.set_editor_property("bloom_intensity", 0.25)
+        ppv.set_editor_property("settings", settings)
+        log("  locked exposure EV=%.2f (unbound PPV)" % brightness, sink)
+    except Exception as exc:  # noqa: BLE001
+        log("  exposure lock skipped: %s" % exc, sink)
+    ppv.set_editor_property("tags", [unreal.Name(TAG), unreal.Name("exposure-lock")])
+    return ppv
 
 
 def beam(subsystem, start, end, thickness, tag, sink, material=None):
@@ -366,6 +405,10 @@ def add_revolution_stage(subsystem, earth_path, mats, sink):
     tilt = math.radians(AXIAL_TILT)
 
     spawn(subsystem, SPHERE_SRC, REV_SUN, (9.0, 9.0, 9.0), "rev-sun", sink, material=mats["Sun"])
+    # Emissive corona: a larger additive-translucent shell gives the sun a
+    # glowing-body look (matches the HTML sunGlow). No PointLight is duplicated.
+    spawn(subsystem, SPHERE_SRC, REV_SUN, (12.6, 12.6, 12.6), "rev-sun-corona", sink,
+          material=mats.get("SunCorona", mats["Sun"]))
     sign(subsystem, "SUN / REVOLUTION CENTRE (ROTATING)",
          (REV_SUN[0], REV_SUN[1], REV_SUN[2] + 560), "rev-sun-sign", sink, 20)
     # Orbital tracer: a bright bead that runs along the ring with the earth.
@@ -382,23 +425,6 @@ def add_revolution_stage(subsystem, earth_path, mats, sink):
               REV_SUN[1] - REV_ORBIT_B * math.sin(b), REV_SUN[2])
         beam(subsystem, pa, pb, 0.030, "rev-orbit-%02d" % idx, sink, mats["Ecliptic"])
 
-    # Obliquity gauge at the sun: horizontal ecliptic vs tilted equatorial ring.
-    gauge = 1900.0
-    for idx in range(segments):
-        a = 2.0 * math.pi * idx / segments
-        b = 2.0 * math.pi * (idx + 1) / segments
-        ya, za = gauge * math.sin(a), 0.0
-        yb, zb = gauge * math.sin(b), 0.0
-        beam(subsystem, (REV_SUN[0] + gauge * math.cos(a), REV_SUN[1] + ya, REV_SUN[2]),
-             (REV_SUN[0] + gauge * math.cos(b), REV_SUN[1] + yb, REV_SUN[2]),
-             0.022, "rev-ecliptic-%02d" % idx, sink, mats["Ecliptic"])
-        beam(subsystem,
-             (REV_SUN[0] + gauge * math.cos(a), REV_SUN[1] + ya * math.cos(tilt), REV_SUN[2] - ya * math.sin(tilt)),
-             (REV_SUN[0] + gauge * math.cos(b), REV_SUN[1] + yb * math.cos(tilt), REV_SUN[2] - yb * math.sin(tilt)),
-             0.022, "rev-equator-%02d" % idx, sink, mats["Equator"])
-    sign(subsystem, "OBLIQUITY 23.44 DEG - GOLD ECLIPTIC / CYAN EQUATOR",
-         (REV_SUN[0], REV_SUN[1], REV_SUN[2] + 640), "rev-obliquity", sink, 17)
-
     season_marks = ((3.0, "SPRING EQUINOX"), (6.0, "SUMMER SOLSTICE"),
                     (9.0, "AUTUMN EQUINOX"), (12.0, "WINTER SOLSTICE"))
     for month, label in season_marks:
@@ -414,11 +440,37 @@ def add_revolution_stage(subsystem, earth_path, mats, sink):
     # The earth starts at the spring equinox. Axis roll=-AXIAL_TILT keeps its
     # north pole pointing +Y, so summer solstice (earth at -Y) faces the sun.
     start = revolution_earth_position(3.0)
-    # The moving globe uses the HTML-style self-lit day/night material: it
-    # cannot be blown out by the point light, and MPC-astro.SunDirection keeps
-    # the terminator aligned with the actual sun-earth geometry every frame.
+
+    # Obliquity planes belong to the EARTH (as in the reference HTML, where
+    # they are children of earthGroup), not to the sun. Two small flat frames
+    # centred on the globe: gold = ecliptic, cyan = equator tilted 23.44 deg.
+    # GameMode moves them with the earth every frame (rev-ecliptic-/equator-).
+    orect = 480.0
+
+    def orect_edges(pts, mat, tag):
+        for i in range(4):
+            beam(subsystem, pts[i], pts[(i + 1) % 4], 0.030,
+                 "%s-%d" % (tag, i), sink, mat)
+
+    ex, ey, ez = start
+    ecl_pts = [(ex - orect, ey - orect * 0.42, ez), (ex + orect, ey - orect * 0.42, ez),
+               (ex + orect, ey + orect * 0.42, ez), (ex - orect, ey + orect * 0.42, ez)]
+    orect_edges(ecl_pts, mats["Ecliptic"], "rev-ecliptic-r")
+    eq_pts = []
+    for px, py, pz in ecl_pts:
+        dy, dz = py - ey, pz - ez
+        eq_pts.append((px, ey + dy * math.cos(tilt) - dz * math.sin(tilt),
+                       ez + dy * math.sin(tilt) + dz * math.cos(tilt)))
+    orect_edges(eq_pts, mats["Equator"], "rev-equator-r")
+    sign(subsystem, "OBLIQUITY 23.44 DEG - GOLD ECLIPTIC / CYAN EQUATOR",
+         (ex, ey, ez + 560), "rev-obliquity", sink, 17)
+
+    # The globe uses the normal LIT earth texture: the sun is a real emissive
+    # body plus a PointLight at the sun centre, so the day side is shaded by
+    # real light and the night side falls dark. Exposure is locked (see
+    # lock_exposure) so the lit side reads naturally instead of blowing out.
     spawn(subsystem, earth_path, start, (3.8, 3.8, 3.8), "rev-earth", sink,
-          rotation=(-AXIAL_TILT, 0, 0), material=pick(mats, "EarthDayNight", "EarthTextured"))
+          rotation=(-AXIAL_TILT, 0, 0), material=pick(mats, "EarthTextured", "Ocean"))
 
     surface = REV_EARTH_RADIUS + 3.0
 
@@ -469,12 +521,9 @@ def add_revolution_stage(subsystem, earth_path, mats, sink):
     sun_norm = math.sqrt(sun_dx * sun_dx + sun_dy * sun_dy + sun_dz * sun_dz)
     subsolar = tuple(start[i] + (REV_EARTH_RADIUS + 4.0) * (REV_SUN[i] - start[i]) / sun_norm
                      for i in range(3))
-    # Subsolar marker: small dot + flat glow + a thin direct ray.
-    spawn(subsystem, SPHERE_SRC, subsolar, (0.9, 0.9, 0.9),
+    # Subsolar marker: a single small dot + a thin direct ray. No halo sphere.
+    spawn(subsystem, SPHERE_SRC, subsolar, (0.55, 0.55, 0.55),
           "rev-subsolar", sink, material=mats["Subsolar"])
-    # Flat glow disc (not a second sphere) around the marker.
-    spawn(subsystem, SPHERE_SRC, subsolar, (1.5, 1.5, 0.10),
-          "rev-subsolar-halo", sink, material=mats.get("SubsolarHalo", mats["Subsolar"]))
     beam(subsystem, REV_SUN, subsolar, 0.07, "rev-direct-ray", sink, mats["Subsolar"])
     sign(subsystem, "SUBSOLAR POINT (RED MARKER)",
          (subsolar[0] - 120, subsolar[1] - 220, subsolar[2] + 150),
@@ -669,24 +718,25 @@ def fill_school(subsystem, earth_path, mats, sink):
 
 
 def fill_sun_earth(subsystem, earth_path, mats, sink):
-    """The sun-earth map is a single moving stage: no static extra bodies."""
-    # A POINT light at the sun is the physically correct choice: it always
-    # lights the hemisphere facing the sun no matter where the earth orbits.
-    # A directional light would need a fixed direction that goes stale as the
-    # earth moves (and produced a dark sunward face).
-    # Brightness follows the reference page: a modest sun-facing day side and
-    # a near-black night side (the HTML uses dayColor*0.045 for night). Keep
-    # the point light low and the sky fill very low for strong day/night contrast.
+    """Sun-earth map: a real emissive sun lighting a normally-lit earth."""
+    # Physical setup: an emissive sun sphere (M-astro-sun) plus a PointLight at
+    # the exact sun centre. The earth now uses the NORMAL lit texture, so the
+    # hemisphere turned toward the sun is genuinely illuminated and the far
+    # side stays dark. Auto exposure is pinned by lock_exposure(); otherwise
+    # the black space around the earth made UE boost EV and bleach the globe.
+    # With EV fixed at 1.0 this intensity gives a clear day side without clip.
     sun_light = light(subsystem, unreal.PointLight, REV_SUN, (0, 0, 0),
-                      "sun-light", sink, intensity=180000.0)
+                      "sun-light", sink, intensity=26000.0)
     if sun_light:
         try:
             comp = sun_light.get_editor_property("light_component")
             comp.set_editor_property("attenuation_radius", 12000.0)
             comp.set_editor_property("source_radius", 90.0)
+            comp.set_editor_property("cast_shadows", True)
         except Exception as exc:  # noqa: BLE001
             log("  point light tuning skipped: %s" % exc, sink)
-    light(subsystem, unreal.SkyLight, REV_SUN, (0, 0, 0), "skylight", sink, intensity=0.08)
+    light(subsystem, unreal.SkyLight, REV_SUN, (0, 0, 0), "skylight", sink, intensity=0.12)
+    lock_exposure(subsystem, sink, brightness=1.0)
     add_revolution_stage(subsystem, earth_path, mats, sink)
     add_ground_observation_stage(subsystem, mats, sink)
     player_start(subsystem, sink)

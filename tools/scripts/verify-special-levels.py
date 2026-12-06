@@ -29,8 +29,9 @@ GRATICULE_MATERIALS = [
     "M-astro-graticule-polar", "M-astro-meridian",
 ]
 REVOLUTION_TAGS = [
-    "rev-sun", "rev-earth", "rev-subsolar", "rev-subsolar-halo", "rev-direct-ray", "rev-earth-axis",
-    "rev-orbit-", "rev-ecliptic-", "rev-equator-", "rev-obliquity",
+    "rev-sun", "rev-sun-corona", "rev-earth", "rev-subsolar", "rev-direct-ray", "rev-earth-axis",
+    "rev-orbit-", "rev-ecliptic-r-", "rev-equator-r-", "rev-obliquity",
+    "exposure-lock", "rev-ecliptic-r-0",
     "rev-term-", "rev-graticule-equator-", "rev-graticule-tropic-north-",
     "rev-graticule-polar-south-", "rev-meridian-180-",
     "rev-label-equator", "rev-label-tropic-north", "rev-label-polar-south",
@@ -49,7 +50,7 @@ REQUIREMENTS = {
         # deck and no extra celestial bodies. Everything visible is animated.
         "tags": ["sun-light", "player-start"] + REVOLUTION_TAGS,
         "meshes": [EARTH_MESH.rsplit("/", 1)[1], "Sphere"],
-        "materials": [EARTH_DAYNIGHT_MAT] + GRATICULE_MATERIALS,
+        "materials": [EARTH_TEXTURED_MAT] + GRATICULE_MATERIALS,
         "tilt_actor": "rev-earth",
         "forbidden_tags": ["sun-arc-", "noon-sun-", "compass-", "subsolar-point",
                            "observer", "horizon-ring-", "season-summer"],

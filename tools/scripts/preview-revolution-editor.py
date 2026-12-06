@@ -126,26 +126,35 @@ def tick(delta):
     if tracer:
         tracer.set_actor_location(vec(earth), False)
 
-    # Subsolar point toward the sun, tilted by declination ~ obliquity*sin(phi).
+    # Subsolar point must use the SAME algorithm as the C++ GameMode:
+    #   pole = (0, sin(tilt), cos(tilt));  decl = obliquity * sin(phi)
+    #   projected = normalize(sunDir - pole*(sunDir·pole))
+    #   subsolarDir = normalize(projected*cos(decl) + pole*sin(decl))
+    # The old code computed `decl` in DEGREES then ignored it and aimed the
+    # marker at the raw geometric sun direction -> wrong latitude. Fixed here.
     phi = (STATE["month"] - 3.0) / 12.0 * 2.0 * math.pi
-    decl = math.degrees(math.asin(math.sin(TILT) * math.sin(phi)))
+    decl_rad = math.asin(math.sin(TILT) * math.sin(phi))  # radians, no deg round-trip
     to_sun = (REV_SUN[0] - earth[0], REV_SUN[1] - earth[1], REV_SUN[2] - earth[2])
     norm = math.sqrt(sum(c * c for c in to_sun))
     direction = tuple(c / norm for c in to_sun)
-    # The material has no active gameplay MPC instance in the editor, so the
-    # only way to move its terminator is to update the collection default.
+    pole = (0.0, math.sin(TILT), math.cos(TILT))
+    dot = sum(direction[i] * pole[i] for i in range(3))
+    proj = tuple(direction[i] - dot * pole[i] for i in range(3))
+    pnorm = math.sqrt(sum(c * c for c in proj))
+    proj = tuple(c / pnorm for c in proj)
+    ss_dir = tuple(proj[i] * math.cos(decl_rad) + pole[i] * math.sin(decl_rad)
+                   for i in range(3))
+    ssnorm = math.sqrt(sum(c * c for c in ss_dir))
+    ss_dir = tuple(c / ssnorm for c in ss_dir)
+    # Keep the legacy collection in sync (harmless; the earth is now lit by
+    # a real PointLight, so no self-lit terminator depends on this anymore).
     if now - STATE["mpc_last"] > 0.06:
         STATE["mpc_last"] = now
         write_sun_direction(direction)
-    sub_pt = tuple(earth[i] + (EARTH_R + 4.0) * direction[i] for i in range(3))
+    sub_pt = tuple(earth[i] + (EARTH_R + 4.0) * ss_dir[i] for i in range(3))
     marker = by_tag.get("rev-subsolar")
     if marker:
         marker.set_actor_location(vec(sub_pt), False)
-    halo = by_tag.get("rev-subsolar-halo")
-    if halo:
-        halo.set_actor_location(vec(sub_pt), False)
-        pulse = 1.0 + 0.15 * math.sin(now * 3.0)
-        halo.set_actor_scale3d(unreal.Vector(1.5 * pulse, 1.5 * pulse, 0.10))
     ray = by_tag.get("rev-direct-ray")
     if ray:
         aim(ray, REV_SUN, sub_pt)

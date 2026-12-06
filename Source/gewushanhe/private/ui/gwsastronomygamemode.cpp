@@ -477,11 +477,6 @@ void AGwsAstronomyGameMode::CollectRevolutionActors()
 				RevSubsolar = Cast<AStaticMeshActor>(Actor);
 				RevSubsolarActors.Add(Actor);
 			}
-			else if (Tag == TEXT("rev-subsolar-halo"))
-			{
-				RevSubsolarHalo = Cast<AStaticMeshActor>(Actor);
-				RevSubsolarActors.Add(Actor);
-			}
 			else if (Tag == TEXT("rev-direct-ray"))
 			{
 				RevDirectRay = Cast<AStaticMeshActor>(Actor);
@@ -495,9 +490,14 @@ void AGwsAstronomyGameMode::CollectRevolutionActors()
 			{
 				RevAxisActors.Add(Actor);
 			}
-			else if (Tag == TEXT("rev-obliquity"))
+			else if (Tag.StartsWith(TEXT("rev-ecliptic-r-")) || Tag.StartsWith(TEXT("rev-equator-r-"))
+				|| Tag == TEXT("rev-obliquity"))
 			{
-				RevAxisActors.Add(Actor);
+				// Obliquity frames are earth-bound but must NOT inherit the
+				// globe's spin (the ecliptic plane is fixed in space), so we
+				// translate them by the earth's orbit delta each frame instead
+				// of attaching them as children.
+				ObliquityFrameActors.Add(Actor);
 			}
 			else if (Tag.StartsWith(TEXT("rev-orbit-")) || Tag.StartsWith(TEXT("rev-ecliptic-"))
 				|| Tag.StartsWith(TEXT("rev-equator-")))
@@ -534,6 +534,14 @@ void AGwsAstronomyGameMode::CollectRevolutionActors()
 			{
 				Actor->AttachToActor(RevEarth, FAttachmentTransformRules::KeepWorldTransform);
 			}
+		}
+		// Record the earth's start point and each obliquity frame's offset from
+		// it, so UpdateRevolution can slide them along with the orbit without
+		// copying the globe's axial spin.
+		EarthStartPos = RevEarth->GetActorLocation();
+		for (AActor* Frame : ObliquityFrameActors)
+		{
+			ObliquityFrameOffsets.Add(Frame ? Frame->GetActorLocation() - EarthStartPos : FVector::ZeroVector);
 		}
 	}
 }
@@ -595,6 +603,15 @@ void AGwsAstronomyGameMode::UpdateRevolution()
 		RevEarth->SetActorLocation(EarthPos);
 	}
 
+	// Obliquity plane frames travel with the earth (translation only, no spin).
+	for (int32 i = 0; i < ObliquityFrameActors.Num(); ++i)
+	{
+		if (ObliquityFrameActors[i] && i < ObliquityFrameOffsets.Num())
+		{
+			ObliquityFrameActors[i]->SetActorLocation(EarthPos + ObliquityFrameOffsets[i]);
+		}
+	}
+
 	const FVector SunDirection = (RevSunPos - EarthPos).GetSafeNormal();
 
 	// The self-lit earth material reads this world-space direction from the
@@ -628,16 +645,6 @@ void AGwsAstronomyGameMode::UpdateRevolution()
 	if (RevSubsolar)
 	{
 		RevSubsolar->SetActorLocation(SubsolarPos);
-	}
-	if (RevSubsolarHalo)
-	{
-		RevSubsolarHalo->SetActorLocation(SubsolarPos);
-		// Gentle pulse (0.85..1.15) so the marker is unmistakable on screen.
-		const float Pulse = 1.0f + 0.15f * FMath::Sin(
-			static_cast<float>(GetWorld()->GetTimeSeconds()) * 3.0f);
-		// Flat disc rather than a second sphere: reads as a glow ring on the
-		// surface, not an extra ball floating near the earth.
-		RevSubsolarHalo->SetActorScale3D(FVector(1.5f * Pulse, 1.5f * Pulse, 0.10f));
 	}
 	ApplyBeam(RevDirectRay, RevSunPos, SubsolarPos, 0.07f);
 
