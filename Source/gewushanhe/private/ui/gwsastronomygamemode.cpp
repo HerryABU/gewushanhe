@@ -612,24 +612,23 @@ FString AGwsAstronomyGameMode::SeasonNameForMonth(float Month)
 
 FString AGwsAstronomyGameMode::SolarTermForMonth(float Month)
 {
+	// The big readout is an INTERVAL, not a fuzzy single-term guess. A ±0.08
+	// month tolerance used to announce "春分" before the slider actually
+	// reached it; showing "春分 到 夏至" is honest for the whole interval.
 	const float Wrapped = Month > 12.0f ? Month - 12.0f : Month;
-	if (FMath::Abs(Wrapped - 3.0f) < 0.08f)
+	if (Wrapped >= 3.0f && Wrapped < 6.0f)
 	{
-		return TEXT("SPRING EQUINOX / 春分");
+		return TEXT("春分 到 夏至 / SPRING EQUINOX to SUMMER SOLSTICE");
 	}
-	if (FMath::Abs(Wrapped - 6.0f) < 0.08f)
+	if (Wrapped >= 6.0f && Wrapped < 9.0f)
 	{
-		return TEXT("SUMMER SOLSTICE / 夏至");
+		return TEXT("夏至 到 秋分 / SUMMER SOLSTICE to AUTUMN EQUINOX");
 	}
-	if (FMath::Abs(Wrapped - 9.0f) < 0.08f)
+	if (Wrapped >= 9.0f && Wrapped < 12.0f)
 	{
-		return TEXT("AUTUMN EQUINOX / 秋分");
+		return TEXT("秋分 到 冬至 / AUTUMN EQUINOX to WINTER SOLSTICE");
 	}
-	if (FMath::Abs(Wrapped - 12.0f) < 0.08f)
-	{
-		return TEXT("WINTER SOLSTICE / 冬至");
-	}
-	return TEXT("BETWEEN TERMS / 节气之间");
+	return TEXT("冬至 到 春分 / WINTER SOLSTICE to SPRING EQUINOX");
 }
 
 void AGwsAstronomyGameMode::UpdateRevolution()
@@ -748,8 +747,9 @@ void AGwsAstronomyGameMode::UpdateRevolution()
 	const FVector PoleWorld = RevEarth
 		? RevEarth->GetActorQuat().RotateVector(FVector::UpVector).GetSafeNormal()
 		: FVector::UpVector;
-	UE_LOG(LogTemp, Display, TEXT("GwsAstro REV month=%.2f decl=%.2f marker_lat=%.2f earth=(%.0f,%.0f,%.0f) spin=%.1f pole=(%.2f,%.2f,%.2f) marker=%d sun=(%.2f,%.2f,%.2f) mpc=%d"),
-		CurrentMonth, Declination, MarkerLatitude, EarthPos.X, EarthPos.Y, EarthPos.Z, EarthSpinDeg,
+	UE_LOG(LogTemp, Display, TEXT("GwsAstro REV month=%.2f term=%s decl=%.2f marker_lat=%.2f earth=(%.0f,%.0f,%.0f) spin=%.1f pole=(%.2f,%.2f,%.2f) marker=%d sun=(%.2f,%.2f,%.2f) mpc=%d"),
+		CurrentMonth, *Readout.TermText, Declination, MarkerLatitude,
+		EarthPos.X, EarthPos.Y, EarthPos.Z, EarthSpinDeg,
 		PoleWorld.X, PoleWorld.Y, PoleWorld.Z,
 		RevSubsolar ? 1 : 0, SunDirection.X, SunDirection.Y, SunDirection.Z, AstroMPC ? 1 : 0);
 }
