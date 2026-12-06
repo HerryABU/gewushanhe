@@ -637,9 +637,9 @@ void AGwsAstronomyGameMode::UpdateRevolution()
 			static_cast<float>(GetWorld()->GetTimeSeconds()) * 3.0f);
 		// Flat disc rather than a second sphere: reads as a glow ring on the
 		// surface, not an extra ball floating near the earth.
-		RevSubsolarHalo->SetActorScale3D(FVector(2.6f * Pulse, 2.6f * Pulse, 0.12f));
+		RevSubsolarHalo->SetActorScale3D(FVector(1.5f * Pulse, 1.5f * Pulse, 0.10f));
 	}
-	ApplyBeam(RevDirectRay, RevSunPos, SubsolarPos, 0.22f);
+	ApplyBeam(RevDirectRay, RevSunPos, SubsolarPos, 0.07f);
 
 	// Point light at the sun is at the exact focus, so the sunward hemisphere
 	// is physically lit from any orbit position. Verify its location matches.

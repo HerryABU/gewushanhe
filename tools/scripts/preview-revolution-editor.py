@@ -145,7 +145,7 @@ def tick(delta):
     if halo:
         halo.set_actor_location(vec(sub_pt), False)
         pulse = 1.0 + 0.15 * math.sin(now * 3.0)
-        halo.set_actor_scale3d(unreal.Vector(2.6 * pulse, 2.6 * pulse, 0.12))
+        halo.set_actor_scale3d(unreal.Vector(1.5 * pulse, 1.5 * pulse, 0.10))
     ray = by_tag.get("rev-direct-ray")
     if ray:
         aim(ray, REV_SUN, sub_pt)

@@ -469,13 +469,13 @@ def add_revolution_stage(subsystem, earth_path, mats, sink):
     sun_norm = math.sqrt(sun_dx * sun_dx + sun_dy * sun_dy + sun_dz * sun_dz)
     subsolar = tuple(start[i] + (REV_EARTH_RADIUS + 4.0) * (REV_SUN[i] - start[i]) / sun_norm
                      for i in range(3))
-    # Bright, large subsolar marker so it reads on screen at orbit scale.
-    spawn(subsystem, SPHERE_SRC, subsolar, (1.6, 1.6, 1.6),
+    # Subsolar marker: small dot + flat glow + a thin direct ray.
+    spawn(subsystem, SPHERE_SRC, subsolar, (0.9, 0.9, 0.9),
           "rev-subsolar", sink, material=mats["Subsolar"])
-    # Additive halo in the same spot: a soft glowing ring around the marker.
-    spawn(subsystem, SPHERE_SRC, subsolar, (2.4, 2.4, 2.4),
+    # Flat glow disc (not a second sphere) around the marker.
+    spawn(subsystem, SPHERE_SRC, subsolar, (1.5, 1.5, 0.10),
           "rev-subsolar-halo", sink, material=mats.get("SubsolarHalo", mats["Subsolar"]))
-    beam(subsystem, REV_SUN, subsolar, 0.22, "rev-direct-ray", sink, mats["Subsolar"])
+    beam(subsystem, REV_SUN, subsolar, 0.07, "rev-direct-ray", sink, mats["Subsolar"])
     sign(subsystem, "SUBSOLAR POINT (RED MARKER)",
          (subsolar[0] - 120, subsolar[1] - 220, subsolar[2] + 150),
          "rev-subsolar-sign", sink, 16)
