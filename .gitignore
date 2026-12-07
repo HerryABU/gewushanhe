@@ -39,6 +39,7 @@ Package/
 *.lib
 *.dll
 *.exe
+!tools/installer/vc-redist-x64.exe
 *.o
 *.a
 *.so
