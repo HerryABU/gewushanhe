@@ -240,9 +240,13 @@ def make_shared_assets(sink):
     for _name, _au, _radius, color in PLANETS:
         key = "Planet" + _name
         mats[key] = make_material(MAT_PREFIX + kebab(key), color, sink)
-    for label, path in (("EarthTextured", EARTH_TEXTURED_MAT),
-                        ("EarthDayNight", EARTH_DAYNIGHT_MAT),
-                        ("MoonTextured", MOON_TEXTURED_MAT)):
+    textured = [("EarthTextured", EARTH_TEXTURED_MAT),
+                ("EarthDayNight", EARTH_DAYNIGHT_MAT),
+                ("MoonTextured", MOON_TEXTURED_MAT)]
+    # Eight-planet textured materials produced by import-planet-textures.py.
+    for _name in ("Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"):
+        textured.append((_name + "Textured", "/Game/models/materials/M-astro-" + _name.lower() + "-textured"))
+    for label, path in textured:
         mats[label] = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
         if not mats[label]:
             log("  MISSING textured material %s" % path, sink)
@@ -950,7 +954,9 @@ def fill_solar_system(subsystem, earth_path, mats, sink):
         y = sun_pos[1] + distance * math.sin(angle)
         scale = min(2.6, max(0.55, radius * 0.55))
         mesh_path = earth_path if name == "Earth" else SPHERE_SRC
-        material = pick(mats, "EarthTextured", "Ocean") if name == "Earth" else mats["Planet" + name]
+        # Textured materials first, solid-colour fallback if the import script
+        # has not been run. Keeps the map readable without external assets.
+        material = pick(mats, name + "Textured", "Planet" + name)
         tilt = (AXIAL_TILT, 0, 0) if name == "Earth" else None
         spawn(subsystem, mesh_path, (x, y, sun_pos[2]), (scale, scale, scale),
               "planet-" + name.lower(), sink, rotation=tilt, material=material)

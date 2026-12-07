@@ -75,3 +75,10 @@ crash-*.dmp
 Content/models/lab/instruments/*.uasset
 Content/models/lab/glassware/*.uasset
 Content/models/lab/chemistry/*.uasset
+
+# ---------- 下载素材源图（按脚本头部 URL 重建，不入库） ----------
+SourceAssets/Textures/Planets/*.jpg
+
+# ---------- 导入脚本生成的行星贴图/材质 ----------
+Content/models/textures/T-*-albedo.uasset
+Content/models/materials/M-astro-*-textured.uasset

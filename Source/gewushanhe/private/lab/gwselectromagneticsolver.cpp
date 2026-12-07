@@ -6,7 +6,9 @@
 namespace
 {
 	constexpr double CoulombConstant = 8.9875517923e9; // N m^2 / C^2
-	constexpr double RadPerDeg = PI / 180.0;
+	// Unique name: this file can land in the same unity blob as gwsastronomy.cpp,
+	// which also declares a RadPerDeg in its own anonymous namespace.
+	constexpr double EmRadPerDeg = PI / 180.0;
 }
 
 double GwsElectromagneticsSolver::ElectricForceNewton(double ChargeCoulomb, double FieldVm)
@@ -16,7 +18,7 @@ double GwsElectromagneticsSolver::ElectricForceNewton(double ChargeCoulomb, doub
 
 double GwsElectromagneticsSolver::MagneticForceNewton(double ChargeCoulomb, double SpeedMps, double FieldTesla, double AngleDeg)
 {
-	return FMath::Abs(ChargeCoulomb) * SpeedMps * FieldTesla * FMath::Sin(AngleDeg * RadPerDeg);
+	return FMath::Abs(ChargeCoulomb) * SpeedMps * FieldTesla * FMath::Sin(AngleDeg * EmRadPerDeg);
 }
 
 double GwsElectromagneticsSolver::CoulombForceNewton(double Charge1Coulomb, double Charge2Coulomb, double DistanceMeters)
@@ -54,7 +56,7 @@ void GwsElectromagneticsSolver::FieldFromForce(const FVector& ForceNewton, doubl
 
 double GwsElectromagneticsSolver::PotentialDifferenceVolt(double FieldVm, double DistanceMeters, double AngleDeg)
 {
-	return FieldVm * DistanceMeters * FMath::Cos(AngleDeg * RadPerDeg);
+	return FieldVm * DistanceMeters * FMath::Cos(AngleDeg * EmRadPerDeg);
 }
 
 double GwsElectromagneticsSolver::AccelerationMps2(double ChargeCoulomb, double FieldVm, double MassKg)

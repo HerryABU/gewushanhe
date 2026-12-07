@@ -4,7 +4,15 @@
 SOURCE (downloaded assets — record URL so the repo stays text-only):
   earth_atmos_2048.jpg : https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg
   moon_1024.jpg        : https://threejs.org/examples/textures/planets/moon_1024.jpg
-  License: NASA public domain imagery, redistributed in the three.js examples.
+    ^^ NASA public domain imagery, redistributed in the three.js examples.
+  mercury.jpg          : https://www.solarsystemscope.com/textures/download/2k_mercury.jpg
+  venus.jpg            : https://www.solarsystemscope.com/textures/download/2k_venus_surface.jpg
+  mars.jpg             : https://www.solarsystemscope.com/textures/download/2k_mars.jpg
+  jupiter.jpg          : https://www.solarsystemscope.com/textures/download/2k_jupiter.jpg
+  saturn.jpg           : https://www.solarsystemscope.com/textures/download/2k_saturn.jpg
+  uranus.jpg           : https://www.solarsystemscope.com/textures/download/2k_uranus.jpg
+  neptune.jpg          : https://www.solarsystemscope.com/textures/download/2k_neptune.jpg
+    ^^ Solar System Scope textures, CC BY 4.0 (https://www.solarsystemscope.com/textures/).
 
 Files are stored locally under SourceAssets/Textures/Planets/ and imported into
 UE by this script. Assets created here are stable paths consumed by
@@ -25,6 +33,13 @@ MAT_DIR = "/Game/models/materials"
 JOBS = (
     ("earth_atmos_2048.jpg", "T-earth-albedo", "M-astro-earth-textured"),
     ("moon_1024.jpg", "T-moon-albedo", "M-astro-moon-textured"),
+    ("mercury.jpg", "T-mercury-albedo", "M-astro-mercury-textured"),
+    ("venus.jpg", "T-venus-albedo", "M-astro-venus-textured"),
+    ("mars.jpg", "T-mars-albedo", "M-astro-mars-textured"),
+    ("jupiter.jpg", "T-jupiter-albedo", "M-astro-jupiter-textured"),
+    ("saturn.jpg", "T-saturn-albedo", "M-astro-saturn-textured"),
+    ("uranus.jpg", "T-uranus-albedo", "M-astro-uranus-textured"),
+    ("neptune.jpg", "T-neptune-albedo", "M-astro-neptune-textured"),
 )
 
 
