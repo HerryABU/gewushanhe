@@ -6,6 +6,7 @@
 #include "Engine/GameInstance.h"
 
 #include "gwstypes.h"
+#include "gwssymbolicmath.h"
 #include "card/gwscardcodec.h"
 #include "card/gwscardstatemachine.h"
 #include "environment/gwsastronomy.h"
@@ -615,6 +616,95 @@ bool FGwsDrawGeometryTest::RunTest(const FString& Parameters)
 	TArray<FVector2D> HalfArcs;
 	GwsDraw::BuildCircleBezierArcs(FVector2D::ZeroVector, TestRadius, 0.0f, 180.0f, HalfArcs);
 	TestEqual(TEXT("half circle uses two arcs"), HalfArcs.Num(), 8);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsSymbolicMathTest, "Gws.Core.SymbolicMath", GWS_TEST_FLAGS)
+bool FGwsSymbolicMathTest::RunTest(const FString& Parameters)
+{
+	using GwsSym::FGwsSymNumber;
+
+	// ---- 1. 分数：精确约分与合并，不经过浮点
+	TestTrue(TEXT("1/3 + 1/6 = 1/2"),
+		GwsSym::Fraction(1, 3) + GwsSym::Fraction(1, 6) == GwsSym::Fraction(1, 2));
+	TestEqual(TEXT("1/3 + 1/6 prints as 1/2"), (GwsSym::Fraction(1, 3) + GwsSym::Fraction(1, 6)).ToString(),
+		FString(TEXT("1/2")));
+	TestTrue(TEXT("2/3 * 3/4 = 1/2"),
+		GwsSym::Fraction(2, 3) * GwsSym::Fraction(3, 4) == GwsSym::Fraction(1, 2));
+	TestTrue(TEXT("1/3 - 1/3 = 0"), (GwsSym::Fraction(1, 3) - GwsSym::Fraction(1, 3)).IsZero());
+	TestEqual(TEXT("-4/6 reduces to -2/3"), GwsSym::Fraction(-4, 6).ToString(), FString(TEXT("-2/3")));
+	// 浮点在这里会给出 0.99999999999999989，精确表示必须给出整数 1。
+	TestTrue(TEXT("(1/3)*3 = 1 exactly"),
+		GwsSym::Fraction(1, 3) * GwsSym::Integer(3) == GwsSym::Integer(1));
+
+	// ---- 2. 根号：提平方因子、同类项合并、根式相乘
+	TestEqual(TEXT("sqrt(8) = 2*sqrt(2)"), GwsSym::Sqrt(8).ToString(), FString(TEXT("2\u221A2")));
+	TestTrue(TEXT("sqrt(8) = 2*sqrt(2) in value"),
+		GwsSym::Sqrt(8) == GwsSym::Integer(2) * GwsSym::Sqrt(2));
+	TestTrue(TEXT("sqrt(2)*sqrt(2) = 2"), GwsSym::Sqrt(2) * GwsSym::Sqrt(2) == GwsSym::Integer(2));
+	TestTrue(TEXT("sqrt(2)*sqrt(3) = sqrt(6)"), GwsSym::Sqrt(2) * GwsSym::Sqrt(3) == GwsSym::Sqrt(6));
+	TestTrue(TEXT("sqrt(2)+sqrt(2) = 2*sqrt(2)"),
+		GwsSym::Sqrt(2) + GwsSym::Sqrt(2) == GwsSym::Integer(2) * GwsSym::Sqrt(2));
+	TestTrue(TEXT("sqrt(12) = 2*sqrt(3)"), GwsSym::Sqrt(12) == GwsSym::Integer(2) * GwsSym::Sqrt(3));
+
+	// ---- 3. 和式：不同根号保持两项，绝不合并成小数
+	const FGwsSymNumber OnePlusRoot2 = GwsSym::Integer(1) + GwsSym::Sqrt(2);
+	TestEqual(TEXT("two terms kept separate"), OnePlusRoot2.NumTerms(), 2);
+	TestEqual(TEXT("prints in ascending radicand order"), OnePlusRoot2.ToString(), FString(TEXT("1 + \u221A2")));
+	TestFalse(TEXT("not rational"), OnePlusRoot2.IsRational());
+	// 共轭乘积 = -1，经典恒等式，精确验证
+	TestTrue(TEXT("(1+sqrt2)(1-sqrt2) = -1"),
+		OnePlusRoot2 * (GwsSym::Integer(1) - GwsSym::Sqrt(2)) == GwsSym::Integer(-1));
+	// (sqrt2+sqrt3)^2 = 5 + 2*sqrt6
+	const FGwsSymNumber Root2PlusRoot3 = GwsSym::Sqrt(2) + GwsSym::Sqrt(3);
+	TestTrue(TEXT("(sqrt2+sqrt3)^2 = 5 + 2*sqrt6"),
+		Root2PlusRoot3 * Root2PlusRoot3
+			== GwsSym::Integer(5) + GwsSym::Integer(2) * GwsSym::Sqrt(6));
+
+	// ---- 4. 除法：有理化，单项与多项分母
+	TestTrue(TEXT("1/sqrt2 = sqrt2/2"),
+		GwsSym::Integer(1) / GwsSym::Sqrt(2) == GwsSym::Fraction(1, 2) * GwsSym::Sqrt(2));
+	TestTrue(TEXT("1/(1+sqrt2) = sqrt2 - 1"),
+		GwsSym::Integer(1) / OnePlusRoot2 == GwsSym::Sqrt(2) - GwsSym::Integer(1));
+	TestTrue(TEXT("1/(sqrt2+sqrt3) = sqrt3 - sqrt2"),
+		GwsSym::Integer(1) / Root2PlusRoot3 == GwsSym::Sqrt(3) - GwsSym::Sqrt(2));
+	// 三项分母：递归降维两次，靠回代验证（比字符串断言强得多）
+	const FGwsSymNumber Denominator3 = GwsSym::Integer(1) + GwsSym::Sqrt(2) + GwsSym::Sqrt(3);
+	const FGwsSymNumber Quotient3 = GwsSym::Integer(1) / Denominator3;
+	TestTrue(TEXT("1/(1+sqrt2+sqrt3) is valid"), Quotient3.IsValid());
+	TestTrue(TEXT("1/(1+sqrt2+sqrt3) round-trips"),
+		Quotient3 * Denominator3 == GwsSym::Integer(1));
+	// 一般回代：A/B*B == A
+	const FGwsSymNumber Arbitrary = GwsSym::Fraction(3, 2) * GwsSym::Sqrt(5) - GwsSym::Fraction(2, 7);
+	const FGwsSymNumber Divisor = GwsSym::Integer(4) - GwsSym::Sqrt(3);
+	TestTrue(TEXT("quotient round-trips"), (Arbitrary / Divisor) * Divisor == Arbitrary);
+
+	// ---- 5. 比较与判号：全程整数，不用 epsilon
+	TestTrue(TEXT("1/3 < 1/2"), GwsSym::Fraction(1, 3) < GwsSym::Fraction(1, 2));
+	TestTrue(TEXT("sqrt2 > 7/5"), GwsSym::Sqrt(2) > GwsSym::Fraction(7, 5));
+	TestTrue(TEXT("sqrt2 < 3/2"), GwsSym::Sqrt(2) < GwsSym::Fraction(3, 2));
+	TestTrue(TEXT("sqrt2 > 1"), GwsSym::Sqrt(2) > GwsSym::Integer(1));
+	TestTrue(TEXT("-sqrt2 < -1"), GwsSym::Sqrt(2) * GwsSym::Integer(-1) < GwsSym::Integer(-1));
+	TestEqual(TEXT("sign of sqrt2 - 3/2"), GwsSym::Sign(GwsSym::Sqrt(2) - GwsSym::Fraction(3, 2)), -1);
+	TestEqual(TEXT("sign of 1 + sqrt2"), GwsSym::Sign(OnePlusRoot2), 1);
+	TestEqual(TEXT("compare equal numbers"),
+		GwsSym::Compare(GwsSym::Sqrt(8), GwsSym::Integer(2) * GwsSym::Sqrt(2)), 0);
+
+	// ---- 6. 明确失败：绝不退回浮点近似
+	TestFalse(TEXT("zero denominator is invalid"), GwsSym::Fraction(1, 0).IsValid());
+	TestFalse(TEXT("negative radicand is invalid"), GwsSym::Sqrt(-4).IsValid());
+	TestFalse(TEXT("division by zero is invalid"), (GwsSym::Integer(1) / GwsSym::Integer(0)).IsValid());
+	TestFalse(TEXT("int64 overflow is invalid, not approximate"),
+		(GwsSym::Integer(TNumericLimits<int64>::Max()) * GwsSym::Integer(2)).IsValid());
+	TestEqual(TEXT("invalid prints as invalid"), GwsSym::Fraction(1, 0).ToString(), FString(TEXT("<invalid>")));
+
+	// ---- 7. 幂与负指数
+	TestTrue(TEXT("sqrt2^2 = 2"), GwsSym::Pow(GwsSym::Sqrt(2), 2) == GwsSym::Integer(2));
+	TestTrue(TEXT("sqrt2^-2 = 1/2"), GwsSym::Pow(GwsSym::Sqrt(2), -2) == GwsSym::Fraction(1, 2));
+
+	// ---- 8. 唯一的浮点出口（仅供绘制/日志）数值正确，但不参与任何判定
+	TestTrue(TEXT("approximation only for display"),
+		FMath::IsNearlyEqual(GwsSym::Sqrt(2).Approximate(), 1.4142135623730951, 1e-15));
 	return true;
 }
 
