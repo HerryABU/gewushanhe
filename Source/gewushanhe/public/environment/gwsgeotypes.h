@@ -19,6 +19,10 @@ struct FGwsSunState
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) double RefractedElevationDeg = 0.0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) double SunriseUtcHours = -1.0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) double SunsetUtcHours = -1.0;
+	/** Daylight length in hours: 0 in polar night, 24 in polar day, -1 if undefined. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) double DayLengthHours = -1.0;
+	/** Half the solar day arc in degrees; defines the terminator's latitude cut. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) double SunriseHourAngleDeg = -1.0;
 };
 
 USTRUCT(BlueprintType)

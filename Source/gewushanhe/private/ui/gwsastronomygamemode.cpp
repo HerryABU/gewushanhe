@@ -654,12 +654,19 @@ void AGwsAstronomyGameMode::UpdateGroundObservation(float DeltaSeconds)
 		const int32 Hour = FMath::FloorToInt(static_cast<float>(GroundHour));
 		const int32 Minute = FMath::FloorToInt(static_cast<float>((GroundHour - Hour) * 60.0f));
 		const TCHAR* Hemisphere = LatitudeDeg >= 0.0 ? TEXT("N") : TEXT("S");
+		// Terminator readout: day length follows from the sunrise hour angle.
+		// Polar day/night have no crossing, so state it explicitly instead of "--".
+		const int32 DayH = FMath::FloorToInt(static_cast<float>(Sun.DayLengthHours));
+		const int32 DayM = FMath::RoundToInt(static_cast<float>((Sun.DayLengthHours - DayH) * 60.0f));
+		const FString DayLengthText = !bGroundHasCrossing
+			? (Sun.DayLengthHours >= 24.0 ? TEXT("极昼 · 24 小时") : TEXT("极夜 · 0 小时"))
+			: FString::Printf(TEXT("%02d 小时 %02d 分（晨昏线时角 %.0f°）"), DayH, DayM, Sun.SunriseHourAngleDeg);
 		const FString Info = FString::Printf(
 			TEXT("%02d:%02d   高度角 %.1f°   方位角 %.1f°   正午 %.1f°\n")
-			TEXT("纬度 %.1f°%s   赤纬 %.1f°\n")
+			TEXT("纬度 %.1f°%s   赤纬 %.1f°   昼长 %s\n")
 			TEXT("日出 %s %.0f°（正东偏%s %.0f°）   日落 %s %.0f°（正西偏%s %.0f°）"),
 			Hour, Minute, Sun.ElevationDeg, Sun.AzimuthDeg, NoonAlt,
-			FMath::Abs(LatitudeDeg), Hemisphere, DeclDeg,
+			FMath::Abs(LatitudeDeg), Hemisphere, DeclDeg, *DayLengthText,
 			RiseCompass, RiseAz, RiseNorth >= 0.0 ? TEXT("北") : TEXT("南"), FMath::Abs(RiseNorth),
 			SetCompass, SetAz, SetNorth >= 0.0 ? TEXT("北") : TEXT("南"), FMath::Abs(SetNorth));
 		if (Info != LastGroundInfo)
@@ -673,10 +680,11 @@ void AGwsAstronomyGameMode::UpdateGroundObservation(float DeltaSeconds)
 	}
 
 	UE_LOG(LogTemp, Display,
-		TEXT("GwsAstro GROUND lat=%.1f hour=%.2f alt=%.1f az=%.1f decl=%.1f noon=%.1f noon_az=%.1f rise=%s %.0f north_of_east=%.0f set=%s %.0f north_of_west=%.0f path=%d cross=%d view=%.0f"),
+		TEXT("GwsAstro GROUND lat=%.1f hour=%.2f alt=%.1f az=%.1f decl=%.1f noon=%.1f noon_az=%.1f rise=%s %.0f north_of_east=%.0f set=%s %.0f north_of_west=%.0f path=%d cross=%d view=%.0f daylen=%.2f hourangle=%.0f"),
 		LatitudeDeg, GroundHour, Sun.ElevationDeg, Sun.AzimuthDeg, DeclDeg, NoonAlt, NoonAz,
 		RiseCompass, RiseAz, RiseNorth, SetCompass, SetAz, SetNorth,
-		GroundPathDots.Num(), bGroundHasCrossing ? 1 : 0, ViewAzimuth);
+		GroundPathDots.Num(), bGroundHasCrossing ? 1 : 0, ViewAzimuth,
+		Sun.DayLengthHours, Sun.SunriseHourAngleDeg);
 }
 
 void AGwsAstronomyGameMode::QueueScreenshot(const FString& InPath, float DelaySeconds)

@@ -94,6 +94,32 @@ bool FGwsFrameHandednessTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsTerminatorDayLengthTest, "Gws.Core.TerminatorDayLength", GWS_TEST_FLAGS)
+bool FGwsTerminatorDayLengthTest::RunTest(const FString& Parameters)
+{
+	// Equator is ~12h day year-round (ignoring refraction asymmetry).
+	const double MarchEquatorJd = GwsAstronomy::JulianDateFromUtc(FDateTime(2025, 3, 20, 12, 0, 0));
+	const FGwsSunState Eq = GwsAstronomy::ComputeSun(MarchEquatorJd, 0.0, 0.0, 0.0);
+	TestTrue(TEXT("equator ~12h"), FMath::Abs(Eq.DayLengthHours - 12.0) < 0.2);
+	TestTrue(TEXT("equator hour angle ~90"), FMath::Abs(Eq.SunriseHourAngleDeg - 90.0) < 2.0);
+
+	// 70N in June: polar day (24h). 70S in June: polar night (0h).
+	const double JuneJd = GwsAstronomy::JulianDateFromUtc(FDateTime(2025, 6, 21, 12, 0, 0));
+	const FGwsSunState PolarDay = GwsAstronomy::ComputeSun(JuneJd, 70.5, 0.0, 0.0);
+	const FGwsSunState PolarNight = GwsAstronomy::ComputeSun(JuneJd, -70.5, 0.0, 0.0);
+	TestTrue(TEXT("70N June polar day 24h"), FMath::IsNearlyEqual(PolarDay.DayLengthHours, 24.0, 0.01));
+	TestTrue(TEXT("70S June polar night 0h"), FMath::IsNearlyEqual(PolarNight.DayLengthHours, 0.0, 0.01));
+
+	// Mid latitude: summer longer than winter, both within (0, 24).
+	const FGwsSunState Summer = GwsAstronomy::ComputeSun(JuneJd, 39.9, 0.0, 0.0);
+	const double DecJd = GwsAstronomy::JulianDateFromUtc(FDateTime(2025, 12, 21, 12, 0, 0));
+	const FGwsSunState Winter = GwsAstronomy::ComputeSun(DecJd, 39.9, 0.0, 0.0);
+	TestTrue(TEXT("mid-lat summer > 12h"), Summer.DayLengthHours > 13.0);
+	TestTrue(TEXT("mid-lat winter < 12h"), Winter.DayLengthHours < 11.0);
+	TestTrue(TEXT("summer day within bounds"), Summer.DayLengthHours > 0.0 && Summer.DayLengthHours < 24.0);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsCardCodecTest, "Gws.Core.CardCodec", GWS_TEST_FLAGS)
 bool FGwsCardCodecTest::RunTest(const FString& Parameters)
 {

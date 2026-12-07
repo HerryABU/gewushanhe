@@ -220,9 +220,22 @@ FGwsSunState GwsAstronomy::ComputeSun(double JulianDay, double LatitudeDeg, doub
 		/ (FMath::Cos(LatRad) * FMath::Cos(DecRad));
 	if (FMath::Abs(CosHourAngle) <= 1.0)
 	{
-		const double HalfDayHours = FMath::Acos(CosHourAngle) * DegPerRad / 15.0;
+		const double HalfDayDeg = FMath::Acos(FMath::Clamp(CosHourAngle, -1.0, 1.0)) * DegPerRad;
+		const double HalfDayHours = HalfDayDeg / 15.0;
 		State.SunriseUtcHours = Norm360((SolarNoonUtc - HalfDayHours) * 15.0) / 15.0;
 		State.SunsetUtcHours = Norm360((SolarNoonUtc + HalfDayHours) * 15.0) / 15.0;
+		State.DayLengthHours = 2.0 * HalfDayHours;
+		State.SunriseHourAngleDeg = HalfDayDeg;
+	}
+	else
+	{
+		// No horizon crossing: polar day or polar night. With
+		//   cos(H) = (cos(90.833) - sin(lat)sin(dec)) / (cos(lat)cos(dec))
+		// a large positive sin(lat)sin(dec) (summer pole) drives cos(H) < -1:
+		// the sun never sets -> polar day. cos(H) > 1 is polar night.
+		const bool bPolarDay = CosHourAngle < -1.0;
+		State.DayLengthHours = bPolarDay ? 24.0 : 0.0;
+		State.SunriseHourAngleDeg = bPolarDay ? 180.0 : 0.0;
 	}
 	return State;
 }
