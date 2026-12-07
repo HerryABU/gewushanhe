@@ -14,6 +14,8 @@
 #include "lab/gwscircuittopology.h"
 #include "lab/gwselectromagneticsolver.h"
 #include "lab/gwsinstrument.h"
+#include "lab/gwschemistrysolver.h"
+#include "lab/gwsmoleculargeometry.h"
 #include "lab/gwslabconfigsubsystem.h"
 #include "lab/gwsinstrument.h"
 #include "lab/gwsmechanicssolver.h"
@@ -190,6 +192,45 @@ bool FGwsCircuitTopologyTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("needle max = +45"), FMath::IsNearlyEqual(GwsInstrument::AnalogNeedleAngleDeg(10.0, Spec, 90.0), 45.0, 0.01));
 	const FGwsMeasurement M = GwsInstrument::AmmeterReading(2.0, Spec);
 	TestTrue(TEXT("ammeter reading"), FMath::IsNearlyEqual(M.DisplayValue, 2.0, 0.01) && M.Unit == TEXT("A"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsChemistryTest, "Gws.Lab.Chemistry", GWS_TEST_FLAGS)
+bool FGwsChemistryTest::RunTest(const FString& Parameters)
+{
+	// Data-driven template library must be non-empty and balanced.
+	const TArray<GwsChemistrySolver::FGwsReactionTemplate> Reactions = GwsChemistrySolver::BuiltinReactions();
+	TestTrue(TEXT("builtin reactions"), Reactions.Num() >= 3);
+	for (const GwsChemistrySolver::FGwsReactionTemplate& R : Reactions)
+	{
+		const GwsChemistrySolver::FGwsBalanceResult B = GwsChemistrySolver::Balance(R);
+		TestTrue(TEXT("reaction balanced"), B.Error.IsEmpty() && B.Coefficients.Num() ==
+			(R.Reactants.Num() + R.Products.Num()));
+	}
+	// Neutralization is exothermic -> proceeds at room temperature.
+	TestTrue(TEXT("neutralization proceeds"), GwsChemistrySolver::WillProceed(Reactions[0], 298.0));
+	// Precipitation observation mentions the AgCl precipitate.
+	const FString Obs = GwsChemistrySolver::DescribeObservation(Reactions[1]);
+	TestTrue(TEXT("precipitate observation"), Obs.Contains(TEXT("沉淀")));
+
+	// VSEPR geometries: CH4 tetrahedral, NH3 pyramidal, H2O bent, CO2 linear.
+	const GwsMolecularGeometry::FGwsGeometryResult CH4 = GwsMolecularGeometry::Predict(4, 0);
+	TestTrue(TEXT("CH4 tetrahedral"), CH4.Geometry == GwsMolecularGeometry::EGwsGeometry::Tetrahedral && CH4.BondDirections.Num() == 4);
+	const GwsMolecularGeometry::FGwsGeometryResult NH3 = GwsMolecularGeometry::Predict(3, 1);
+	TestTrue(TEXT("NH3 pyramidal"), NH3.Geometry == GwsMolecularGeometry::EGwsGeometry::TrigonalPyramidal && NH3.LonePairDirections.Num() == 1);
+	const GwsMolecularGeometry::FGwsGeometryResult H2O = GwsMolecularGeometry::Predict(2, 2);
+	TestTrue(TEXT("H2O bent"), H2O.Geometry == GwsMolecularGeometry::EGwsGeometry::AngularBent2E && H2O.BondDirections.Num() == 2);
+	const GwsMolecularGeometry::FGwsGeometryResult CO2 = GwsMolecularGeometry::Predict(2, 0);
+	TestTrue(TEXT("CO2 linear"), CO2.Geometry == GwsMolecularGeometry::EGwsGeometry::Linear);
+
+	// Lone pair count: oxygen valence 6, 2 bonds -> 2 lone pairs.
+	TestTrue(TEXT("oxygen lone pairs"), GwsMolecularGeometry::LonePairCount(6, 2, 0) == 2);
+
+	// Stick model: 1 centre + N bonded atoms, bonds are centre->atom.
+	TArray<FVector> Atoms;
+	TArray<FVector2D> Bonds;
+	GwsMolecularGeometry::StickModel(CH4, 1.5f, Atoms, Bonds);
+	TestTrue(TEXT("stick model"), Atoms.Num() == 5 && Bonds.Num() == 4);
 	return true;
 }
 
