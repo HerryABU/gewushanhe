@@ -4,6 +4,22 @@
 
 namespace
 {
+	/** Effective resistance for slider / resistance box / ideal meters. */
+	double EffectiveResistance(const FGwsCircuitElement& E)
+	{
+		switch (E.Kind)
+		{
+		case EGwsCircuitElementKind::Slider:
+			return FMath::Max(1e-6, E.ResistanceOhm * FMath::Clamp(E.SliderFraction, 0.0, 1.0));
+		case EGwsCircuitElementKind::IdealAmmeter:
+			return 1e-6;   // effectively zero: no voltage drop
+		case EGwsCircuitElementKind::IdealVoltmeter:
+			return 1e9;    // effectively infinite: no current
+		default:
+			return E.ResistanceOhm;
+		}
+	}
+
 	/** Gaussian elimination with partial pivoting. Returns false on singular matrix. */
 	bool SolveLinearSystem(TArray<TArray<double>>& A, TArray<double>& B, TArray<double>& OutX)
 	{
@@ -146,7 +162,8 @@ FGwsCircuitSolution GwsCircuitTopology::Solve(const TArray<FGwsCircuitElement>& 
 		}
 		else
 		{
-			const double G = E.ResistanceOhm > 1e-9 ? 1.0 / E.ResistanceOhm : 1e9;
+			const double EffectiveR = EffectiveResistance(E);
+			const double G = EffectiveR > 1e-9 ? 1.0 / EffectiveR : 1e9;
 			if (IA != INDEX_NONE) A[IA][IA] += G;
 			if (IB != INDEX_NONE) A[IB][IB] += G;
 			if (IA != INDEX_NONE && IB != INDEX_NONE)
@@ -186,7 +203,7 @@ FGwsCircuitSolution GwsCircuitTopology::Solve(const TArray<FGwsCircuitElement>& 
 		}
 		else
 		{
-			const double R = E.ResistanceOhm > 1e-9 ? E.ResistanceOhm : 1e-9;
+			const double R = EffectiveResistance(E);
 			Solution.CurrentsAmp[I] = (VA - VB) / R;
 		}
 		Solution.TotalPowerWatt += FMath::Abs(Solution.CurrentsAmp[I] * Solution.VoltageDropsVolt[I]);
@@ -225,15 +242,46 @@ FGwsCircuitElement GwsCircuitTopology::ParallelEquivalent(const TArray<FGwsCircu
 	return Result;
 }
 
+FGwsCircuitElement GwsCircuitTopology::MakeSlider(const FString& Id, const FString& NodeA, const FString& NodeB, double TotalResistanceOhm, double Fraction)
+{
+	FGwsCircuitElement E;
+	E.Id = Id; E.NodeA = NodeA; E.NodeB = NodeB;
+	E.ResistanceOhm = TotalResistanceOhm;
+	E.SliderFraction = FMath::Clamp(Fraction, 0.0, 1.0);
+	E.Kind = EGwsCircuitElementKind::Slider;
+	return E;
+}
+
+FGwsCircuitElement GwsCircuitTopology::MakeResistanceBox(const FString& Id, const FString& NodeA, const FString& NodeB, double ResistanceOhm)
+{
+	FGwsCircuitElement E;
+	E.Id = Id; E.NodeA = NodeA; E.NodeB = NodeB;
+	E.ResistanceOhm = ResistanceOhm;
+	E.Kind = EGwsCircuitElementKind::ResistanceBox;
+	return E;
+}
+
+FGwsCircuitElement GwsCircuitTopology::MakeMeter(const FString& Id, const FString& NodeA, const FString& NodeB, bool bAmmeter, bool bIdeal)
+{
+	FGwsCircuitElement E;
+	E.Id = Id; E.NodeA = NodeA; E.NodeB = NodeB;
+	E.Kind = bAmmeter ? EGwsCircuitElementKind::IdealAmmeter : EGwsCircuitElementKind::IdealVoltmeter;
+	// Non-ideal meters get realistic internal resistance: ammeter 0.1Ω, voltmeter 10kΩ.
+	E.ResistanceOhm = bIdeal ? (bAmmeter ? 1e-6 : 1e9) : (bAmmeter ? 0.1 : 10000.0);
+	return E;
+}
+
 FString GwsCircuitTopology::DescribeConnections(const TArray<FGwsCircuitElement>& Elements)
 {
-	// Wire format: id|nodeA|nodeB|R|EMF|rInternal; one element per line.
+	// Wire format: id|nodeA|nodeB|R|EMF|rInternal|kind|slider; one element per line.
+	// kind: 0=Resistor 1=Slider 2=ResistanceBox 3=VoltageSource 4=IdealAmmeter 5=IdealVoltmeter
 	TArray<FString> Lines;
 	Lines.Reserve(Elements.Num());
 	for (const FGwsCircuitElement& E : Elements)
 	{
-		Lines.Add(FString::Printf(TEXT("%s|%s|%s|%.9f|%.9f|%.9f"),
-			*E.Id, *E.NodeA, *E.NodeB, E.ResistanceOhm, E.EmfVolt, E.InternalResistanceOhm));
+		Lines.Add(FString::Printf(TEXT("%s|%s|%s|%.9f|%.9f|%.9f|%d|%.6f"),
+			*E.Id, *E.NodeA, *E.NodeB, E.ResistanceOhm, E.EmfVolt, E.InternalResistanceOhm,
+			static_cast<int32>(E.Kind), E.SliderFraction));
 	}
 	return FString::Join(Lines, TEXT("\n"));
 }
@@ -251,7 +299,7 @@ bool GwsCircuitTopology::ParseConnections(const FString& Description, TArray<FGw
 		}
 		TArray<FString> Parts;
 		Line.ParseIntoArray(Parts, TEXT("|"));
-		if (Parts.Num() != 6)
+		if (Parts.Num() < 6 || Parts.Num() > 8)
 		{
 			OutError = FString::Printf(TEXT("invalid connection line: %s"), *Line);
 			return false;
@@ -263,6 +311,16 @@ bool GwsCircuitTopology::ParseConnections(const FString& Description, TArray<FGw
 		E.ResistanceOhm = FCString::Atod(*Parts[3]);
 		E.EmfVolt = FCString::Atod(*Parts[4]);
 		E.InternalResistanceOhm = FCString::Atod(*Parts[5]);
+		// Backward compatible with the original 6-field format.
+		if (Parts.Num() >= 7)
+		{
+			const int32 KindValue = FCString::Atoi(*Parts[6]);
+			E.Kind = static_cast<EGwsCircuitElementKind>(FMath::Clamp(KindValue, 0, 5));
+		}
+		if (Parts.Num() >= 8)
+		{
+			E.SliderFraction = FCString::Atod(*Parts[7]);
+		}
 		OutElements.Add(E);
 	}
 	OutError.Empty();

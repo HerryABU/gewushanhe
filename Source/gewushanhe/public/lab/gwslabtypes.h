@@ -67,6 +67,18 @@ struct FGwsLabResult
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) double ComputeTimeMs = 0.0;
 };
 
+/** Kinds of two-terminal circuit elements the topology solver understands. */
+UENUM(BlueprintType)
+enum class EGwsCircuitElementKind : uint8
+{
+	Resistor,          // fixed resistor
+	Slider,            // sliding rheostat: ResistanceOhm * SliderFraction
+	ResistanceBox,     // decade box: set ResistanceOhm directly
+	VoltageSource,     // EMF with optional internal resistance
+	IdealAmmeter,      // zero resistance, measures current
+	IdealVoltmeter     // infinite resistance, measures voltage
+};
+
 /** A two-terminal circuit element for topology solving. */
 USTRUCT(BlueprintType)
 struct FGwsCircuitElement
@@ -81,6 +93,10 @@ struct FGwsCircuitElement
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) double EmfVolt = 0.0;
 	/** Internal resistance of a source, in ohms. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) double InternalResistanceOhm = 0.0;
+	/** Element kind; defaults to Resistor for backward compatibility. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) EGwsCircuitElementKind Kind = EGwsCircuitElementKind::Resistor;
+	/** Sliding rheostat position 0..1: effective R = ResistanceOhm * this. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) double SliderFraction = 1.0;
 };
 
 /** Solved branch currents keyed by element Id (same order as input elements). */

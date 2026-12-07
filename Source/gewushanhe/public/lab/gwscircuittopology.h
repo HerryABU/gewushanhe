@@ -29,6 +29,15 @@ namespace GwsCircuitTopology
 	/** 把并联电阻连接成一个等效元件。 */
 	GEWUSHANHE_API FGwsCircuitElement ParallelEquivalent(const TArray<FGwsCircuitElement>& Resistors, const FString& NodeA, const FString& NodeB);
 
+	/** 创建滑动变阻器：TotalResistanceOhm 为满阻值，Fraction 0..1。 */
+	GEWUSHANHE_API FGwsCircuitElement MakeSlider(const FString& Id, const FString& NodeA, const FString& NodeB, double TotalResistanceOhm, double Fraction);
+
+	/** 创建电阻箱：直接设定阻值。 */
+	GEWUSHANHE_API FGwsCircuitElement MakeResistanceBox(const FString& Id, const FString& NodeA, const FString& NodeB, double ResistanceOhm);
+
+	/** 创建电表：bIdeal=true 时理想电流表(0Ω)或理想电压表(∞Ω)。 */
+	GEWUSHANHE_API FGwsCircuitElement MakeMeter(const FString& Id, const FString& NodeA, const FString& NodeB, bool bAmmeter, bool bIdeal);
+
 	/** 元件列表 -> 连接描述文本（实际连接图的文本表示，可序列化/比对）。 */
 	GEWUSHANHE_API FString DescribeConnections(const TArray<FGwsCircuitElement>& Elements);
 

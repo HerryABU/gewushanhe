@@ -184,6 +184,29 @@ bool FGwsCircuitTopologyTest::RunTest(const FString& Parameters)
 	const FString Text2 = GwsCircuitTopology::DescribeConnections(Parsed);
 	TestTrue(TEXT("round trip identical"), Text == Text2);
 
+	// Sliding rheostat: 100Ω at fraction 0.5 -> effective 50Ω.
+	const FGwsCircuitElement Slider = GwsCircuitTopology::MakeSlider(TEXT("R3"), TEXT("P"), TEXT("GND"), 100.0, 0.5);
+	TArray<FGwsCircuitElement> SliderCircuit;
+	FGwsCircuitElement Src2; Src2.Id = TEXT("V2"); Src2.NodeA = TEXT("P"); Src2.NodeB = TEXT("GND");
+	Src2.EmfVolt = 10.0; Src2.InternalResistanceOhm = 0.0;
+	SliderCircuit.Add(Src2); SliderCircuit.Add(Slider);
+	const FGwsCircuitSolution SSol = GwsCircuitTopology::Solve(SliderCircuit);
+	TestTrue(TEXT("slider half current 0.2A"), SSol.Error.IsEmpty() && FMath::Abs(FMath::Abs(SSol.CurrentsAmp[1]) - 0.2) < 0.01);
+
+	// Ideal ammeter: near-zero resistance, small voltage drop; ideal voltmeter: near-zero current.
+	const FGwsCircuitElement Ammeter = GwsCircuitTopology::MakeMeter(TEXT("A1"), TEXT("P"), TEXT("M"), true, true);
+	const FGwsCircuitElement Voltmeter = GwsCircuitTopology::MakeMeter(TEXT("V3"), TEXT("P"), TEXT("GND"), false, true);
+	TestTrue(TEXT("ideal ammeter low R"), Ammeter.ResistanceOhm < 0.01);
+	TestTrue(TEXT("ideal voltmeter high R"), Voltmeter.ResistanceOhm > 1e8);
+
+	// Extended connection format round trip (8 fields incl. kind/slider).
+	TArray<FGwsCircuitElement> Extended; Extended.Add(Slider); Extended.Add(Ammeter);
+	const FString ExtText = GwsCircuitTopology::DescribeConnections(Extended);
+	TArray<FGwsCircuitElement> ExtParsed; FString ExtError;
+	TestTrue(TEXT("extended parse"), GwsCircuitTopology::ParseConnections(ExtText, ExtParsed, ExtError));
+	TestTrue(TEXT("slider preserved"), ExtParsed.Num() == 2 && ExtParsed[0].Kind == EGwsCircuitElementKind::Slider
+		&& FMath::IsNearlyEqual(ExtParsed[0].SliderFraction, 0.5, 0.001));
+
 	// Analog needle: mid-range -> 0 deg, min -> -45, max -> +45.
 	FGwsInstrumentSpec Spec;
 	Spec.MinRange = 0.0; Spec.MaxRange = 10.0; Spec.Unit = TEXT("A");
