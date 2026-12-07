@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
 """Import public planet textures and build the shared textured materials.
 
-Source textures come from the three.js example texture set (NASA public-domain
-imagery): earth_atmos_2048.jpg and moon_1024.jpg, stored under SourceAssets.
-Assets created here are stable paths consumed by fill-special-levels.py.
+SOURCE (downloaded assets — record URL so the repo stays text-only):
+  earth_atmos_2048.jpg : https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg
+  moon_1024.jpg        : https://threejs.org/examples/textures/planets/moon_1024.jpg
+  License: NASA public domain imagery, redistributed in the three.js examples.
+
+Files are stored locally under SourceAssets/Textures/Planets/ and imported into
+UE by this script. Assets created here are stable paths consumed by
+fill-special-levels.py. Per docs/asset-source-policy.md, the binary textures are
+NOT committed; re-download from the URLs above to rebuild.
 """
 from pathlib import Path
 

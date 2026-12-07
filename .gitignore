@@ -70,3 +70,8 @@ $RECYCLE.BIN/
 # ---------- 崩溃转储 ----------
 *.dmp
 crash-*.dmp
+
+# ---------- 程序化生成物（由 tools/scripts/*.py 重建，不入库） ----------
+Content/models/lab/instruments/*.uasset
+Content/models/lab/glassware/*.uasset
+Content/models/lab/chemistry/*.uasset
