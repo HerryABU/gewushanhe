@@ -10,7 +10,8 @@
  * 三种视图：线圈（skeletal，只画键线）、球棍（ball-and-stick）、空间填充（space-filling）。
  *
  * 数据来自 GwsMolecularGeometry / GwsChemistrySolver，本控件只负责绘制与切换。
- * 用 Slate 原生绘制图元（MakeLines / MakeCircles），与 SGlobePicker 同模式。
+ * 圆（原子球）由 GwsDraw 用数学库解析绘制：填充走圆角盒 SDF，描边走三次贝塞尔圆弧，
+ * 不再使用固定段数多边形（Slate 本身没有 MakeCircles）。
  */
 class SMoleculeViewer : public SLeafWidget
 {

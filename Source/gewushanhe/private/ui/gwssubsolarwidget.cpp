@@ -1,6 +1,7 @@
 // Copyright HerryABU. All Rights Reserved.
 
 #include "ui/gwssubsolarwidget.h"
+#include "ui/gwsdrawgeometry.h"
 
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
@@ -164,31 +165,17 @@ int32 SCompassRose::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 			Center.Y - static_cast<float>(FMath::Cos(Rad)) * Radius);
 	};
 
-	// Disc background, reset per scanline so the panel behind never shows through.
-	const FSlateBrush* DiscBrush = FCoreStyle::Get().GetBrush("WhiteBrush");
-	for (float Y = Center.Y - R; Y <= Center.Y + R; Y += 1.5f)
-	{
-		const float Dy = Y - Center.Y;
-		const float HalfW = FMath::Sqrt(FMath::Max(0.0f, R * R - Dy * Dy));
-		FSlateDrawElement::MakeBox(OutDrawElements, LayerId,
-			AllottedGeometry.ToPaintGeometry(FVector2D(HalfW * 2.0f, 1.8f),
-				FSlateLayoutTransform(FVector2D(Center.X - HalfW, Y))),
-			DiscBrush, ESlateDrawEffect::None, FLinearColor(0.035f, 0.055f, 0.090f, 1.0f));
-	}
+	// Disc background: one SDF-rounded-box quad instead of ~80 scanline boxes.
+	// 圆角半径 = 半宽 ⇒ 着色器解析出的就是一个正圆的符号距离场，边缘自带 1px 抗锯齿，
+	// 而且不随半径变化出现台阶（旧实现 1.5px 行距在暗色底上肉眼可见横向条纹）。
+	GwsDraw::DrawDisc(OutDrawElements, LayerId, AllottedGeometry, Center, R,
+		FLinearColor(0.035f, 0.055f, 0.090f, 1.0f));
 	// Two rings so the disc reads as an instrument, not a blob.
+	// 用三次贝塞尔圆弧描边（数学上的圆），不再用 72 段多边形。
 	for (int32 Ring = 0; Ring < 2; ++Ring)
 	{
-		TArray<FVector2D> Circle;
-		const float Radius = R - Ring * 6.0f;
-		for (int32 Step = 0; Step <= 72; ++Step)
-		{
-			const double Angle = 2.0 * PI * Step / 72.0;
-			Circle.Add(FVector2D(Center.X + static_cast<float>(FMath::Cos(Angle)) * Radius,
-				Center.Y + static_cast<float>(FMath::Sin(Angle)) * Radius));
-		}
-		FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 1, Paint, Circle,
-			ESlateDrawEffect::None, FLinearColor(0.30f, 0.48f, 0.66f, 1.0f), true,
-			Ring == 0 ? 1.6f : 1.0f);
+		GwsDraw::DrawCircleStroke(OutDrawElements, LayerId + 1, Paint, Center, R - Ring * 6.0f,
+			FLinearColor(0.30f, 0.48f, 0.66f, 1.0f), Ring == 0 ? 1.6f : 1.0f);
 	}
 
 	// Tick marks every 30 deg, longer at the four cardinal points.

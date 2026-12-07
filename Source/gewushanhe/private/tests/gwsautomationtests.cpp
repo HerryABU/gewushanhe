@@ -26,6 +26,7 @@
 #include "world/gwsworldroutersubsystem.h"
 #include "ui/gwsentrygamemode.h"
 #include "ui/gwsentrypage.h"
+#include "ui/gwsdrawgeometry.h"
 
 namespace
 {
@@ -544,6 +545,76 @@ bool FGwsLabGravityConfigTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("gravity drives solver"),
 		GwsMechanicsSolver::PendulumPeriodSeconds(1.0, MoonLikeGravity)
 		> GwsMechanicsSolver::PendulumPeriodSeconds(1.0, 9.80665));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsDrawGeometryTest, "Gws.Ui.DrawGeometry", GWS_TEST_FLAGS)
+bool FGwsDrawGeometryTest::RunTest(const FString& Parameters)
+{
+	// 1) 弦高反解：段数必须真的满足容差，而不是猜一个数。
+	constexpr float TestRadius = 60.0f;
+	constexpr float TestSagitta = 0.25f;
+	const int32 Segments = GwsDraw::CircleSegmentCount(TestRadius, TestSagitta);
+	TestTrue(TEXT("segments at least a triangle"), Segments >= 3);
+	const double ActualSagitta = TestRadius * (1.0 - FMath::Cos(GwsDraw::Pi / Segments));
+	TestTrue(TEXT("chord sagitta within tolerance"), ActualSagitta <= TestSagitta);
+	// 段数必须是最小的那个解：再少一段就该超差。
+	const int32 OneLess = Segments - 1;
+	if (OneLess >= 3)
+	{
+		const double SagittaOneLess = TestRadius * (1.0 - FMath::Cos(GwsDraw::Pi / OneLess));
+		TestTrue(TEXT("segment count is minimal"), SagittaOneLess > TestSagitta);
+	}
+	// 半径越大段数越多（固定 20 段的老写法在这里必然失败）。
+	TestTrue(TEXT("bigger radius needs more segments"),
+		GwsDraw::CircleSegmentCount(240.0f, TestSagitta) > Segments);
+
+	// 2) 折线顶点确实落在圆上、且闭合。
+	TArray<FVector2D> Circle;
+	GwsDraw::BuildCirclePoints(FVector2D(10.0, 20.0), TestRadius, Circle, TestSagitta);
+	TestEqual(TEXT("closed loop has segments+1 points"), Circle.Num(), Segments + 1);
+	if (Circle.Num() >= 2)
+	{
+		TestTrue(TEXT("loop is closed"), Circle[0].Equals(Circle.Last(), 1e-6));
+	}
+	double MaxRadialError = 0.0;
+	for (const FVector2D& Point : Circle)
+	{
+		MaxRadialError = FMath::Max(MaxRadialError, FMath::Abs(FVector2D(Point - FVector2D(10.0, 20.0)).Size() - TestRadius));
+	}
+	TestTrue(TEXT("polyline vertices on the circle"), MaxRadialError < 1e-4);
+
+	// 3) 贝塞尔圆弧：kappa 常数由 tan 公式算出，必须等于 4/3*(sqrt(2)-1)。
+	//    tan(pi/8) 与 sqrt(2)-1 数学上恒等，两条推导互不依赖，双精度下只差舍入。
+	const double KappaTan = GwsDraw::ArcControlArm(1.0, GwsDraw::Pi / 2.0);
+	const double KappaSqrt = (4.0 / 3.0) * (FMath::Sqrt(2.0) - 1.0);
+	TestTrue(*FString::Printf(TEXT("kappa matches two derivations (%.17f vs %.17f)"), KappaTan, KappaSqrt),
+		FMath::IsNearlyEqual(KappaTan, KappaSqrt, 1e-12));
+
+	// 4) 四段贝塞尔采样后的径向误差：理论上限 0.027% R，这里按 0.1% R 卡。
+	TArray<FVector2D> Arcs;
+	GwsDraw::BuildCircleBezierArcs(FVector2D::ZeroVector, TestRadius, 0.0f, 360.0f, Arcs);
+	TestEqual(TEXT("full circle uses four quarter arcs"), Arcs.Num(), 16);
+	double MaxCurveError = 0.0;
+	for (int32 I = 0; I + 3 < Arcs.Num(); I += 4)
+	{
+		for (int32 S = 0; S <= 16; ++S)
+		{
+			const FVector2D P = GwsDraw::EvalCubicBezier(Arcs[I], Arcs[I + 1], Arcs[I + 2], Arcs[I + 3], S / 16.0);
+			MaxCurveError = FMath::Max(MaxCurveError, FMath::Abs(P.Size() - TestRadius));
+		}
+	}
+	TestTrue(TEXT("bezier circle radial error under 0.1% R"), MaxCurveError < 0.001 * TestRadius);
+	// 相邻两段首尾必须接上，否则画出来是四段断开的弧。
+	for (int32 I = 4; I + 3 < Arcs.Num(); I += 4)
+	{
+		TestTrue(TEXT("arcs are joined"), Arcs[I].Equals(Arcs[I - 1], 1e-6));
+	}
+
+	// 5) 圆弧扫掠角：180° 应该正好用两段 90° 贝塞尔。
+	TArray<FVector2D> HalfArcs;
+	GwsDraw::BuildCircleBezierArcs(FVector2D::ZeroVector, TestRadius, 0.0f, 180.0f, HalfArcs);
+	TestEqual(TEXT("half circle uses two arcs"), HalfArcs.Num(), 8);
 	return true;
 }
 

@@ -1,6 +1,7 @@
 // Copyright HerryABU. All Rights Reserved.
 
 #include "ui/gwsmoleculeviewer.h"
+#include "ui/gwsdrawgeometry.h"
 #include "Rendering/DrawElements.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -105,31 +106,33 @@ int32 SMoleculeViewer::OnPaint(const FPaintArgs& Args, const FGeometry& Allotted
 		}
 	}
 
-	// Atoms: circles for ball-and-stick / space-filling, tiny dots for skeletal.
+	// Atoms: filled balls for ball-and-stick / space-filling, tiny dots for skeletal.
+	// 圆由 GwsDraw 用数学库解析绘制（SDF 填充 + 贝塞尔描边），不再是固定段数多边形。
 	const float Radius = (ViewMode == EViewMode::SpaceFilling) ? Scale * 0.34f
 		: (ViewMode == EViewMode::BallAndStick) ? Scale * 0.18f : Scale * 0.06f;
 	const FLinearColor AtomColor(0.20f, 0.65f, 0.92f, 1.0f);
-	// Slate has no MakeCircles; draw each atom as a closed polygon line loop.
-	constexpr int32 CircleSegments = 20;
+	const FLinearColor AtomEdge(0.72f, 0.88f, 1.0f, 0.95f);
 	for (int32 I = 0; I < Atoms.Num(); ++I)
 	{
 		const FVector2D P = Project(Atoms[I]);
-		TArray<FVector2D> Circle;
-		for (int32 S = 0; S <= CircleSegments; ++S)
+		if (ViewMode == EViewMode::Skeletal)
 		{
-			const double A = 2.0 * PI * S / CircleSegments;
-			Circle.Add(FVector2D(P.X + FMath::Cos(A) * Radius, P.Y + FMath::Sin(A) * Radius));
+			// 线圈式：只有一个小实心点，不要描边，免得抢了键线的视觉主体。
+			GwsDraw::DrawDisc(OutDrawElements, LayerId + 4, AllottedGeometry, P, Radius, AtomColor);
 		}
-		FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 4, Paint, Circle,
-			ESlateDrawEffect::None, AtomColor, true, 2.0f);
+		else
+		{
+			GwsDraw::DrawBall(OutDrawElements, LayerId + 4, AllottedGeometry, Paint, P, Radius,
+				AtomColor, AtomEdge, 1.5f);
+		}
 		// Carbon label, only in ball-and-stick mode to avoid clutter in skeletal.
 		if (ViewMode == EViewMode::BallAndStick && Labels.IsValidIndex(I))
 		{
-			FSlateDrawElement::MakeText(OutDrawElements, LayerId + 5,
+			FSlateDrawElement::MakeText(OutDrawElements, LayerId + 6,
 				AllottedGeometry.ToPaintGeometry(FVector2D(40.0f, 24.0f),
 					FSlateLayoutTransform(FVector2D(P.X - 20.0f, P.Y - 12.0f))),
 				Labels[I], FSlateFontInfo(FCoreStyle::GetDefaultFontStyle("Bold", 11)),
-				ESlateDrawEffect::None, FLinearColor::White);
+				ESlateDrawEffect::None, FLinearColor(0.02f, 0.06f, 0.12f, 1.0f));
 		}
 	}
 
@@ -137,11 +140,11 @@ int32 SMoleculeViewer::OnPaint(const FPaintArgs& Args, const FGeometry& Allotted
 	const TCHAR* ModeText = ViewMode == EViewMode::Skeletal ? TEXT("线圈式 · skeletal")
 		: ViewMode == EViewMode::BallAndStick ? TEXT("球棍模型 · ball-and-stick")
 		: TEXT("空间填充 · space-filling");
-	FSlateDrawElement::MakeText(OutDrawElements, LayerId + 6,
+	FSlateDrawElement::MakeText(OutDrawElements, LayerId + 7,
 		AllottedGeometry.ToPaintGeometry(FVector2D(Size.X - 20.0f, 24.0f),
 			FSlateLayoutTransform(FVector2D(10.0f, Size.Y - 28.0f))),
 		ModeText, FSlateFontInfo(FCoreStyle::GetDefaultFontStyle("Regular", 11)),
 		ESlateDrawEffect::None, FLinearColor(0.75f, 0.78f, 0.82f, 1.0f));
 
-	return LayerId + 7;
+	return LayerId + 8;
 }
