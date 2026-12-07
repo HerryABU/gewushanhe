@@ -66,3 +66,32 @@ struct FGwsLabResult
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) double EnergyError = 0.0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) double ComputeTimeMs = 0.0;
 };
+
+/** A two-terminal circuit element for topology solving. */
+USTRUCT(BlueprintType)
+struct FGwsCircuitElement
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) FString Id;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) FString NodeA;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) FString NodeB;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) double ResistanceOhm = 1.0;
+	/** Ideal voltage source EMF in volts; 0 means a passive resistor. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) double EmfVolt = 0.0;
+	/** Internal resistance of a source, in ohms. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) double InternalResistanceOhm = 0.0;
+};
+
+/** Solved branch currents keyed by element Id (same order as input elements). */
+USTRUCT(BlueprintType)
+struct FGwsCircuitSolution
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FString> ElementIds;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<double> CurrentsAmp;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<double> VoltageDropsVolt;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) double TotalPowerWatt = 0.0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) FString Error;
+};

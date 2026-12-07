@@ -11,6 +11,9 @@
 #include "environment/gwsastronomy.h"
 #include "environment/gwsgeoqueryservice.h"
 #include "lab/gwscircuitsolver.h"
+#include "lab/gwscircuittopology.h"
+#include "lab/gwselectromagneticsolver.h"
+#include "lab/gwsinstrument.h"
 #include "lab/gwslabconfigsubsystem.h"
 #include "lab/gwsinstrument.h"
 #include "lab/gwsmechanicssolver.h"
@@ -117,6 +120,76 @@ bool FGwsTerminatorDayLengthTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("mid-lat summer > 12h"), Summer.DayLengthHours > 13.0);
 	TestTrue(TEXT("mid-lat winter < 12h"), Winter.DayLengthHours < 11.0);
 	TestTrue(TEXT("summer day within bounds"), Summer.DayLengthHours > 0.0 && Summer.DayLengthHours < 24.0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsElectromagnetismTest, "Gws.Lab.Electromagnetism", GWS_TEST_FLAGS)
+bool FGwsElectromagnetismTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("F=qE"), FMath::IsNearlyEqual(GwsElectromagneticsSolver::ElectricForceNewton(2.0, 3.0), 6.0, 1e-9));
+	TestTrue(TEXT("magnetic F=qvB sin90"), FMath::IsNearlyEqual(GwsElectromagneticsSolver::MagneticForceNewton(1.0, 2.0, 0.5, 90.0), 1.0, 1e-9));
+	TestTrue(TEXT("magnetic F sin0=0"), FMath::IsNearlyZero(GwsElectromagneticsSolver::MagneticForceNewton(1.0, 2.0, 0.5, 0.0)));
+	// Coulomb: 1C at 1m apart -> ~8.99e9 N (repulsive, positive).
+	const double F = GwsElectromagneticsSolver::CoulombForceNewton(1.0, 1.0, 1.0);
+	TestTrue(TEXT("Coulomb magnitude"), F > 8.98e9 && F < 9.0e9);
+	// Force vector east at 1C, 2 V/m -> (2,0,0) in UE left-handed.
+	const FVector FVec = GwsElectromagneticsSolver::ElectricForceVector(1.0, 2.0, 90.0, 0.0);
+	TestTrue(TEXT("force vector east"), FVec.X > 1.999 && FMath::Abs(FVec.Y) < 0.001);
+	// Reverse measurement: field from force.
+	double E, Az, El;
+	GwsElectromagneticsSolver::FieldFromForce(FVec, 1.0, E, Az, El);
+	TestTrue(TEXT("field reverse magnitude"), FMath::IsNearlyEqual(E, 2.0, 0.01));
+	TestTrue(TEXT("field reverse azimuth"), FMath::Abs(FMath::FindDeltaAngleDegrees(Az, 90.0)) < 0.01);
+	// a = qE/m
+	TestTrue(TEXT("acceleration"), FMath::IsNearlyEqual(GwsElectromagneticsSolver::AccelerationMps2(2.0, 3.0, 4.0), 1.5, 1e-9));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsCircuitTopologyTest, "Gws.Lab.CircuitTopology", GWS_TEST_FLAGS)
+bool FGwsCircuitTopologyTest::RunTest(const FString& Parameters)
+{
+	// Series: 10V source with 1ohm internal + 4ohm + 6ohm load => I = 1A.
+	TArray<FGwsCircuitElement> Series;
+	FGwsCircuitElement Source;
+	Source.Id = TEXT("V1"); Source.NodeA = TEXT("P"); Source.NodeB = TEXT("GND");
+	Source.EmfVolt = 10.0; Source.InternalResistanceOhm = 1.0;
+	Series.Add(Source);
+	FGwsCircuitElement R1;
+	R1.Id = TEXT("R1"); R1.NodeA = TEXT("P"); R1.NodeB = TEXT("M"); R1.ResistanceOhm = 4.0;
+	Series.Add(R1);
+	FGwsCircuitElement R2;
+	R2.Id = TEXT("R2"); R2.NodeA = TEXT("M"); R2.NodeB = TEXT("GND"); R2.ResistanceOhm = 6.0;
+	Series.Add(R2);
+	const FGwsCircuitSolution Sol = GwsCircuitTopology::Solve(Series);
+	TestTrue(TEXT("series solved"), Sol.Error.IsEmpty());
+	// Total R = internal 1 + 4 + 6 = 11 ohm, EMF 10 V -> I = 10/11 A.
+	// Sign slip on the source's MNA row would silently give 10/9 = 1.111 A.
+	TestTrue(TEXT("series current 10/11 A"), Sol.CurrentsAmp.Num() == 3 && FMath::Abs(Sol.CurrentsAmp[1] - 10.0 / 11.0) < 0.01);
+
+	// Parallel equivalent: 4 || 6 = 2.4 ohm.
+	TArray<FGwsCircuitElement> Resistors;
+	FGwsCircuitElement A; A.ResistanceOhm = 4.0; Resistors.Add(A);
+	FGwsCircuitElement B; B.ResistanceOhm = 6.0; Resistors.Add(B);
+	const FGwsCircuitElement Par = GwsCircuitTopology::ParallelEquivalent(Resistors, TEXT("P"), TEXT("GND"));
+	TestTrue(TEXT("parallel 2.4 ohm"), FMath::IsNearlyEqual(Par.ResistanceOhm, 2.4, 0.001));
+
+	// Connection diagram <-> text round trip.
+	const FString Text = GwsCircuitTopology::DescribeConnections(Series);
+	TArray<FGwsCircuitElement> Parsed;
+	FString Error;
+	TestTrue(TEXT("parse connections"), GwsCircuitTopology::ParseConnections(Text, Parsed, Error));
+	TestTrue(TEXT("round trip count"), Parsed.Num() == Series.Num());
+	const FString Text2 = GwsCircuitTopology::DescribeConnections(Parsed);
+	TestTrue(TEXT("round trip identical"), Text == Text2);
+
+	// Analog needle: mid-range -> 0 deg, min -> -45, max -> +45.
+	FGwsInstrumentSpec Spec;
+	Spec.MinRange = 0.0; Spec.MaxRange = 10.0; Spec.Unit = TEXT("A");
+	TestTrue(TEXT("needle mid = 0"), FMath::IsNearlyZero(GwsInstrument::AnalogNeedleAngleDeg(5.0, Spec, 90.0), 0.01));
+	TestTrue(TEXT("needle min = -45"), FMath::IsNearlyEqual(GwsInstrument::AnalogNeedleAngleDeg(0.0, Spec, 90.0), -45.0, 0.01));
+	TestTrue(TEXT("needle max = +45"), FMath::IsNearlyEqual(GwsInstrument::AnalogNeedleAngleDeg(10.0, Spec, 90.0), 45.0, 0.01));
+	const FGwsMeasurement M = GwsInstrument::AmmeterReading(2.0, Spec);
+	TestTrue(TEXT("ammeter reading"), FMath::IsNearlyEqual(M.DisplayValue, 2.0, 0.01) && M.Unit == TEXT("A"));
 	return true;
 }
 
