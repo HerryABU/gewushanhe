@@ -8,10 +8,22 @@
  
  #include <limits>
  #include <stdexcept>
-@@ -420,6 +421,20 @@
+@@ -420,6 +421,32 @@
  
  	if ( num_exponent ) {
  
++		// GWS: 虚数单位的特殊幂，原版会静默走 numeric::power 变成浮点。
++		//   I^I   = exp(-π/2)       （主值，保留符号形式）
++		//   I^(1/2) = (1+I)/√2      （精确代数数）
++		if (num_basis && num_exponent && num_basis->is_equal(I)) {
++			if (num_exponent->is_equal(I))
++				return exp(-Pi/2);
++			if (num_exponent->is_equal(gwsalg::Half()))
++				return (1 + I) / sqrt(ex(2));
++			if (num_exponent->is_equal(-gwsalg::Half()))
++				return sqrt(ex(2)) / (1 + I);
++		}
++
 +		// GWS: 有理底数的平方根必须**精确**求值：
 +		//   sqrt(8)   -> 2*sqrt(2)
 +		//   sqrt(1/2) -> 1/2*sqrt(2)      (原来会静默变成 0.7071067811865475244)

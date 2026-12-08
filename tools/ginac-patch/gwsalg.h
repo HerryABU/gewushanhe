@@ -29,6 +29,7 @@
 #include "power.h"
 #include "operators.h"
 #include "constant.h"
+#include "function.h"
 
 #include <cln/integer.h>
 #include <cln/rational.h>
@@ -686,6 +687,40 @@ inline Interval MachinPi(int bits)
 	                16 * (s5 + e5) - 4 * (s239 - e239));
 }
 
+/** exp(x) 的严格有理上下界：先折半到 |y|≤1，再用正项/交错级数带余项界，最后平方回去。
+ *  exp 单调递增，因此 exp([a,b]) = [exp(a)_lo, exp(b)_hi]。 */
+inline void ExpRationalBounds(const cln::cl_RA &x, int bits,
+                              cln::cl_RA &lo, cln::cl_RA &hi)
+{
+	cln::cl_RA y = x;
+	int halvings = 0;
+	while (cln::abs(y) > 1) {
+		y = y / 2;
+		++halvings;
+	}
+	const cln::cl_RA eps = cln::cl_RA(1) / ScaleOf(bits + 16);
+	cln::cl_RA sum = 1, term = 1, err = 0;
+	unsigned k = 0;
+	for (; k < 100000; ++k) {
+		term = term * y / cln::cl_RA(k + 1);
+		sum = sum + term;
+		if (cln::abs(term) < eps) {
+			const cln::cl_RA next = term * y / cln::cl_RA(k + 2);
+			if (y >= 0)
+				err = next / (1 - y / cln::cl_RA(k + 3));
+			else
+				err = cln::abs(next);
+			break;
+		}
+	}
+	lo = sum - err;
+	hi = sum + err;
+	for (int i = 0; i < halvings; ++i) {
+		lo = lo * lo;
+		hi = hi * hi;
+	}
+}
+
 /** 严格区间求值；不支持的节点返回 false（绝不返回「大概」的界）。 */
 inline bool EvalInterval(const ex &e, int bits, Interval &out)
 {
@@ -711,6 +746,20 @@ inline bool EvalInterval(const ex &e, int bits, Interval &out)
 		}
 		out = acc;
 		return true;
+	}
+	if (is_exactly_a<function>(e)) {
+		const function &f = ex_to<function>(e);
+		if (f.get_name() == "exp" && e.nops() == 1) {
+			Interval a;
+			if (!EvalInterval(e.op(0), bits, a))
+				return false;
+			cln::cl_RA alo, ahi, blo, bhi;
+			ExpRationalBounds(a.lo, bits, alo, ahi);
+			ExpRationalBounds(a.hi, bits, blo, bhi);
+			out = Interval(alo, bhi);	// exp 单调递增
+			return true;
+		}
+		return false;
 	}
 	if (is_exactly_a<mul>(e)) {
 		Interval acc(cln::cl_RA(1), cln::cl_RA(1));

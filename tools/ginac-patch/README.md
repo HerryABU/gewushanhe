@@ -71,6 +71,31 @@ csgn((1+sqrt2)^(1/3)-4/3)  = 1
 
 关键点：**非整数次幂不再靠浮点**。GiNaC 原本就能把 `8^(1/3)` 化成 `2`；补丁补的是它判不了号的那一半——任意有理次幂和 π 用严格有理区间给出确定符号，纯根式则用精确代数环给出确定相等/不等。
 
+### e、i 与复数幂（`probes/complex-and-e.cpp`）
+
+GiNaC 原版已经精确支持 `I²=-1`、`(1+I)/(1-I)=I`、`exp(I·π)=-1`，但 `I^I` 与 `√I` 会静默变浮点。
+补丁后（**必须把实参显式提升为 `ex`**，见下方注意事项）：
+
+```
+pow(ex(I),ex(I))    = exp(-1/2*Pi)
+I^I == exp(-Pi/2)   = 1
+sqrt(I)             = (1/2+1/2*I)*sqrt(2)
+sqrt(I)^2 == I      = 1
+csgn(exp(1)-11/4)   = -1        exp(1) > 8/3 = 1
+csgn(I^I-1/5)       = 1         csgn(I^I-1/4) = -1
+exp(I*Pi)+1 == 0    = 1
+```
+
+实现：`power::eval` 增加虚数单位特殊幂（主值 `I^I = exp(-π/2)`、`I^(±1/2) = (±1+I)/√2`）；
+区间层新增 `exp` 的严格有理界（折半 + 级数余项 + 平方回去，利用 exp 单调性）。
+e 不引入新常量，直接以 `exp(1)` 符号形式存在，判号走区间。
+
+⚠️ **`numeric` 的重载陷阱**：GiNaC 有 `inline numeric pow(const numeric&, const numeric&)`，
+`pow(I, I)`（两个参数都是 `numeric`）会直接调 `numeric::power` 返回浮点，**绕过 `power::eval`**。
+写 `pow(ex(I), ex(I))` 或 `pow(ex(I), numeric(1,2))` 才走精确路径。
+补丁提供 `gws_set_strict_pow(true)`，开启后这两个调用会**抛错**而不是静默给小数；
+默认关闭以兼容 GiNaC 内部数值例程。另有 `gws_set_strict_sqrt(true)` 管 `sqrt(numeric)`。
+
 **回归**：GiNaC 自带 45 个测试程序全部通过（44 个秒级；`exam_Gt` 的 banana tests 约 94 秒，单测超时需 >120s）。中途出现的 4 个失败分别是：测试二进制未随静态库重链、`sqrt(numeric)` 无条件抛错破坏内部数值例程、浮点指数 `0.5` 被当成精确 `1/2`；均已修复。
 
 ## 构建与复现

@@ -1,16 +1,27 @@
 --- a/ginac/numeric.cpp
 +++ b/ginac/numeric.cpp
-@@ -2476,8 +2476,32 @@
+@@ -2476,8 +2476,43 @@
   *  @return square root of x. Branch cut along negative real axis, the negative
   *  real axis itself where imag(x)==0 and real(x)<0 belongs to the upper part
   *  where imag(x)>0. */
 +namespace {
 +static bool gws_strict_sqrt_flag = false;
++static bool gws_strict_pow_flag = false;
 +}
 +
 +void gws_set_strict_sqrt(bool enable)
 +{
 +	gws_strict_sqrt_flag = enable;
++}
++
++void gws_set_strict_pow(bool enable)
++{
++	gws_strict_pow_flag = enable;
++}
++
++bool gws_strict_pow_enabled()
++{
++	return gws_strict_pow_flag;
 +}
 +
  const numeric sqrt(const numeric &x)

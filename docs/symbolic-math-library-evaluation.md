@@ -213,3 +213,14 @@ g++ -std=c++17 tools/symoracle/demo3.cpp -I $OUT/include $OUT/lib/libginac.a $OU
 CLN/GiNaC 的 MSVC 移植链太长（见 `tools/ginac-patch/README.md` 第 6 节边界），
 且 CLN 版权人对 MSVC 闭源运行库二进制有异议。引擎内继续用 `GwsSym`；
 若要做通用符号微积分，应独立进程/服务化。
+
+### 10.1 补记：e、i 与复数幂
+
+`tools/ginac-patch/README.md` 又补了虚数单位与 e：
+
+- `power::eval`：`pow(ex(I),ex(I)) → exp(-π/2)`（主值）、`sqrt(I) → (1+I)/√2`，都不再浮点化；
+  `sqrt(I)^2 == I`、`I^I == exp(-π/2)` 可精确判定。
+- 区间层：`exp` 用折半 + 级数余项给严格有理界，`exp(1)<11/4`、`I^I` 与 1/5、1/4 的大小可判。
+- 陷阱：GiNaC 的 `pow(const numeric&,const numeric&)` 内联重载会绕过 `power::eval`，
+  `pow(I,I)` 仍给浮点；必须写 `pow(ex(I),ex(I))`，或开 `gws_set_strict_pow(true)` 让它报错。
+- 原版本身已精确的复数运算（`I²`、`(1+I)/(1−I)`、`exp(Iπ)=-1`）保持不变。

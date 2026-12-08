@@ -1,13 +1,25 @@
 --- a/ginac/numeric.h
 +++ b/ginac/numeric.h
-@@ -236,6 +236,10 @@
- const numeric fibonacci(const numeric &n);
- const numeric isqrt(const numeric &x);
- const numeric sqrt(const numeric &x);
+@@ -247,8 +247,21 @@
+ const numeric lcm(const numeric &a, const numeric &b);
+ 
+ // wrapper functions around member functions
++/** GWS: 严格模式下 pow(numeric,numeric) 遇到虚数单位的幂直接报错，
++ *  因为 numeric::power 会静默返回浮点；精确路径请用 pow(ex(I), ex(I))。 */
++void gws_set_strict_pow(bool enable);
++bool gws_strict_pow_enabled();
+ inline const numeric pow(const numeric &x, const numeric &y)
+-{ return x.power(y); }
++{
++	if (gws_strict_pow_enabled() && x.is_equal(I)
++	    && (y.is_equal(I) || y.is_equal(numeric(1,2))))
++		throw std::domain_error("pow(numeric,numeric): use pow(ex(I),ex(I)) for exact complex powers");
++	return x.power(y);
++}
 +
 +/** GWS: 严格模式——sqrt(numeric) 遇到非完全平方不再静默返回浮点，而是抛异常。
 + *  默认关闭（GiNaC 内部例程依赖数值 sqrt）；格物山禾进程启动时置 true。 */
 +void gws_set_strict_sqrt(bool enable);
- const numeric abs(const numeric &x);
- const numeric mod(const numeric &a, const numeric &b);
- const numeric smod(const numeric &a, const numeric &b);
+ 
+ inline const numeric inverse(const numeric &x)
+ { return x.inverse(); }
