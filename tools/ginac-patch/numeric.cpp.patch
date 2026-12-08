@@ -1,0 +1,35 @@
+--- a/ginac/numeric.cpp
++++ b/ginac/numeric.cpp
+@@ -2476,8 +2476,32 @@
+  *  @return square root of x. Branch cut along negative real axis, the negative
+  *  real axis itself where imag(x)==0 and real(x)<0 belongs to the upper part
+  *  where imag(x)>0. */
++namespace {
++static bool gws_strict_sqrt_flag = false;
++}
++
++void gws_set_strict_sqrt(bool enable)
++{
++	gws_strict_sqrt_flag = enable;
++}
++
+ const numeric sqrt(const numeric &x)
+ {
++	// GWS: 有理数的非完全平方根不再静默变成 cl_F 小数。
++	// 返回类型 numeric 装不下 √2，所以这里**明确报错**，
++	// 调用方应改用 sqrt(ex)（power::eval 的精确路径）。
++	if (x.is_real() && x.is_rational()) {
++		const cln::cl_RA r = cln::the<cln::cl_RA>(x.to_cl_N());
++		const cln::cl_I p = cln::numerator(r);
++		const cln::cl_I q = cln::denominator(r);
++		cln::cl_I root = 0;
++		if (cln::sqrtp(p * q, &root)) {
++			const cln::cl_RA exact = cln::cl_RA(root) / q;
++			return numeric(cln::cl_N(exact));
++		}
++		if (gws_strict_sqrt_flag)
++			throw std::domain_error("sqrt(numeric): irrational result; use sqrt(ex) instead");
++	}
+ 	return numeric(cln::sqrt(x.to_cl_N()));
+ }
+ 

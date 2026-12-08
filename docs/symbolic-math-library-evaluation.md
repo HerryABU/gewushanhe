@@ -188,3 +188,28 @@ g++ -std=c++17 tools/symoracle/demo3.cpp -I $OUT/include $OUT/lib/libginac.a $OU
 ```
 
 （全部在 MSYS2 `ucrt64` 环境下，`PATH` 加 `/c/msys64/ucrt64/bin`。）
+
+## 10. 后续更新：GiNaC 源码补丁（2026-12-08）
+
+第 5–8 节的结论是**未打补丁的 GiNaC 1.8.10**。用户要求不要轻易否决 GiNaC，
+于是直接改它的源码重试，补丁与实测数据在 `tools/ginac-patch/`。
+
+**原版失败的三条被逐条修掉：**
+
+| 能力 | 原版 | 补丁后 |
+|---|---|---|
+| 判号 | `csgn(√2−7/5)` 原样返回；`<`/`>` 两个互斥命题都 false | `csgn=1`、`√2<3/2=true`、`√2>7/5=true` |
+| 根式规范化 | `√8`、`√2·√3` 不化 | `2√2`、`√6`；`∛2·∛4−2 = 0` |
+| π | 保持符号但判不了号 | `22/7−π >0`、`π²−10<0`、`π−√2>0`（Machin 公式 + 有理上下界） |
+| 非整数次幂 | 完全平方能化，判号仍无解 | 任意有理次幂走严格有理区间判号，n 次根用整数 `floor` 双向取整 |
+| √有理数 | `sqrt(numeric(1,2))` 静默变 `0.7071...` | `sqrt(ex(1)/2) → ½√2`；严格模式下 `sqrt(numeric)` 直接抛错 |
+
+实现要点：`gwsalg.h` 提供两条路——平方根线性组合环（`Σ(num/den)·√rad`，全 CLN 大整数、
+唯一表示、四则封闭，相等可判）和严格有理区间（n 次根双向取整、π 用 Machin 级数余项界定、
+逐位加密到 1024 bit）。两条路都不用浮点/epsilon，判不出则 `known=false`。
+`power::eval`、`mul::eval`、`csgn_eval`、`relational::operator safe_bool` 四处挂钩。
+
+**工程结论不变**：补丁版仍只作离线对照，不进 UE 模块。原因不是能力不够，而是
+CLN/GiNaC 的 MSVC 移植链太长（见 `tools/ginac-patch/README.md` 第 6 节边界），
+且 CLN 版权人对 MSVC 闭源运行库二进制有异议。引擎内继续用 `GwsSym`；
+若要做通用符号微积分，应独立进程/服务化。

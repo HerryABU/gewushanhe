@@ -1,0 +1,39 @@
+--- a/ginac/inifcns.cpp
++++ b/ginac/inifcns.cpp
+@@ -28,6 +28,7 @@
+ #include "mul.h"
+ #include "power.h"
+ #include "operators.h"
++#include "gwsalg.h"	// GWS: 精确代数判号
+ #include "relational.h"
+ #include "pseries.h"
+ #include "symbol.h"
+@@ -416,7 +417,7 @@
+ 	if (is_exactly_a<numeric>(arg))
+ 		return step(ex_to<numeric>(arg));
+ 	
+-	else if (is_exactly_a<mul>(arg) &&
++	if (is_exactly_a<mul>(arg) &&
+ 	         is_exactly_a<numeric>(arg.op(arg.nops()-1))) {
+ 		numeric oc = ex_to<numeric>(arg.op(arg.nops()-1));
+ 		if (oc.is_real()) {
+@@ -493,8 +494,17 @@
+ {
+ 	if (is_exactly_a<numeric>(arg))
+ 		return csgn(ex_to<numeric>(arg));
+-	
+-	else if (is_exactly_a<mul>(arg) &&
++
++	// GWS: 精确实代数数判号。GiNaC 原本只处理 numeric（cl_N 复有理数），
++	// 任何带根号的表达式都不判，于是 csgn(sqrt(2)-7/5) 原样返回。
++	{
++		bool known = false;
++		const int gwsSgn = gwsalg::Sign(arg, known);
++		if (known)
++			return numeric(gwsSgn);
++	}
++
++	if (is_exactly_a<mul>(arg) &&
+ 	         is_exactly_a<numeric>(arg.op(arg.nops()-1))) {
+ 		numeric oc = ex_to<numeric>(arg.op(arg.nops()-1));
+ 		if (oc.is_real()) {

@@ -1,0 +1,34 @@
+--- a/ginac/relational.cpp
++++ b/ginac/relational.cpp
+@@ -25,6 +25,7 @@
+ #include "archive.h"
+ #include "utils.h"
+ #include "hash_seed.h"
++#include "gwsalg.h"	// GWS: 精确代数判号
+ 
+ #include <stdexcept>
+ 
+@@ -326,6 +327,23 @@
+ 				throw(std::logic_error("invalid relational operator"));
+ 		}
+ 	} else {
++		// GWS: 先试精确实代数数判号。原来这里只看 info 标志，
++		// 而 sqrt(2)-7/5 的正负两个标志都不成立，于是 < 和 > 同时返回 false。
++		{
++			bool known = false;
++			const int gwsSgn = gwsalg::Sign(df, known);
++			if (known) {
++				switch (o) {
++					case equal:            return make_safe_bool(gwsSgn == 0);
++					case not_equal:        return make_safe_bool(gwsSgn != 0);
++					case less:             return make_safe_bool(gwsSgn < 0);
++					case less_or_equal:    return make_safe_bool(gwsSgn <= 0);
++					case greater:          return make_safe_bool(gwsSgn > 0);
++					case greater_or_equal: return make_safe_bool(gwsSgn >= 0);
++					default: throw(std::logic_error("invalid relational operator"));
++				}
++			}
++		}
+ 		// The conversion for symbolic expressions is based on the info flags
+ 		switch (o) {
+ 			case equal:

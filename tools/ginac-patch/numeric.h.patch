@@ -1,0 +1,13 @@
+--- a/ginac/numeric.h
++++ b/ginac/numeric.h
+@@ -236,6 +236,10 @@
+ const numeric fibonacci(const numeric &n);
+ const numeric isqrt(const numeric &x);
+ const numeric sqrt(const numeric &x);
++
++/** GWS: 严格模式——sqrt(numeric) 遇到非完全平方不再静默返回浮点，而是抛异常。
++ *  默认关闭（GiNaC 内部例程依赖数值 sqrt）；格物山禾进程启动时置 true。 */
++void gws_set_strict_sqrt(bool enable);
+ const numeric abs(const numeric &x);
+ const numeric mod(const numeric &a, const numeric &b);
+ const numeric smod(const numeric &a, const numeric &b);

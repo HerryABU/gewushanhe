@@ -1,0 +1,49 @@
+--- a/ginac/mul.cpp
++++ b/ginac/mul.cpp
+@@ -477,6 +477,46 @@
+ 		return dynallocate<mul>(std::move(evaled), overall_coeff);
+ 	}
+ 
++	// GWS: 合并同指数的数值幂。GiNaC 原本不合并，
++	//   2^(1/3)*4^(1/3) 一直停在那里，判号层只能给区间，证不了精确相等。
++	// 合并成 8^(1/3) 后由 power::eval 提取完全立方，得到 2。
++	{
++		struct GWSGroup { ex exponent; numeric base; size_t index; };
++		std::vector<GWSGroup> groups;
++		epvector mergedSeq;
++		bool didMerge = false;
++		for (const auto &it : seq) {
++			const ex f = recombine_pair_to_ex(it);
++			if (is_exactly_a<power>(f) && is_exactly_a<numeric>(f.op(1))
++			    && is_exactly_a<numeric>(f.op(0))) {
++				const numeric e = ex_to<numeric>(f.op(1));
++				const numeric b = ex_to<numeric>(f.op(0));
++				if (e.is_real() && e.is_rational() && !e.is_zero()
++				    && b.is_real() && b.is_rational() && b.is_positive()) {
++					size_t found = groups.size();
++					for (size_t k = 0; k < groups.size(); ++k) {
++						if (groups[k].exponent.is_equal(e)) { found = k; break; }
++					}
++					if (found < groups.size()) {
++						groups[found].base = groups[found].base * b;
++						didMerge = true;
++						continue;	// 丢掉这一个因子
++					}
++					GWSGroup g = {e, b, mergedSeq.size()};
++					groups.push_back(g);
++					mergedSeq.push_back(it);
++					continue;
++				}
++			}
++			mergedSeq.push_back(it);
++		}
++		if (didMerge) {
++			for (const GWSGroup &g : groups)
++				mergedSeq[g.index] = expair(pow(ex(g.base), g.exponent), _ex1);
++			return dynallocate<mul>(std::move(mergedSeq), overall_coeff).eval();
++		}
++	}
++
+ 	size_t seq_size = seq.size();
+ 	if (overall_coeff.is_zero()) {
+ 		// *(...,x;0) -> 0

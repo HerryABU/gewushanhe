@@ -1,0 +1,31 @@
+--- a/ginac/power.cpp
++++ b/ginac/power.cpp
+@@ -36,6 +36,7 @@
+ #include "utils.h"
+ #include "relational.h"
+ #include "compiler.h"
++#include "gwsalg.h"	// GWS: 精确代数判号/开方
+ 
+ #include <limits>
+ #include <stdexcept>
+@@ -420,6 +421,20 @@
+ 
+ 	if ( num_exponent ) {
+ 
++		// GWS: 有理底数的平方根必须**精确**求值：
++		//   sqrt(8)   -> 2*sqrt(2)
++		//   sqrt(1/2) -> 1/2*sqrt(2)      (原来会静默变成 0.7071067811865475244)
++		// 绝不允许退化到下面的 numeric::power 变成浮点。
++		if (num_basis && num_exponent->is_rational() && num_basis->is_rational()
++		    && num_exponent->is_equal(gwsalg::Half())) {
++			// 已经最简的 √n：原样保留并置 evaluated，切断 mul::eval 的重组递归
++			if (gwsalg::SqrtCanonical(*num_basis))
++				return this->hold();
++			ex gwsRoot;
++			if (gwsalg::SqrtExact(*num_basis, gwsRoot))
++				return gwsRoot;
++		}
++
+ 		// ^(c1,c2) -> c1^c2  (c1, c2 numeric(),
+ 		// except if c1,c2 are rational, but c1^c2 is not)
+ 		if ( num_basis ) {
