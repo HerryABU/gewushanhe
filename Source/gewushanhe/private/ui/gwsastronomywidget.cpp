@@ -10,6 +10,7 @@
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
+#include "ui/gwsformulawidget.h"
 
 namespace
 {
@@ -149,6 +150,12 @@ void SGwsAstronomyWidget::Construct(const FArguments& InArgs)
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 10.0f))
 					[
 						MakeReadout(SubsolarValue, TEXT("SUBSOLAR LAT"))
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 8.0f))
+					[
+						SAssignNew(FormulaReadout, SGwsFormulaWidget)
+						.TextSize(14.0f)
+						.Color(FLinearColor(0.95f, 0.95f, 0.90f, 1.0f))
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 8.0f))
 					[
@@ -310,4 +317,11 @@ void SGwsAstronomyWidget::SetReadout(const FGwsAstroReadout& Readout)
 	Apply(AzimuthValue, TEXT("AZIMUTH"), Readout.AzimuthText);
 	Apply(RiseSetValue, TEXT("RISE / SET"), Readout.RiseSetText);
 	Apply(SubsolarValue, TEXT("SUBSOLAR LAT"), Readout.SubsolarText);
+	if (FormulaReadout.IsValid())
+	{
+		// 公式渲染统一走 LTX/MicroTeX，不再用普通文本拼数学式
+		const FString Latex = FString::Printf(TEXT("$\\delta=%s,\\ h=%s,\\ A=%s$"),
+			*Readout.DeclinationText, *Readout.ElevationText, *Readout.AzimuthText);
+		FormulaReadout->SetFormula(Latex);
+	}
 }

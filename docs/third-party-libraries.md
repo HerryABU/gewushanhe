@@ -71,7 +71,7 @@
   7. 仅保留核心源码（atom/box/core/fonts/graphic/res/utils），**不引入上游任何平台后端**；
   8. 新增自有后端 `GwsFormulaLibrary.cpp`：实现 `tex::Font`、`tex::TextLayout`、`tex::Graphics2D`，
      把排版结果录成 `FGwsFormulaDrawList`（字形/线段/矩形），交给 Slate 绘制；
-  9. `GwsFormula.Build.cs`：`bEnableExceptions=true`、`bUseRTTI=true`、
+  9. `GwsFormula.Build.cs`：`bEnableExceptions=true`、`bUseRTTI=true`、`bUseUnity=false`（上游字体注册依赖各 .cpp 的静态初始化顺序，unity 合并会在运行时崩溃）、
      `PrivateDefinitions.Add("_HAS_STD_BYTE=0")`、`Projects` 依赖。
 
 ### 2.3 自写 Slate 子集（辅助兜底）
@@ -94,3 +94,8 @@
 - `Gws.Ui.FormulaMicroTeX`：`E=mc^2`、`\frac{1}{2}`、`\sqrt{x^2+y^2}`、`\int_0^1 x^2 dx` 四个公式
   均产出绘制清单，并验证兜底子集产出字形与分数线。
 - 全部 **23 项 Gws 自动化测试通过**。
+
+## 5. 统一天文模型
+
+`docs/celestial-mechanics.md`：日地、太阳系、地月/白道、日月食与拉格朗日点统一为右手黄道系，
+唯一手性出口是 `GwsFrame`；精确常数（√3/2、1/3）走 `GwsSym`；公式读数统一由 LTX/MicroTeX 渲染。

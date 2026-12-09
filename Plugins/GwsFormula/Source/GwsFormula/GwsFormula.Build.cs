@@ -7,10 +7,11 @@ public class GwsFormula : ModuleRules
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		// MicroTeX 使用异常；UE 默认关异常，必须显式打开
 		bEnableExceptions = true;
-		// MicroTeX 内部用 dynamic_pointer_cast；只给本模块开 RTTI
+		// MicroTeX 依赖各 .cpp 的静态初始化顺序，禁止 unity 合并
+		bUseUnity = false;
 		bUseRTTI = true;
 		// 上游 CMake 在 MSVC 分支里的兼容定义
-		PrivateDefinitions.Add("_HAS_STD_BYTE=0");
+		PublicDefinitions.Add("_HAS_STD_BYTE=0");
 		PublicIncludePaths.Add(ModuleDirectory + "/Private/MicroTeX");
 
 		PublicDependencyModuleNames.AddRange(new string[]

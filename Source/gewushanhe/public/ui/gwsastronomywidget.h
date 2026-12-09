@@ -7,6 +7,7 @@
 
 class STextBlock;
 class SSlider;
+class SGwsFormulaWidget;
 
 DECLARE_DELEGATE_ThreeParams(FOnGwsAstroParamsChanged, float /*LatitudeDeg*/, int32 /*DayOfYear*/, float /*HourUtc*/);
 DECLARE_DELEGATE_TwoParams(FOnGwsAstroViewDrag, float /*DeltaYaw*/, float /*DeltaPitch*/);
@@ -102,4 +103,6 @@ private:
 	TSharedPtr<STextBlock> RiseSetValue;
 	TSharedPtr<STextBlock> SubsolarValue;
 	TSharedPtr<STextBlock> SeasonValue;
+	// LTX/MicroTeX 数学文字读数（统一公式渲染出口）
+	TSharedPtr<SGwsFormulaWidget> FormulaReadout;
 };

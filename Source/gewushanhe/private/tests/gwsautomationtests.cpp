@@ -13,6 +13,7 @@
 #include "card/gwscardcodec.h"
 #include "card/gwscardstatemachine.h"
 #include "environment/gwsastronomy.h"
+#include "environment/gwscelestialmechanics.h"
 #include "environment/gwsgeoqueryservice.h"
 #include "lab/gwscircuitsolver.h"
 #include "lab/gwscircuittopology.h"
@@ -790,6 +791,82 @@ bool FGwsFormulaMicroTeXTest::RunTest(const FString& Parameters)
 	const FGwsFormulaDrawList Fallback = SGwsFormulaWidget::BuildFallback(TEXT("x^2/3"), 16.0f);
 	TestTrue(TEXT("fallback produced glyphs"), Fallback.bValid && Fallback.Glyphs.Num() >= 3);
 	TestTrue(TEXT("fallback drew fraction bar"), Fallback.Strokes.Num() >= 1);
+	return true;
+}
+
+static double NormDegreesForTest(double D)
+{
+	while (D > 180.0) D -= 360.0;
+	while (D < -180.0) D += 360.0;
+	return D;
+}
+
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsCelestialMechanicsTest, "Gws.Geo.CelestialMechanics", GWS_TEST_FLAGS)
+
+bool FGwsCelestialMechanicsTest::RunTest(const FString& Parameters)
+{
+	// 1) 右手黄道矢量与手性转换：春分点方向映射到 UE 的 +Y（北）。
+	const FVector Vernal = GwsCelestialMechanics::RightHandedFromEcliptic(0.0, 0.0);
+	TestTrue(TEXT("vernal equinox is +X in right-handed ecliptic"), Vernal.Equals(FVector(1, 0, 0), 1e-9));
+	const FVector UeVernal = GwsCelestialMechanics::UeFromRightHandedEcliptic(Vernal);
+	TestTrue(TEXT("vernal maps to UE north via GwsFrame"),
+		UeVernal.Equals(GwsFrame::LeftHandedDirection(0.0, 0.0), 1e-6));
+
+	// 2) 白道：倾角约 5.145 度，升交点退行（18.6 年周期 ⇒ 一年后黄经变小）。
+	const double Jd = GwsAstronomy::JulianDateFromUtc(FDateTime(2025, 6, 21, 12, 0, 0));
+	const FGwsLunarOrbitState Moon = GwsCelestialMechanics::ComputeLunarOrbit(Jd);
+	TestTrue(TEXT("white path inclination"), FMath::Abs(Moon.InclinationDeg - 5.145) < 0.01);
+	TestTrue(TEXT("lunar pole is unit"), FMath::Abs(Moon.RightHandedPole.Size() - 1.0) < 1e-9);
+	TestTrue(TEXT("lunar pole tilt"),
+		FMath::Abs(FMath::Acos(FMath::Clamp(Moon.RightHandedPole.Z, -1.0, 1.0)) * 180.0 / PI - 5.145) < 0.01);
+	const FGwsLunarOrbitState Later = GwsCelestialMechanics::ComputeLunarOrbit(Jd + 365.25);
+	TestTrue(TEXT("white path node regresses"), NormDegreesForTest(Later.AscendingNodeDeg - Moon.AscendingNodeDeg) < 0.0);
+
+	// 3) 日月食：在已知食日附近扫描，模型必须给出对应类型。
+	const double SolarJd = GwsAstronomy::JulianDateFromUtc(FDateTime(2024, 4, 8, 18, 17, 0));
+	bool bSolarFound = false;
+	for (int32 Hour = -48; Hour <= 48; Hour += 1)
+	{
+		const EGwsEclipseKind K = GwsCelestialMechanics::ComputeEclipse(SolarJd + Hour / 24.0).Kind;
+		bSolarFound |= (K == EGwsEclipseKind::SolarTotal || K == EGwsEclipseKind::SolarPartial || K == EGwsEclipseKind::SolarAnnular);
+	}
+	TestTrue(TEXT("solar eclipse 2024-04-08 detected"), bSolarFound);
+
+	const double LunarJd = GwsAstronomy::JulianDateFromUtc(FDateTime(2025, 3, 14, 6, 55, 0));
+	bool bLunarFound = false;
+	for (int32 Hour = -48; Hour <= 48; Hour += 1)
+	{
+		const EGwsEclipseKind K = GwsCelestialMechanics::ComputeEclipse(LunarJd + Hour / 24.0).Kind;
+		bLunarFound |= (K == EGwsEclipseKind::LunarTotal || K == EGwsEclipseKind::LunarPartial || K == EGwsEclipseKind::LunarPenumbral);
+	}
+	TestTrue(TEXT("lunar eclipse 2025-03-14 detected"), bLunarFound);
+
+	// 4) 拉格朗日点：L4/L5 与两主星等距（等边三角形），共线点分布正确。
+	const double Mu = 0.0121505856;	// Earth-Moon
+	const double R = 384400.0;
+	const FGwsLagrangeState L = GwsCelestialMechanics::ComputeLagrangePoints(Mu, R);
+	TestEqual(TEXT("five Lagrange points"), L.PositionsKm.Num(), 5);
+	const FVector Primary(-Mu * R, 0, 0);
+	const FVector Secondary((1.0 - Mu) * R, 0, 0);
+	for (int32 Index = 3; Index <= 4; ++Index)
+	{
+		TestTrue(TEXT("triangular point equidistant from primaries"),
+			FMath::Abs(FVector::Distance(L.PositionsKm[Index], Primary) - R) < 1.0
+			&& FMath::Abs(FVector::Distance(L.PositionsKm[Index], Secondary) - R) < 1.0);
+	}
+	TestTrue(TEXT("L1 between primaries"), L.PositionsKm[0].X > Primary.X && L.PositionsKm[0].X < Secondary.X);
+	TestTrue(TEXT("L2 beyond secondary"), L.PositionsKm[1].X > Secondary.X);
+	TestTrue(TEXT("L3 beyond primary"), L.PositionsKm[2].X < Primary.X);
+
+	// 5) 太阳系：八颗行星，地球轨道半径约 1 AU。
+	const TArray<FGwsPlanetPosition> Planets = GwsCelestialMechanics::ComputeSolarSystem(Jd);
+	TestEqual(TEXT("eight planets"), Planets.Num(), 8);
+	for (const FGwsPlanetPosition& P : Planets)
+	{
+		if (P.Name == TEXT("Earth"))
+			TestTrue(TEXT("earth near 1 AU"), FMath::Abs(P.RightHandedAu.Size() - 1.0) < 0.05);
+	}
 	return true;
 }
 

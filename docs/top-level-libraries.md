@@ -17,6 +17,7 @@
 | `GwsFormula`（第三方排版 + 自研后端） | `Plugins/GwsFormula/Source/GwsFormula/Public/GwsFormulaLibrary.h` | LaTeX → MicroTeX 排版 → Slate 绘制清单；MSVC 现场编译 | MicroTeX/tinyxml2 MIT+zlib，本项目部分 AGPL-3.0-or-later | `docs/third-party-libraries.md`；`Gws.Ui.FormulaMicroTeX` |
 | `SGwsFormulaWidget`（自研兜底） | `Source/gewushanhe/public/ui/gwsformulawidget.h` | MicroTeX 失败时的极简 Slate 公式子集（分数/上下标） | AGPL-3.0-or-later | `docs/third-party-libraries.md`；`Gws.Ui.FormulaMicroTeX` |
 | `GwsGiNaC`（补丁版） | `tools/ginac-patch/gwssymbolicapi.h` | 离线精确符号计算：任意有理次幂、n 次根、π/e/I、复数幂、严格有理区间判号 | **派生作品 AGPL-3.0-or-later**；上游 GiNaC/CLN 为 GPL-2.0-or-later，见 `tools/ginac-patch/NOTICE.md` | `tools/ginac-patch/README.md`；`probes/` |
+| `GwsCelestialMechanics` | `Source/gewushanhe/public/environment/gwscelestialmechanics.h` | 右手黄道系日地月/太阳系统一计算：白道、日月食、L1-L5；经 `GwsFrame` 转 UE | AGPL-3.0-or-later | `docs/celestial-mechanics.md`；`Gws.Geo.CelestialMechanics` |
 | `GwsFrame` / `GwsAstronomy` | `Source/gewushanhe/public/environment/gwsastronomy.h` | 左右手系统一转换入口（调用处零转码）、开普勒轨道 | 本项目原创，AGPL-3.0-or-later | `docs/handedness-and-utility-functions.md`；`Gws.Core.FrameHandedness` |
 | `GwsDraw` | `Source/gewushanhe/private/ui/gwsdrawgeometry.h` | 画圆的数学路径：贝塞尔描边、圆角盒 SDF 填充、弦高反解段数 | 本项目原创，AGPL-3.0-or-later | `docs/drawing-geometry.md`；`Gws.Ui.DrawGeometry` |
 | `FGwsSunState` 等 | `Source/gewushanhe/public/environment/gwsgeotypes.h` | 天文状态量（含昼长/晨昏线时角） | 本项目原创，AGPL-3.0-or-later | `docs/handedness-and-utility-functions.md` |

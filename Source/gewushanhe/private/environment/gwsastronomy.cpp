@@ -41,9 +41,8 @@ namespace
 		const double X = FMath::Cos(HourAngleRad) * FMath::Sin(LatRad) - FMath::Tan(DecRad) * FMath::Cos(LatRad);
 		OutAzimuthDeg = Norm360(FMath::Atan2(Y, X) * DegPerRad + 180.0);
 
-		return FVector(FMath::Cos(OutElevationDeg * RadPerDeg) * FMath::Cos(OutAzimuthDeg * RadPerDeg),
-			FMath::Cos(OutElevationDeg * RadPerDeg) * FMath::Sin(OutAzimuthDeg * RadPerDeg),
-			FMath::Sin(OutElevationDeg * RadPerDeg));
+		// 唯一的手性出口：方位角按右手（北=0、顺时针），矢量交给 GwsFrame 转 UE 左手。
+		return GwsFrame::LeftHandedDirection(OutAzimuthDeg, OutElevationDeg);
 	}
 
 	double SaemundssonRefractionArcMinutes(double ElevationDeg)
