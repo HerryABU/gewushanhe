@@ -178,3 +178,32 @@
 命名前缀 `SM-inst-*`，全部 ASCII；本轮**只写脚本代码，未执行 UE 渲染生成**（按任务要求）。
 
 **修改清单**：仅新增数据资产与脚本，既有求解器未改；未引入第三方库。
+
+## 10. 交互闭环与坐标图渲染（P0 最后两项，2026-12-09）
+
+针对审计报告最后两项 P0 缺口「Actor/UMG 交互闭环、坐标图拟合曲线渲染」，补齐代码：
+
+### 10.1 拟合纯 C++ 层 `GwsFit`
+`public/lab/gwsfit.h` + `private/lab/gwsfit.cpp`，UE6 可迁移（不依赖 Actor/World）：
+- 四种模型统一化为线性最小二乘闭式解：linear `y=ax+b`、inverse `y=a/x+b`、
+  exponential `y=a·e^(bx)`、power `y=a·x^b`；
+- 输出系数、`R²=1−SSres/SStot`、原始空间残差、有效/跳过点数；
+- 定义域防护（x≠0、y>0），非法点跳过不猜。
+- 自检：四种模型各用已知系数造数据，**系数精确还原、R²=1.0**（Python 复刻算法验证）。
+
+### 10.2 坐标图控件 `SGwsChartWidget`
+`public/ui/gwschartwidget.h` + `private/ui/gwschartwidget.cpp`：
+- Slate 绘制网格/坐标轴/刻度、散点、拟合曲线（96 点采样）、残差竖线、`R²` 标注；
+- 散点走 `GwsDraw::DrawDisc`（贝塞尔圆，符合项目绘图约定，不用固定段数多边形）；
+- 拟合由 GwsFit 完成，控件只做薄壳渲染。
+
+### 10.3 实验台 Actor 与交互面板
+- `AGwsExperimentBench`（`public/private/lab/gwsexperimentbench.*`）：薄壳 Actor，
+  `InitializeExperiment/SetParameterA/B/RunStep/RecordMeasurement/ResetExperiment/AnalyzeFit`；
+  读数一律由自研求解器给出（电路/单摆/双缝/驻波），**不让 Chaos 反向改实验状态**（12.6.3）；
+  `bCanEverTick=false`（事件驱动，不依赖帧率）。
+- `SGwsExperimentPanel`（`public/private/ui/gwsexperimentpanel.*`）：参数双滑块 + 执行/重置按钮 +
+  读数（显示值/真值/量化误差）+ 坐标图，把「参数→现象→测量」三阶段做成可玩闭环。
+
+**修改清单**：仅新增模块；既有求解器未改；未引入第三方库。
+本轮按要求**未做编译/渲染测试**，仅静态核对 UE API（SSlider/SButton/GwsDraw 签名）与 Python 拟合自检。
