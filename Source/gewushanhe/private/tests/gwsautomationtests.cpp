@@ -7,6 +7,7 @@
 
 #include "gwstypes.h"
 #include "gwssymbolicmath.h"
+#include "gwsexpressiontranslator.h"
 #include "card/gwscardcodec.h"
 #include "card/gwscardstatemachine.h"
 #include "environment/gwsastronomy.h"
@@ -705,6 +706,58 @@ bool FGwsSymbolicMathTest::RunTest(const FString& Parameters)
 	// ---- 8. 唯一的浮点出口（仅供绘制/日志）数值正确，但不参与任何判定
 	TestTrue(TEXT("approximation only for display"),
 		FMath::IsNearlyEqual(GwsSym::Sqrt(2).Approximate(), 1.4142135623730951, 1e-15));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsExpressionTranslatorTest, "Gws.Core.ExpressionTranslator", GWS_TEST_FLAGS)
+
+bool FGwsExpressionTranslatorTest::RunTest(const FString& Parameters)
+{
+	auto Exact = [this](const TCHAR* Expression, const GwsSym::FGwsSymNumber& Expected)
+	{
+		FString Error;
+		GwsSym::FGwsSymNumber Value;
+		if (!GwsExpressionTranslator::EvaluateExact(Expression, Value, Error))
+		{
+			AddError(FString::Printf(TEXT("解析失败 '%s': %s"), Expression, *Error));
+			return;
+		}
+		TestTrue(FString::Printf(TEXT("exact: %s -> %s"), Expression, *Value.ToString()),
+			Value == Expected);
+	};
+
+	Exact(TEXT("1/3+1/6"), GwsSym::Fraction(1, 2));
+	Exact(TEXT("\\frac{1}{3}+\\frac{1}{6}"), GwsSym::Fraction(1, 2));
+	Exact(TEXT("\\sqrt{8}-2\\sqrt{2}"), GwsSym::Integer(0));
+	Exact(TEXT("(\\sqrt{2}-1)(\\sqrt{2}+1)"), GwsSym::Integer(1));
+	Exact(TEXT("(1/3)*3"), GwsSym::Integer(1));
+	Exact(TEXT("0.25+0.75"), GwsSym::Integer(1));
+	Exact(TEXT("2^3+1"), GwsSym::Integer(9));
+	Exact(TEXT("-(1/2)+1/2"), GwsSym::Integer(0));
+
+	// 明确失败：π 与符号变量不进入 GwsSym，绝不退回浮点
+	FString Error;
+	GwsSym::FGwsSymNumber Value;
+	TestFalse(TEXT("pi rejected in exact mode"),
+		GwsExpressionTranslator::EvaluateExact(TEXT("\\pi"), Value, Error));
+	TestFalse(TEXT("symbol rejected in exact mode"),
+		GwsExpressionTranslator::EvaluateExact(TEXT("x+1"), Value, Error));
+	TestFalse(TEXT("non-integer exponent rejected in exact mode"),
+		GwsExpressionTranslator::EvaluateExact(TEXT("2^{1/2}"), Value, Error));
+
+	// FMath 翻译路线（不执行，仅生成字符串）
+	TestEqual(TEXT("frac -> FMath"),
+		GwsExpressionTranslator::ToFMath(TEXT("\\frac{\\sin(x)}{\\cos(y)}"), Error),
+		FString(TEXT("(FMath::Sin(x) / FMath::Cos(y))")));
+	TestEqual(TEXT("sqrt -> FMath"),
+		GwsExpressionTranslator::ToFMath(TEXT("\\sqrt{x}+1"), Error),
+		FString(TEXT("FMath::Sqrt(x)+1")));
+	TestEqual(TEXT("pi -> FMath"),
+		GwsExpressionTranslator::ToFMath(TEXT("\\pi"), Error),
+		FString(TEXT("PI")));
+	TestEqual(TEXT("power -> FMath"),
+		GwsExpressionTranslator::ToFMath(TEXT("x^{2}"), Error),
+		FString(TEXT("FMath::Pow(x, 2)")));
 	return true;
 }
 
