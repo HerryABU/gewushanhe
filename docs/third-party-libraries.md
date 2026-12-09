@@ -128,3 +128,17 @@ UE API 兼容性只做了静态核对（`FMath::LogX` 替代不存在的 `Log10`
   本项目只兼容 `.ggb` 的 ZIP+XML 格式事实。
 - **自研**：`GwsDynamicGeometry` 纯 C++ 教学子集（依赖图/约束/动态动点/轨迹），
   手性经 `GwsFrame::LeftHandedPosition` 唯一出口；无第三方库、无 GCC 产物、全部 MSVC 现场编译。
+
+## 8. GeoGebra Java → C++ 移植启动（2026-12-09）
+
+- 决策：不重写完整 GGB，移植教学子集；许可证边界见 `Source/gewushanhe/public/ggbport/NOTICE.md`。
+- 取证：GitHub API 取回上游 EUPL-1.2 源码头原文（逐字保留在移植文件顶部）、
+  `Construction.java`、`GeoElement.java`、`GeoClass.java`，锁定 commit `1c327959`（5.4.940.0）。
+  完整仓库克隆（约 2.1GB）在代理下 RPC 中断失败，但 API 逐文件取证足够支撑 P1。
+- 已移植（P1）：`GeoClass` 枚举子集、`GeoElement` 数据模型子集
+  （`public/ggbport/GgbGeoClass.h`、`GgbGeoElement.h` + 对应 private 实现）。
+  算法语义对齐上游（getGeoClassType / isIndependent / isPointOnPath / isMoveable），
+  值语义化为 C++ struct，不含 UI/渲染/动画。
+- 纪律：每个文件保留 EUPL 头 + AGPL SPDX + 来源 commit；代码放主模块源码树，MSVC 现场编译，
+  无 GCC 产物；手性经 GwsFrame；未复制任何 GGB 素材/品牌。
+- 后续：P2 表达式解析（GParser）、P3 并入 GwsDynamicGeometry 的 DAG、P4 .ggb XML 载入。
