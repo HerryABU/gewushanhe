@@ -8,6 +8,8 @@
 #include "gwstypes.h"
 #include "gwssymbolicmath.h"
 #include "gwsexpressiontranslator.h"
+#include "GwsFormulaLibrary.h"
+#include "ui/gwsformulawidget.h"
 #include "card/gwscardcodec.h"
 #include "card/gwscardstatemachine.h"
 #include "environment/gwsastronomy.h"
@@ -758,6 +760,36 @@ bool FGwsExpressionTranslatorTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("power -> FMath"),
 		GwsExpressionTranslator::ToFMath(TEXT("x^{2}"), Error),
 		FString(TEXT("FMath::Pow(x, 2)")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsFormulaMicroTeXTest, "Gws.Ui.FormulaMicroTeX", GWS_TEST_FLAGS)
+
+bool FGwsFormulaMicroTeXTest::RunTest(const FString& Parameters)
+{
+	const TCHAR* Samples[] = {
+		TEXT("E=mc^2"),
+		TEXT("\\frac{1}{2}"),
+		TEXT("\\sqrt{x^2+y^2}"),
+		TEXT("\\int_0^1 x^2 dx")
+	};
+	for (const TCHAR* Sample : Samples)
+	{
+		FGwsFormulaDrawList List;
+		FString Error;
+		UGwsFormulaLibrary::Build(Sample, 24.0f, List, Error);
+		TestTrue(FString::Printf(TEXT("MicroTeX parsed '%s' (%s)"), Sample, *Error), List.bValid);
+		if (List.bValid)
+		{
+			TestTrue(TEXT("draw list has glyphs"), List.Glyphs.Num() > 0);
+			TestTrue(TEXT("width is positive"), List.Width > 0.0f);
+		}
+	}
+
+	// 自写兜底子集：MicroTeX 失败也要能显示极简公式
+	const FGwsFormulaDrawList Fallback = SGwsFormulaWidget::BuildFallback(TEXT("x^2/3"), 16.0f);
+	TestTrue(TEXT("fallback produced glyphs"), Fallback.bValid && Fallback.Glyphs.Num() >= 3);
+	TestTrue(TEXT("fallback drew fraction bar"), Fallback.Strokes.Num() >= 1);
 	return true;
 }
 

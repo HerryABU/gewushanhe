@@ -12,6 +12,10 @@
 	],
 	"Plugins": [
 		{
+			"Name": "GwsFormula",
+			"Enabled": true
+		},
+		{
 			"Name": "MathVM",
 			"Enabled": true
 		},

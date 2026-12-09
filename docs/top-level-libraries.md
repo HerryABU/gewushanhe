@@ -14,6 +14,8 @@
 | `GwsSym` | `Source/gewushanhe/public/gwssymbolicmath.h` | 精确符号数：`(Num/Den)·√R`，全整数四则、精确判号/相等、有理化；唯一浮点出口 `Approximate()` 仅供绘制/日志 | 本项目原创，AGPL-3.0-or-later | `docs/symbolic-math.md`；`Gws.Core.SymbolicMath` |
 | `GwsExpressionTranslator` | `Source/gewushanhe/public/gwsexpressiontranslator.h` | 外部公式字符串 → GwsSym 精确数（`EvaluateExact`），或 → FMath 代码字符串（`ToFMath`）；π/i/符号变量明确拒绝 | 本项目原创，AGPL-3.0-or-later | `docs/ue-math-plugins.md`；`Gws.Core.ExpressionTranslator` |
 | `MathVM`（第三方插件） | `Plugins/MathVM/Source/MathVM/Public/` | 并行表达式求值、批量采样与简易绘图；结果只作浮点近似 | MIT（见 `Plugins/MathVM/LICENSE`） | `docs/ue-math-plugins.md`；UE5.8 编译通过 |
+| `GwsFormula`（第三方排版 + 自研后端） | `Plugins/GwsFormula/Source/GwsFormula/Public/GwsFormulaLibrary.h` | LaTeX → MicroTeX 排版 → Slate 绘制清单；MSVC 现场编译 | MicroTeX/tinyxml2 MIT+zlib，本项目部分 AGPL-3.0-or-later | `docs/third-party-libraries.md`；`Gws.Ui.FormulaMicroTeX` |
+| `SGwsFormulaWidget`（自研兜底） | `Source/gewushanhe/public/ui/gwsformulawidget.h` | MicroTeX 失败时的极简 Slate 公式子集（分数/上下标） | AGPL-3.0-or-later | `docs/third-party-libraries.md`；`Gws.Ui.FormulaMicroTeX` |
 | `GwsGiNaC`（补丁版） | `tools/ginac-patch/gwssymbolicapi.h` | 离线精确符号计算：任意有理次幂、n 次根、π/e/I、复数幂、严格有理区间判号 | **派生作品 AGPL-3.0-or-later**；上游 GiNaC/CLN 为 GPL-2.0-or-later，见 `tools/ginac-patch/NOTICE.md` | `tools/ginac-patch/README.md`；`probes/` |
 | `GwsFrame` / `GwsAstronomy` | `Source/gewushanhe/public/environment/gwsastronomy.h` | 左右手系统一转换入口（调用处零转码）、开普勒轨道 | 本项目原创，AGPL-3.0-or-later | `docs/handedness-and-utility-functions.md`；`Gws.Core.FrameHandedness` |
 | `GwsDraw` | `Source/gewushanhe/private/ui/gwsdrawgeometry.h` | 画圆的数学路径：贝塞尔描边、圆角盒 SDF 填充、弦高反解段数 | 本项目原创，AGPL-3.0-or-later | `docs/drawing-geometry.md`；`Gws.Ui.DrawGeometry` |

@@ -1,0 +1,96 @@
+# 第三方库与自研库登记（含修改清单）
+
+本项目一律 **不引入付费插件**。本文登记实际使用的计算库、渲染库、许可证与**对上游源码做的每一处修改**。
+
+## 1. 计算库
+
+### 1.1 `GwsSym`（自研，引擎内主用）
+
+- 路径：`Source/gewushanhe/public/gwssymbolicmath.h`
+- 能力：`(Num/Den)·√R` 精确符号数，全整数四则、判号、有理化；`Approximate()` 仅用于显示。
+- 许可证：AGPL-3.0-or-later（项目原创）。
+- 修改：无上游；测试 `Gws.Core.SymbolicMath`。
+
+### 1.2 `GwsGiNaC`（GiNaC 1.8.10 + CLN 1.3.7 补丁版，**仅离线**）
+
+- 路径：`tools/ginac-patch/`，顶层 API `gwssymbolicapi.h`
+- 上游：GiNaC GPL-2.0-or-later；CLN GPL-2.0-or-later；GMP LGPL-3.0-or-later
+- 派生许可证：AGPL-3.0-or-later，依据见 `tools/ginac-patch/NOTICE.md`
+- **对上游的修改**：
+  - 新增 `gwsalg.h`：平方根线性组合环、严格有理区间、Machin π 界、`exp` 有理界；
+  - `power.cpp`：有理底数 `^(1/2)` 精确化，`√8→2√2`、`√(1/2)→½√2`；最简根号 `hold()` 断递归；`I^I`、`√I` 特殊幂；
+  - `mul.cpp`：同指数数值幂合并（`∛2·∛4=2`、`√2·√3=√6`）；
+  - `inifcns.cpp`：`csgn` 接入精确判号；
+  - `relational.cpp`：`< > ==` 接入精确判号，消除“两个互斥命题都 false”；
+  - `numeric.cpp/.h`：`sqrt(numeric)` 严格模式；`pow(numeric,numeric)` 严格模式（保留原重载以兼容内部）；
+  - `gwsalg.h` 用 `__has_include` 适配源码树/安装后两种 include 布局。
+- 验证：47 项多组断言全过（`probes/validation-results.txt`），GiNaC 自带 45 项回归全绿。
+- **不进 UE 包**：MSVC/GCC ABI 不相容，CLN 的 MSVC 移植链未解。
+
+### 1.3 `GwsExpressionTranslator`（自研）
+
+- 路径：`Source/gewushanhe/public/gwsexpressiontranslator.h`
+- `EvaluateExact` 走 GwsSym（π/i/符号变量明确拒绝）；`ToFMath` 输出 FMath 字符串。
+- 许可证：AGPL-3.0-or-later；测试 `Gws.Core.ExpressionTranslator`。
+
+### 1.4 `MathVM`（第三方，MIT）
+
+- 路径：`Plugins/MathVM/`，许可证原文 `Plugins/MathVM/LICENSE`
+- 上游：`https://github.com/rdeioris/MathVM`，MIT，VersionName 20260824
+- **对上游的修改**：仅 `MathVM.uplugin` 的 `"Installed": true → false`（改为项目插件语义）；`.uproject` 启用。源码零改动。
+- 用途：并行批量浮点求值；结果不当作精确值。UE5.8 编译 20/20 + DLL 链接通过。
+
+### 1.5 明确不采用的
+
+| 库 | 原因 |
+|---|---|
+| TeX Engine（Fab 付费） | 付费 + Fab 按席位授权，与 AGPL 分发冲突 |
+| Universal Math Expression Translator（付费） | 付费；已由 `GwsExpressionTranslator` 自研替代 |
+| MHJ Algorithm Math Engine（免费 Blueprint） | float/shunting-yard，与精度优先冲突；能力被 MathVM + GwsSym 覆盖 |
+
+## 2. 渲染库
+
+### 2.1 `GwsDraw`（自研）
+
+- 路径：`Source/gewushanhe/private/ui/gwsdrawgeometry.h`
+- 贝塞尔描边圆、圆角盒 SDF 填充圆、弦高反解段数；测试 `Gws.Ui.DrawGeometry`。
+
+### 2.2 `MicroTeX`（第三方，MIT，**主渲染方案**）
+
+- 路径：`Plugins/GwsFormula/Source/GwsFormula/Private/MicroTeX/`
+- 资源：`Plugins/GwsFormula/Resources/MicroTeX/`（78 个字体/映射资源，字体许可证随包保留）
+- 上游：`https://github.com/NanoMichael/MicroTeX`，MIT；排版核心为纯 C++17 + tinyxml2。
+- 同时 vendored：`tinyxml2.cpp/.h`，zlib 许可证（`LICENSE-tinyxml2`）。
+- **对上游的修改（全部为 MSVC/UE 兼容）**：
+  1. `utils/nums.h` 与 `box/box_group.cpp`：`PI → TeXPi`，避开 UE 的 `PI` 宏（功能前缀原则）；
+  2. `atom/atom_char.h`、`box/box_factory.h`、`box/box_single.h`：前向声明 `Char` 统一为 `class`，消除 MSVC C4099；
+  3. 未使用的异常变量 `catch (...& e)` → `catch (...&)`（C4101）；确有使用处保留并恢复命名；
+  4. 遮蔽变量加功能前缀：`i → matrixI / largerI`、`box → splitBox`、`x → wideX`（C4456）；
+  5. `res/parser/font_parser.cpp`：`accumulate` 返回值显式 `(void)`（C4834）；
+  6. `core/parser.cpp`：`return isalpha(c) != 0`（C4800）；
+  7. 仅保留核心源码（atom/box/core/fonts/graphic/res/utils），**不引入上游任何平台后端**；
+  8. 新增自有后端 `GwsFormulaLibrary.cpp`：实现 `tex::Font`、`tex::TextLayout`、`tex::Graphics2D`，
+     把排版结果录成 `FGwsFormulaDrawList`（字形/线段/矩形），交给 Slate 绘制；
+  9. `GwsFormula.Build.cs`：`bEnableExceptions=true`、`bUseRTTI=true`、
+     `PrivateDefinitions.Add("_HAS_STD_BYTE=0")`、`Projects` 依赖。
+
+### 2.3 自写 Slate 子集（辅助兜底）
+
+- 路径：`Source/gewushanhe/public/ui/gwsformulawidget.h` + `private/ui/gwsformulawidget.cpp`
+- MicroTeX 解析失败时自动用 `SGwsFormulaWidget::BuildFallback`：普通字符、`/` 分数（带分数线）、`^` 上标。
+- `SGwsFormulaWidget::OnPaint` 用 Slate `MakeText/MakeLines/MakeBox` 绘制 MicroTeX 或兜底清单。
+
+## 3. 编译器与 ABI 核查（重要）
+
+**所有第三方源码都由 MSVC 在 UE 模块内现场编译**，不链接任何 MSYS2/GCC 产物：
+
+- MicroTeX 上游 CMake 有 MSVC 分支；vendored 目录内**无任何** `.a/.so/.dll/.lib`；
+- 源码中无 `__attribute__`、GCC inline asm 等专属语法（已 grep 核实）；
+- MSVC 严格模式暴露的问题按上文逐条修补，编译通过后 `UnrealEditor-GwsFormula.dll` 链接成功；
+- 这与 GiNaC/CLN 的情况相反：那边是 GCC 编出的库想链进 UE，ABI 不可调和，故只作离线对照。
+
+## 4. 验证
+
+- `Gws.Ui.FormulaMicroTeX`：`E=mc^2`、`\frac{1}{2}`、`\sqrt{x^2+y^2}`、`\int_0^1 x^2 dx` 四个公式
+  均产出绘制清单，并验证兜底子集产出字形与分数线。
+- 全部 **23 项 Gws 自动化测试通过**。

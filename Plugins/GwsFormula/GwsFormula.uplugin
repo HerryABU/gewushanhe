@@ -1,0 +1,21 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0.0",
+	"FriendlyName": "GwsFormula",
+	"Description": "LaTeX formula layout via MicroTeX (MIT), rendered through Slate draw lists",
+	"Category": "Other",
+	"CreatedBy": "HerryABU",
+	"DocsURL": "https://github.com/NanoMichael/MicroTeX",
+	"CanContainContent": false,
+	"IsBetaVersion": false,
+	"Installed": false,
+	"Modules": [
+		{
+			"Name": "GwsFormula",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"WhitelistPlatforms": [ "Win64" ]
+		}
+	]
+}

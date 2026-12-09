@@ -58,8 +58,14 @@ x^{2}                    ->  FMath::Pow(x, 2)
 | KaTeX | MIT | JavaScript，输出 HTML/MathML | 适合 WebUI/Slate WebBrowser 场景，非原生 UMG |
 | 自写 Slate 子集 | AGPL-3.0-or-later | 用 `GwsDraw` + `MakeText` 画分数、根号、上下标 | 零依赖，但与 TeX 排版差距大；只覆盖本项目教学公式子集 |
 
-**当前尚未接入任何渲染实现**；下一步建议按“自写 Slate 子集先覆盖教学公式，MicroTeX 作为完整方案评估”推进。
-`tools/asset-source-policy.md` 约定：若下载 MicroTeX/字体资源，记录来源 URL，生成物不入库。
+**已按“MicroTeX 主 + 自写 Slate 子集辅”的混合方案接入**：
+
+- `Plugins/GwsFormula/`：MicroTeX（MIT）核心源码 + tinyxml2，全部由 MSVC 编译；
+  自有 `Graphics2D` 后端产出 `FGwsFormulaDrawList`。
+- `Source/gewushanhe/private/ui/gwsformulawidget.cpp`：`SGwsFormulaWidget` 绘制清单，
+  MicroTeX 解析失败自动降级到自写极简子集（分数/上下标）。
+- 测试 `Gws.Ui.FormulaMicroTeX` 通过；全部 23 项 Gws 测试通过。
+- 上游修改清单、许可证与 ABI 核查见 `docs/third-party-libraries.md`。
 
 ## 许可证边界
 
