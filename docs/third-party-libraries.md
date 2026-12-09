@@ -99,3 +99,20 @@
 
 `docs/celestial-mechanics.md`：日地、太阳系、地月/白道、日月食与拉格朗日点统一为右手黄道系，
 唯一手性出口是 `GwsFrame`；精确常数（√3/2、1/3）走 `GwsSym`；公式读数统一由 LTX/MicroTeX 渲染。
+
+## 6. 本轮新增实验计算库（2026-12-09）
+
+按需求第 7.A 节补齐 16 个实验模块（8 物理 + 8 化学），覆盖矩阵见 `docs/lab-experiment-modules.md`。
+
+**新增 9 个自研纯计算库**（`Source/gewushanhe/public/lab/`，均 AGPL-3.0-or-later，无第三方依赖）：
+`GwsAcousticsSolver`、`GwsOpticsSolver`、`GwsThermoSolver`、`GwsRelativitySolver`、
+`GwsInductionSolver`、`GwsMechanicsAdvanced`、`GwsAtomSpectraSolver`、`GwsOrbitalSolver`、
+`GwsChemistryAdvanced`。
+
+**对上游/既有代码的修改：无。** 本轮未引入任何第三方计算库或渲染库，也未修改 GiNaC/MicroTeX/MathVM。
+
+**数据资产**（`tools/scripts/gen-lab-data.py` 纯 Python 生成）：元素表、氢谱线、轨道采样、实验定义索引，
+来源标注为 NIST ASD / IUPAC / 解析公式；均为自生成数据，不涉及第三方库许可证。
+
+**不渲染测试**：按当前任务要求，本轮只写代码与数据资产，未做编译/自动化测试/截图验证；
+UE API 兼容性只做了静态核对（`FMath::LogX` 替代不存在的 `Log10`，`!IsFinite` 替代不存在的 `IsInf`）。

@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "experiments": [
+    {
+      "experiment_id": "EXP-chem-atom-config",
+      "module_code": "CHEM-ATOM",
+      "display_name_key": "exp.chem-atom-config",
+      "purpose_zh": "电子排布：按构造原理填充，与周期表对照",
+      "sim_mode": "realtime",
+      "apparatus_ids": [
+        "periodic-table-panel"
+      ],
+      "criteria": [
+        {
+          "metric": "configuration_match",
+          "tolerance": 0.0
+        }
+      ],
+      "fixed_step_seconds": 0.004166666666666667,
+      "deterministic": true,
+      "domain": "chemistry"
+    },
+    {
+      "experiment_id": "EXP-chem-spectra-balmer",
+      "module_code": "CHEM-SPECTRA",
+      "display_name_key": "exp.chem-spectra-balmer",
+      "purpose_zh": "氢原子巴尔末系：测波长，与 Rydberg 公式对照",
+      "sim_mode": "realtime",
+      "apparatus_ids": [
+        "spectrometer",
+        "hydrogen-discharge-tube"
+      ],
+      "criteria": [
+        {
+          "metric": "wavelength_absolute_error_nm",
+          "tolerance": 0.1
+        }
+      ],
+      "fixed_step_seconds": 0.004166666666666667,
+      "deterministic": true,
+      "domain": "chemistry"
+    },
+    {
+      "experiment_id": "EXP-chem-orbital-nodes",
+      "module_code": "CHEM-ORBITAL",
+      "display_name_key": "exp.chem-orbital-nodes",
+      "purpose_zh": "电子云节点：数径向/角度节点，与 n-l-1 与 l 对照",
+      "sim_mode": "solved-advance",
+      "apparatus_ids": [
+        "orbital-viewer"
+      ],
+      "criteria": [
+        {
+          "metric": "node_count_match",
+          "tolerance": 0.0
+        }
+      ],
+      "fixed_step_seconds": 0.004166666666666667,
+      "deterministic": true,
+      "domain": "chemistry"
+    },
+    {
+      "experiment_id": "EXP-chem-bond-vsepr",
+      "module_code": "CHEM-BOND",
+      "display_name_key": "exp.chem-bond-vsepr",
+      "purpose_zh": "VSEPR：预测分子几何与键角",
+      "sim_mode": "realtime",
+      "apparatus_ids": [
+        "molecule-kit"
+      ],
+      "criteria": [
+        {
+          "metric": "bond_angle_relative_error",
+          "tolerance": 0.02
+        }
+      ],
+      "fixed_step_seconds": 0.004166666666666667,
+      "deterministic": true,
+      "domain": "chemistry"
+    },
+    {
+      "experiment_id": "EXP-chem-react-balance",
+      "module_code": "CHEM-REACT",
+      "display_name_key": "exp.chem-react-balance",
+      "purpose_zh": "配平与滴定：测终点，与计量系数对照",
+      "sim_mode": "realtime",
+      "apparatus_ids": [
+        "burette",
+        "flask",
+        "indicator"
+      ],
+      "criteria": [
+        {
+          "metric": "titration_relative_error",
+          "tolerance": 0.02
+        }
+      ],
+      "fixed_step_seconds": 0.004166666666666667,
+      "deterministic": true,
+      "domain": "chemistry"
+    },
+    {
+      "experiment_id": "EXP-chem-rate-arrhenius",
+      "module_code": "CHEM-RATE",
+      "display_name_key": "exp.chem-rate-arrhenius",
+      "purpose_zh": "反应速率随温度变化，与 Arrhenius 趋势对照",
+      "sim_mode": "realtime",
+      "apparatus_ids": [
+        "water-bath",
+        "thermometer",
+        "stopwatch"
+      ],
+      "criteria": [
+        {
+          "metric": "rate_trend_match",
+          "tolerance": 0.05
+        }
+      ],
+      "fixed_step_seconds": 0.004166666666666667,
+      "deterministic": true,
+      "domain": "chemistry"
+    },
+    {
+      "experiment_id": "EXP-chem-energy-gibbs",
+      "module_code": "CHEM-ENERGY",
+      "display_name_key": "exp.chem-energy-gibbs",
+      "purpose_zh": "焓变符号与平衡移动方向",
+      "sim_mode": "realtime",
+      "apparatus_ids": [
+        "calorimeter",
+        "thermometer"
+      ],
+      "criteria": [
+        {
+          "metric": "enthalpy_sign_match",
+          "tolerance": 0.0
+        }
+      ],
+      "fixed_step_seconds": 0.004166666666666667,
+      "deterministic": true,
+      "domain": "chemistry"
+    },
+    {
+      "experiment_id": "EXP-chem-soln-nernst",
+      "module_code": "CHEM-SOLN",
+      "display_name_key": "exp.chem-soln-nernst",
+      "purpose_zh": "原电池电动势，与标准电势/Nernst 对照",
+      "sim_mode": "realtime",
+      "apparatus_ids": [
+        "galvanic-cell",
+        "voltmeter"
+      ],
+      "criteria": [
+        {
+          "metric": "emf_relative_error",
+          "tolerance": 0.05
+        }
+      ],
+      "fixed_step_seconds": 0.004166666666666667,
+      "deterministic": true,
+      "domain": "chemistry"
+    }
+  ]
+}

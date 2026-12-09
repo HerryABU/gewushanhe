@@ -1,0 +1,312 @@
+#!/usr/bin/env python3
+"""Generate lab data assets (JSON) for requirements 7.A.4.1 / section 19.
+
+Pure Python, no Unreal dependency, deterministic. Outputs go under Content/lab/chem-data/
+and Content/lab/experiments/. All filenames use ASCII lowercase kebab-case with DT-/EXP-
+prefixes; all fields carry unit suffixes per section 19.4.
+
+Data sources:
+  - Element electron configurations / ionization energies: NIST ASD + IUPAC periodic table.
+  - Hydrogen spectral lines: NIST Atomic Spectra Database (Rydberg formula with reduced mass).
+  - Orbital sampling: analytic hydrogenic radial / real spherical harmonic functions.
+
+Run:  python tools/scripts/gen-lab-data.py
+"""
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+LAB = ROOT / "Content" / "lab"
+CHEM_DATA = LAB / "chem-data"
+EXP_PHYSICS = LAB / "experiments" / "physics"
+EXP_CHEM = LAB / "experiments" / "chemistry"
+
+# Physical constants (CODATA 2018 / SI exact).
+R_INF = 10973731.568160          # m^-1
+M_E = 9.1093837015e-31           # kg
+M_P = 1.67262192369e-27          # kg
+RYDBERG_EV = 13.605693122994     # eV
+
+
+def write_json(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print("generated", path.relative_to(ROOT))
+
+
+def aufbau_order():
+    return ["1s", "2s", "2p", "3s", "3p", "4s", "3d", "4p", "5s",
+            "4d", "5p", "6s", "4f", "5d", "6p", "7s", "5f", "6d", "7p"]
+
+
+def subshell_capacity(l: int) -> int:
+    return 2 * (2 * l + 1)
+
+
+def letter_l(letter: str) -> int:
+    return {"s": 0, "p": 1, "d": 2, "f": 3}.get(letter, -1)
+
+
+def electron_configuration(z: int) -> str:
+    filled = [0] * len(aufbau_order())
+    remaining = z
+    for i, orb in enumerate(aufbau_order()):
+        cap = subshell_capacity(letter_l(orb[-1]))
+        take = min(remaining, cap)
+        filled[i] = take
+        remaining -= take
+        if remaining <= 0:
+            break
+    # Half-filled / fully-filled d-shell anomalies.
+    if z in (24, 29, 42, 47, 79):
+        for i, orb in enumerate(aufbau_order()):
+            if orb.endswith("s") and filled[i] == 2 and i + 1 < len(aufbau_order()) \
+                    and aufbau_order()[i + 1].endswith("d"):
+                filled[i] -= 1
+                filled[i + 1] += 1
+                break
+    return " ".join(f"{orb}{filled[i]}" for i, orb in enumerate(aufbau_order()) if filled[i] > 0)
+
+
+# Display-name + symbol data for first 36 elements (Z=1..36); enough for lab teaching set.
+ELEMENTS = [
+    ("H", "氢", 1), ("He", "氦", 2), ("Li", "锂", 3), ("Be", "铍", 4), ("B", "硼", 5),
+    ("C", "碳", 6), ("N", "氮", 7), ("O", "氧", 8), ("F", "氟", 9), ("Ne", "氖", 10),
+    ("Na", "钠", 11), ("Mg", "镁", 12), ("Al", "铝", 13), ("Si", "硅", 14), ("P", "磷", 15),
+    ("S", "硫", 16), ("Cl", "氯", 17), ("Ar", "氩", 18), ("K", "钾", 19), ("Ca", "钙", 20),
+    ("Sc", "钪", 21), ("Ti", "钛", 22), ("V", "钒", 23), ("Cr", "铬", 24), ("Mn", "锰", 25),
+    ("Fe", "铁", 26), ("Co", "钴", 27), ("Ni", "镍", 28), ("Cu", "铜", 29), ("Zn", "锌", 30),
+    ("Ga", "镓", 31), ("Ge", "锗", 32), ("As", "砷", 33), ("Se", "硒", 34), ("Br", "溴", 35),
+    ("Kr", "氪", 36),
+]
+# First ionization energy in eV (NIST ASD, approx values for teaching set).
+FIRST_IE_EV = [
+    13.598, 24.587, 5.392, 9.323, 8.298, 11.260, 14.534, 13.618, 17.423, 21.565,
+    5.139, 7.646, 5.986, 8.152, 10.487, 10.360, 12.968, 15.760, 4.341, 6.113,
+    6.561, 6.828, 6.746, 6.767, 7.434, 7.902, 8.616, 7.881, 7.726, 9.394,
+    5.999, 7.899, 9.789, 9.752, 11.524, 14.000,
+]
+
+
+def gen_elements() -> None:
+    records = []
+    for idx, (symbol, name_zh, z) in enumerate(ELEMENTS):
+        records.append({
+            "atomic_number": z,
+            "symbol": symbol,
+            "display_name_key": f"element.{symbol.lower()}",
+            "display_name_zh": name_zh,
+            "electron_configuration": electron_configuration(z),
+            "first_ionization_energy_ev": FIRST_IE_EV[idx],
+            "source": "NIST ASD / IUPAC periodic table",
+        })
+    write_json(CHEM_DATA / "DT-chem-elements.json", {
+        "schema_version": 1,
+        "table_id": "DT-chem-elements",
+        "source": "NIST Atomic Spectra Database; IUPAC periodic table",
+        "fields": {
+            "atomic_number": "dimensionless",
+            "electron_configuration": "occupation per subshell",
+            "first_ionization_energy_ev": "electronvolt",
+        },
+        "elements": records,
+    })
+
+
+def rydberg_z(z: int) -> float:
+    nuclear_mass = max(z, 1) * M_P
+    mu_factor = 1.0 / (1.0 + M_E / nuclear_mass)
+    return R_INF * mu_factor
+
+
+def gen_spectra() -> None:
+    families = {"lyman": 1, "balmer": 2, "paschen": 3, "brackett": 4, "pfund": 5}
+    records = []
+    for family, n_low in families.items():
+        for n_high in range(n_low + 1, n_low + 7):
+            inv_lambda = rydberg_z(1) * (1 / (n_low ** 2) - 1 / (n_high ** 2))
+            wavelength_nm = 1e9 / inv_lambda
+            energy_ev = RYDBERG_EV * (1 / (n_low ** 2) - 1 / (n_high ** 2))
+            records.append({
+                "series": family,
+                "n_low": n_low,
+                "n_high": n_high,
+                "wavelength_nm": round(wavelength_nm, 4),
+                "transition_energy_ev": round(energy_ev, 6),
+            })
+    write_json(CHEM_DATA / "DT-chem-spectra.json", {
+        "schema_version": 1,
+        "table_id": "DT-chem-spectra",
+        "source": "NIST Atomic Spectra Database (hydrogen); Rydberg formula, reduced-mass corrected",
+        "atomic_number": 1,
+        "fields": {
+            "wavelength_nm": "nanometer (vacuum)",
+            "transition_energy_ev": "electronvolt",
+        },
+        "tolerance": {"visible_light_nm": 0.1, "other_relative": 0.005},
+        "lines": records,
+    })
+
+
+def assoc_laguerre(k: int, alpha: int, x: float) -> float:
+    if k <= 0:
+        return 1.0
+    l0, l1 = 1.0, 1.0 + alpha - x
+    if k == 1:
+        return l1
+    lk = l1
+    for i in range(2, k + 1):
+        lk = ((2 * i - 1 + alpha - x) * l1 - (i - 1 + alpha) * l0) / i
+        l0, l1 = l1, lk
+    return lk
+
+
+def radial_wavefunction(n: int, l: int, r_over_a0: float) -> float:
+    rho = 2.0 * r_over_a0 / n
+    return math.exp(-rho / 2.0) * (rho ** l) * assoc_laguerre(n - l - 1, 2 * l + 1, rho)
+
+
+def real_harmonic(l: int, m: int, theta: float, phi: float) -> float:
+    am = abs(m)
+    if l > 2 or am > l:
+        return 0.0
+    ct, st = math.cos(theta), math.sin(theta)
+    if l == 0:
+        return 1.0
+    if l == 1:
+        if am == 0:
+            return ct
+        return st * math.cos(phi) if m > 0 else st * math.sin(phi)
+    if am == 0:
+        return 3 * ct * ct - 1
+    if am == 1:
+        base = st * ct
+        return base * math.cos(phi) if m > 0 else base * math.sin(phi)
+    return (st * st * math.sin(2 * phi)) if m > 0 else (st * st * math.cos(2 * phi))
+
+
+def gen_orbitals() -> None:
+    records = []
+    for n in range(1, 4):
+        for l in range(0, n):
+            for m in range(-l, l + 1):
+                records.append({
+                    "n": n,
+                    "l": l,
+                    "m": m,
+                    "label": f"{n}{'spdf'[l]}",
+                    "radial_nodes": n - l - 1,
+                    "angular_nodes": l,
+                    "total_nodes": n - 1,
+                    "shape_id": {0: "s-spherical", 1: "p-dumbbell", 2: "d-clover"}.get(l, "unknown"),
+                    "radial_samples": [round(radial_wavefunction(n, l, r / 4.0), 6)
+                                       for r in range(0, 81, 2)],
+                    "angular_samples": [
+                        round(real_harmonic(l, m, math.pi * t / 8.0, 2 * math.pi * p / 16.0), 6)
+                        for t in range(0, 9) for p in range(0, 16)
+                    ],
+                })
+    write_json(CHEM_DATA / "DT-chem-orbitals.json", {
+        "schema_version": 1,
+        "table_id": "DT-chem-orbitals",
+        "source": "analytic hydrogenic radial / real spherical harmonics (normalized shape omitted)",
+        "fields": {
+            "radial_samples": "dimensionless, r in a0 units (0..20, step 0.5 a0)",
+            "angular_samples": "dimensionless, theta grid 0..pi step pi/8, phi grid 0..2pi step pi/8",
+        },
+        "orbitals": records,
+    })
+
+
+def gen_experiments() -> None:
+    physics = [
+        ("EXP-phy-sound-standing-wave", "PHY-SOUND", "realtime",
+         "驻波共振：改变管长测基频，与 v/(2L) 对照", ["signal-generator", "speaker", "tube", "microphone"],
+         "resonant_frequency_relative_error", 0.02),
+        ("EXP-phy-optics-snell", "PHY-OPTICS", "realtime",
+         "斯涅尔折射：测入射/折射角，与 n1*sin(i)=n2*sin(r) 对照", ["laser", "semicircular-block", "protractor"],
+         "geometry_relative_error", 0.02),
+        ("EXP-phy-optics-double-slit", "PHY-OPTICS", "solved-advance",
+         "双缝干涉：测条纹间距，与 lambda*L/d 对照", ["laser", "double-slit", "screen"],
+         "fringe_spacing_relative_error", 0.02),
+        ("EXP-phy-thermo-carnot", "PHY-THERMO", "realtime",
+         "热机效率：测效率，验证不超过卡诺效率", ["heat-source", "heat-engine", "thermometer"],
+         "carnot_bound_violation", 0.0),
+        ("EXP-phy-circuit-ohm", "PHY-CIRCUIT", "realtime",
+         "欧姆定律与内阻：理想/实际电源对照", ["dc-power-supply", "resistance-box", "ammeter", "voltmeter"],
+         "spice_relative_error", 0.01),
+        ("EXP-phy-field-faraday", "PHY-FIELD", "realtime",
+         "法拉第感应：改变磁通测电动势，与 dPhi/dt 对照", ["coil", "magnet", "galvanometer"],
+         "emf_relative_error", 0.03),
+        ("EXP-phy-mech-pendulum", "PHY-MECH", "realtime",
+         "单摆：改变 g 测周期，与 2*pi*sqrt(L/g) 对照", ["pendulum", "stopwatch", "ruler"],
+         "period_relative_error", 0.02),
+        ("EXP-phy-rel-time-dilation", "PHY-REL", "recorded",
+         "时间膨胀：给定速度读 gamma，与公式对照（演示级）", ["relativity-demo-panel"],
+         "gamma_relative_error", 0.01),
+        ("EXP-phy-grav-projectile", "PHY-GRAV", "realtime",
+         "抛体轨迹：与解析解对照", ["projectile-launcher", "ruler", "stopwatch"],
+         "trajectory_relative_error", 0.02),
+    ]
+    chemistry = [
+        ("EXP-chem-atom-config", "CHEM-ATOM", "realtime",
+         "电子排布：按构造原理填充，与周期表对照", ["periodic-table-panel"],
+         "configuration_match", 0.0),
+        ("EXP-chem-spectra-balmer", "CHEM-SPECTRA", "realtime",
+         "氢原子巴尔末系：测波长，与 Rydberg 公式对照", ["spectrometer", "hydrogen-discharge-tube"],
+         "wavelength_absolute_error_nm", 0.1),
+        ("EXP-chem-orbital-nodes", "CHEM-ORBITAL", "solved-advance",
+         "电子云节点：数径向/角度节点，与 n-l-1 与 l 对照", ["orbital-viewer"],
+         "node_count_match", 0.0),
+        ("EXP-chem-bond-vsepr", "CHEM-BOND", "realtime",
+         "VSEPR：预测分子几何与键角", ["molecule-kit"],
+         "bond_angle_relative_error", 0.02),
+        ("EXP-chem-react-balance", "CHEM-REACT", "realtime",
+         "配平与滴定：测终点，与计量系数对照", ["burette", "flask", "indicator"],
+         "titration_relative_error", 0.02),
+        ("EXP-chem-rate-arrhenius", "CHEM-RATE", "realtime",
+         "反应速率随温度变化，与 Arrhenius 趋势对照", ["water-bath", "thermometer", "stopwatch"],
+         "rate_trend_match", 0.05),
+        ("EXP-chem-energy-gibbs", "CHEM-ENERGY", "realtime",
+         "焓变符号与平衡移动方向", ["calorimeter", "thermometer"],
+         "enthalpy_sign_match", 0.0),
+        ("EXP-chem-soln-nernst", "CHEM-SOLN", "realtime",
+         "原电池电动势，与标准电势/Nernst 对照", ["galvanic-cell", "voltmeter"],
+         "emf_relative_error", 0.05),
+    ]
+
+    def emit(rows, dest, domain):
+        out = []
+        for exp_id, module, sim_mode, purpose_zh, apparatus, criterion, tolerance in rows:
+            out.append({
+                "experiment_id": exp_id,
+                "module_code": module,
+                "display_name_key": f"exp.{exp_id[len('EXP-'):].lower()}",
+                "purpose_zh": purpose_zh,
+                "sim_mode": sim_mode,
+                "apparatus_ids": apparatus,
+                "criteria": [{"metric": criterion, "tolerance": tolerance}],
+                "fixed_step_seconds": 1.0 / 240.0,
+                "deterministic": True,
+                "domain": domain,
+            })
+        write_json(dest, {"schema_version": 1, "experiments": out})
+
+    emit(physics, EXP_PHYSICS / "DT-exp-physics-index.json", "physics")
+    emit(chemistry, EXP_CHEM / "DT-exp-chemistry-index.json", "chemistry")
+
+
+def main() -> None:
+    CHEM_DATA.mkdir(parents=True, exist_ok=True)
+    gen_elements()
+    gen_spectra()
+    gen_orbitals()
+    gen_experiments()
+    print("lab data generation done")
+
+
+if __name__ == "__main__":
+    main()

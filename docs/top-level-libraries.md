@@ -27,6 +27,15 @@
 | `GwsInstrument` | `Source/gewushanhe/public/lab/gwsinstrument.h` | 指针角度、数字读数（电流表/电压表） | 本项目原创，AGPL-3.0-or-later | 自动化测试 `Gws.Lab*` |
 | `GwsChemistrySolver` | `Source/gewushanhe/public/lab/gwschemistrysolver.h` | 数据驱动反应模板、元素守恒配平、焓变/自发性/现象描述 | 本项目原创，AGPL-3.0-or-later | 自动化测试 `Gws.Lab*` |
 | `GwsMolecularGeometry` | `Source/gewushanhe/public/lab/gwsmoleculargeometry.h` | VSEPR、孤对方向、棍棒/空间填充模型 | 本项目原创，AGPL-3.0-or-later | 自动化测试 `Gws.Lab*` |
+| `GwsAcousticsSolver` | `Source/gewushanhe/public/lab/gwsacousticsolver.h` | 驻波/共振、多普勒、声强级 dB（PHY-SOUND） | 本项目原创，AGPL-3.0-or-later | `docs/lab-experiment-modules.md` |
+| `GwsOpticsSolver` | `Source/gewushanhe/public/lab/gwsopticssolver.h` | Snell/TIR、薄透镜、Cauchy 色散、双缝、Malus、1/c（PHY-OPTICS） | 本项目原创，AGPL-3.0-or-later | `docs/lab-experiment-modules.md` |
+| `GwsThermoSolver` | `Source/gewushanhe/public/lab/gwsthermosolver.h` | 传导/对流/辐射、相变潜热、卡诺（PHY-THERMO） | 本项目原创，AGPL-3.0-or-later | `docs/lab-experiment-modules.md` |
+| `GwsRelativitySolver` | `Source/gewushanhe/public/lab/gwsrelativitysolver.h` | γ、时间膨胀、长度收缩、质能、红移、弱场透镜（PHY-REL） | 本项目原创，AGPL-3.0-or-later | `docs/lab-experiment-modules.md` |
+| `GwsInductionSolver` | `Source/gewushanhe/public/lab/gwsinductionsolver.h` | 法拉第感应、霍尔、电磁波（PHY-FIELD 进阶） | 本项目原创，AGPL-3.0-or-later | `docs/lab-experiment-modules.md` |
+| `GwsMechanicsAdvanced` | `Source/gewushanhe/public/lab/gwsmechanicsadvanced.h` | 斜面、滑轮、碰撞、摩擦、浮力、伯努利（PHY-MECH/GRAV 进阶） | 本项目原创，AGPL-3.0-or-later | `docs/lab-experiment-modules.md` |
+| `GwsAtomSpectraSolver` | `Source/gewushanhe/public/lab/gwsatomspectrasolver.h` | Rydberg/Bohr、电子排布构造原理（CHEM-ATOM/SPECTRA） | 本项目原创，AGPL-3.0-or-later | `docs/lab-experiment-modules.md` |
+| `GwsOrbitalSolver` | `Source/gewushanhe/public/lab/gwsorbitalsolver.h` | 节点计数、实球谐采样、杂化角（CHEM-ORBITAL） | 本项目原创，AGPL-3.0-or-later | `docs/lab-experiment-modules.md` |
+| `GwsChemistryAdvanced` | `Source/gewushanhe/public/lab/gwschemistryadvanced.h` | Arrhenius、Gibbs/平衡、pH、Nernst、法拉第电解（CHEM-RATE/ENERGY/SOLN） | 本项目原创，AGPL-3.0-or-later | `docs/lab-experiment-modules.md` |
 
 ## 顶层 API 约定
 

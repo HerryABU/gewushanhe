@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "experiments": [
+    {
+      "experiment_id": "EXP-phy-sound-standing-wave",
+      "module_code": "PHY-SOUND",
+      "display_name_key": "exp.phy-sound-standing-wave",
+      "purpose_zh": "驻波共振：改变管长测基频，与 v/(2L) 对照",
+      "sim_mode": "realtime",
+      "apparatus_ids": [
+        "signal-generator",
+        "speaker",
+        "tube",
+        "microphone"
+      ],
+      "criteria": [
+        {
+          "metric": "resonant_frequency_relative_error",
+          "tolerance": 0.02
+        }
+      ],
+      "fixed_step_seconds": 0.004166666666666667,
+      "deterministic": true,
+      "domain": "physics"
+    },
+    {
+      "experiment_id": "EXP-phy-optics-snell",
+      "module_code": "PHY-OPTICS",
+      "display_name_key": "exp.phy-optics-snell",
+      "purpose_zh": "斯涅尔折射：测入射/折射角，与 n1*sin(i)=n2*sin(r) 对照",
+      "sim_mode": "realtime",
+      "apparatus_ids": [
+        "laser",
+        "semicircular-block",
+        "protractor"
+      ],
+      "criteria": [
+        {
+          "metric": "geometry_relative_error",
+          "tolerance": 0.02
+        }
+      ],
+      "fixed_step_seconds": 0.004166666666666667,
+      "deterministic": true,
+      "domain": "physics"
+    },
+    {
+      "experiment_id": "EXP-phy-optics-double-slit",
+      "module_code": "PHY-OPTICS",
+      "display_name_key": "exp.phy-optics-double-slit",
+      "purpose_zh": "双缝干涉：测条纹间距，与 lambda*L/d 对照",
+      "sim_mode": "solved-advance",
+      "apparatus_ids": [
+        "laser",
+        "double-slit",
+        "screen"
+      ],
+      "criteria": [
+        {
+          "metric": "fringe_spacing_relative_error",
+          "tolerance": 0.02
+        }
+      ],
+      "fixed_step_seconds": 0.004166666666666667,
+      "deterministic": true,
+      "domain": "physics"
+    },
+    {
+      "experiment_id": "EXP-phy-thermo-carnot",
+      "module_code": "PHY-THERMO",
+      "display_name_key": "exp.phy-thermo-carnot",
+      "purpose_zh": "热机效率：测效率，验证不超过卡诺效率",
+      "sim_mode": "realtime",
+      "apparatus_ids": [
+        "heat-source",
+        "heat-engine",
+        "thermometer"
+      ],
+      "criteria": [
+        {
+          "metric": "carnot_bound_violation",
+          "tolerance": 0.0
+        }
+      ],
+      "fixed_step_seconds": 0.004166666666666667,
+      "deterministic": true,
+      "domain": "physics"
+    },
+    {
+      "experiment_id": "EXP-phy-circuit-ohm",
+      "module_code": "PHY-CIRCUIT",
+      "display_name_key": "exp.phy-circuit-ohm",
+      "purpose_zh": "欧姆定律与内阻：理想/实际电源对照",
+      "sim_mode": "realtime",
+      "apparatus_ids": [
+        "dc-power-supply",
+        "resistance-box",
+        "ammeter",
+        "voltmeter"
+      ],
+      "criteria": [
+        {
+          "metric": "spice_relative_error",
+          "tolerance": 0.01
+        }
+      ],
+      "fixed_step_seconds": 0.004166666666666667,
+      "deterministic": true,
+      "domain": "physics"
+    },
+    {
+      "experiment_id": "EXP-phy-field-faraday",
+      "module_code": "PHY-FIELD",
+      "display_name_key": "exp.phy-field-faraday",
+      "purpose_zh": "法拉第感应：改变磁通测电动势，与 dPhi/dt 对照",
+      "sim_mode": "realtime",
+      "apparatus_ids": [
+        "coil",
+        "magnet",
+        "galvanometer"
+      ],
+      "criteria": [
+        {
+          "metric": "emf_relative_error",
+          "tolerance": 0.03
+        }
+      ],
+      "fixed_step_seconds": 0.004166666666666667,
+      "deterministic": true,
+      "domain": "physics"
+    },
+    {
+      "experiment_id": "EXP-phy-mech-pendulum",
+      "module_code": "PHY-MECH",
+      "display_name_key": "exp.phy-mech-pendulum",
+      "purpose_zh": "单摆：改变 g 测周期，与 2*pi*sqrt(L/g) 对照",
+      "sim_mode": "realtime",
+      "apparatus_ids": [
+        "pendulum",
+        "stopwatch",
+        "ruler"
+      ],
+      "criteria": [
+        {
+          "metric": "period_relative_error",
+          "tolerance": 0.02
+        }
+      ],
+      "fixed_step_seconds": 0.004166666666666667,
+      "deterministic": true,
+      "domain": "physics"
+    },
+    {
+      "experiment_id": "EXP-phy-rel-time-dilation",
+      "module_code": "PHY-REL",
+      "display_name_key": "exp.phy-rel-time-dilation",
+      "purpose_zh": "时间膨胀：给定速度读 gamma，与公式对照（演示级）",
+      "sim_mode": "recorded",
+      "apparatus_ids": [
+        "relativity-demo-panel"
+      ],
+      "criteria": [
+        {
+          "metric": "gamma_relative_error",
+          "tolerance": 0.01
+        }
+      ],
+      "fixed_step_seconds": 0.004166666666666667,
+      "deterministic": true,
+      "domain": "physics"
+    },
+    {
+      "experiment_id": "EXP-phy-grav-projectile",
+      "module_code": "PHY-GRAV",
+      "display_name_key": "exp.phy-grav-projectile",
+      "purpose_zh": "抛体轨迹：与解析解对照",
+      "sim_mode": "realtime",
+      "apparatus_ids": [
+        "projectile-launcher",
+        "ruler",
+        "stopwatch"
+      ],
+      "criteria": [
+        {
+          "metric": "trajectory_relative_error",
+          "tolerance": 0.02
+        }
+      ],
+      "fixed_step_seconds": 0.004166666666666667,
+      "deterministic": true,
+      "domain": "physics"
+    }
+  ]
+}

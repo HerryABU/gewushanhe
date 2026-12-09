@@ -1,0 +1,226 @@
+{
+  "schema_version": 1,
+  "table_id": "DT-chem-spectra",
+  "source": "NIST Atomic Spectra Database (hydrogen); Rydberg formula, reduced-mass corrected",
+  "atomic_number": 1,
+  "fields": {
+    "wavelength_nm": "nanometer (vacuum)",
+    "transition_energy_ev": "electronvolt"
+  },
+  "tolerance": {
+    "visible_light_nm": 0.1,
+    "other_relative": 0.005
+  },
+  "lines": [
+    {
+      "series": "lyman",
+      "n_low": 1,
+      "n_high": 2,
+      "wavelength_nm": 121.5684,
+      "transition_energy_ev": 10.20427
+    },
+    {
+      "series": "lyman",
+      "n_low": 1,
+      "n_high": 3,
+      "wavelength_nm": 102.5734,
+      "transition_energy_ev": 12.093949
+    },
+    {
+      "series": "lyman",
+      "n_low": 1,
+      "n_high": 4,
+      "wavelength_nm": 97.2548,
+      "transition_energy_ev": 12.755337
+    },
+    {
+      "series": "lyman",
+      "n_low": 1,
+      "n_high": 5,
+      "wavelength_nm": 94.9753,
+      "transition_energy_ev": 13.061465
+    },
+    {
+      "series": "lyman",
+      "n_low": 1,
+      "n_high": 6,
+      "wavelength_nm": 93.7814,
+      "transition_energy_ev": 13.227757
+    },
+    {
+      "series": "lyman",
+      "n_low": 1,
+      "n_high": 7,
+      "wavelength_nm": 93.0758,
+      "transition_energy_ev": 13.328026
+    },
+    {
+      "series": "balmer",
+      "n_low": 2,
+      "n_high": 3,
+      "wavelength_nm": 656.4696,
+      "transition_energy_ev": 1.88968
+    },
+    {
+      "series": "balmer",
+      "n_low": 2,
+      "n_high": 4,
+      "wavelength_nm": 486.2738,
+      "transition_energy_ev": 2.551067
+    },
+    {
+      "series": "balmer",
+      "n_low": 2,
+      "n_high": 5,
+      "wavelength_nm": 434.173,
+      "transition_energy_ev": 2.857196
+    },
+    {
+      "series": "balmer",
+      "n_low": 2,
+      "n_high": 6,
+      "wavelength_nm": 410.2935,
+      "transition_energy_ev": 3.023487
+    },
+    {
+      "series": "balmer",
+      "n_low": 2,
+      "n_high": 7,
+      "wavelength_nm": 397.1236,
+      "transition_energy_ev": 3.123756
+    },
+    {
+      "series": "balmer",
+      "n_low": 2,
+      "n_high": 8,
+      "wavelength_nm": 389.019,
+      "transition_energy_ev": 3.188834
+    },
+    {
+      "series": "paschen",
+      "n_low": 3,
+      "n_high": 4,
+      "wavelength_nm": 1875.6274,
+      "transition_energy_ev": 0.661388
+    },
+    {
+      "series": "paschen",
+      "n_low": 3,
+      "n_high": 5,
+      "wavelength_nm": 1282.1672,
+      "transition_energy_ev": 0.967516
+    },
+    {
+      "series": "paschen",
+      "n_low": 3,
+      "n_high": 6,
+      "wavelength_nm": 1094.116,
+      "transition_energy_ev": 1.133808
+    },
+    {
+      "series": "paschen",
+      "n_low": 3,
+      "n_high": 7,
+      "wavelength_nm": 1005.2191,
+      "transition_energy_ev": 1.234076
+    },
+    {
+      "series": "paschen",
+      "n_low": 3,
+      "n_high": 8,
+      "wavelength_nm": 954.8649,
+      "transition_energy_ev": 1.299155
+    },
+    {
+      "series": "paschen",
+      "n_low": 3,
+      "n_high": 9,
+      "wavelength_nm": 923.1604,
+      "transition_energy_ev": 1.343772
+    },
+    {
+      "series": "brackett",
+      "n_low": 4,
+      "n_high": 5,
+      "wavelength_nm": 4052.2815,
+      "transition_energy_ev": 0.306128
+    },
+    {
+      "series": "brackett",
+      "n_low": 4,
+      "n_high": 6,
+      "wavelength_nm": 2625.8784,
+      "transition_energy_ev": 0.47242
+    },
+    {
+      "series": "brackett",
+      "n_low": 4,
+      "n_high": 7,
+      "wavelength_nm": 2166.1287,
+      "transition_energy_ev": 0.572689
+    },
+    {
+      "series": "brackett",
+      "n_low": 4,
+      "n_high": 8,
+      "wavelength_nm": 1945.0951,
+      "transition_energy_ev": 0.637767
+    },
+    {
+      "series": "brackett",
+      "n_low": 4,
+      "n_high": 9,
+      "wavelength_nm": 1817.9158,
+      "transition_energy_ev": 0.682384
+    },
+    {
+      "series": "brackett",
+      "n_low": 4,
+      "n_high": 10,
+      "wavelength_nm": 1736.6921,
+      "transition_energy_ev": 0.714299
+    },
+    {
+      "series": "pfund",
+      "n_low": 5,
+      "n_high": 6,
+      "wavelength_nm": 7459.8819,
+      "transition_energy_ev": 0.166292
+    },
+    {
+      "series": "pfund",
+      "n_low": 5,
+      "n_high": 7,
+      "wavelength_nm": 4653.7921,
+      "transition_energy_ev": 0.266561
+    },
+    {
+      "series": "pfund",
+      "n_low": 5,
+      "n_high": 8,
+      "wavelength_nm": 3740.5676,
+      "transition_energy_ev": 0.331639
+    },
+    {
+      "series": "pfund",
+      "n_low": 5,
+      "n_high": 9,
+      "wavelength_nm": 3297.0014,
+      "transition_energy_ev": 0.376256
+    },
+    {
+      "series": "pfund",
+      "n_low": 5,
+      "n_high": 10,
+      "wavelength_nm": 3039.2111,
+      "transition_energy_ev": 0.408171
+    },
+    {
+      "series": "pfund",
+      "n_low": 5,
+      "n_high": 11,
+      "wavelength_nm": 2873.0043,
+      "transition_energy_ev": 0.431784
+    }
+  ]
+}
