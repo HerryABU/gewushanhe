@@ -77,6 +77,19 @@ void GwsFrame::RightHandedPolar(const FVector& UEDirection, double& OutAzimuthDe
 	OutAzimuthDeg = Norm360(FMath::Atan2(Unit.X, Unit.Y) * DegPerRad);
 }
 
+FVector GwsFrame::LeftHandedPosition(const FVector& RightHandedPosition)
+{
+	const double Length = RightHandedPosition.Size();
+	if (Length <= KINDA_SMALL_NUMBER)
+	{
+		return FVector::ZeroVector;
+	}
+	// 右手 +Z=上、+X/+Y 水平；解出方位角/仰角后复用唯一的手性出口 LeftHandedDirection。
+	const double AzimuthDeg = Norm360(FMath::Atan2(RightHandedPosition.X, RightHandedPosition.Y) * DegPerRad);
+	const double ElevationDeg = FMath::Asin(FMath::Clamp(RightHandedPosition.Z / Length, -1.0, 1.0)) * DegPerRad;
+	return LeftHandedDirection(AzimuthDeg, ElevationDeg) * Length;
+}
+
 double GwsFrame::LeftHandedYaw(double AzimuthDeg)
 {
 	return Norm360(90.0 - AzimuthDeg);

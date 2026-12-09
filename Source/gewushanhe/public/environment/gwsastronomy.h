@@ -74,6 +74,14 @@ namespace GwsFrame
 	/** UE 左手向量 -> 右手方位角/仰角（LeftHandedDirection 的逆，物理实验反解测量结果时用）。 */
 	GEWUSHANHE_API void RightHandedPolar(const FVector& UEDirection, double& OutAzimuthDeg, double& OutElevationDeg);
 
+	/**
+	 * 通用右手笛卡尔**位置** -> UE 左手位置（保留长度，不是只转方向）。
+	 * 约定：右手系 +Z=上、+X/+Y=水平面；方位角从 +Y(北) 顺时针量、仰角自水平面起。
+	 * 内部先解出 (方位角, 仰角, 长度)，再经 LeftHandedDirection 转换，
+	 * 因此手性逻辑仍只有一处。动态几何/几何对象的点位置转换用它，不自行写 sin/cos。
+	 */
+	GEWUSHANHE_API FVector LeftHandedPosition(const FVector& RightHandedPosition);
+
 	/** 右手方位角 -> UE actor yaw（左手）。yaw=0 朝东，故 yaw = 90 - azimuth。 */
 	GEWUSHANHE_API double LeftHandedYaw(double AzimuthDeg);
 

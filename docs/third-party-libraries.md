@@ -116,3 +116,15 @@
 
 **不渲染测试**：按当前任务要求，本轮只写代码与数据资产，未做编译/自动化测试/截图验证；
 UE API 兼容性只做了静态核对（`FMath::LogX` 替代不存在的 `Log10`，`!IsFinite` 替代不存在的 `IsInf`）。
+
+## 7. GeoGebra / Giac / GiNaC 决策补记（2026-12-09）
+
+针对"是否把 GGB 搬进 UE"的调研，核实结论见 `docs/ggb-compatibility.md`：
+- **不引入 Giac**：官网确认 GPLv3-only（非 or-later），虽与 AGPL 作品可合并（GPLv3 §13），
+  但 15 万行 + 多依赖 + MSVC 移植风险，与项目已有的 `GwsSym`/GiNaC 补丁重复；
+- **不嵌入浏览器**：UE 内置 WebBrowser（免费 CEF），但无法在 3D 世界原生操作几何对象，
+  且与 UE6 迁移方向相反；
+- **不复制 GGB 代码/素材**：EUPL→AGPL 为 outbound 兼容且只覆盖源代码，素材/品牌受非商业许可限制；
+  本项目只兼容 `.ggb` 的 ZIP+XML 格式事实。
+- **自研**：`GwsDynamicGeometry` 纯 C++ 教学子集（依赖图/约束/动态动点/轨迹），
+  手性经 `GwsFrame::LeftHandedPosition` 唯一出口；无第三方库、无 GCC 产物、全部 MSVC 现场编译。
