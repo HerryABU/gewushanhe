@@ -39,6 +39,7 @@
 | `GwsOrbitalSampler` | `Source/gewushanhe/public/lab/gwsorbitalsampler.h` | 确定性 \|ψ\|² 电子云打点（径向 CDF + 角向接受拒绝）、轨道元数据（CHEM-ORBITAL） | 本项目原创，AGPL-3.0-or-later | `docs/lab-experiment-modules.md` §6.1 |
 | `GwsSpectrumSolver` | `Source/gewushanhe/public/lab/gwsspectrumsolver.h` | 波长→RGB、氢/钠/汞谱线指纹、光谱屏映射（CHEM-SPECTRA） | 本项目原创，AGPL-3.0-or-later | `docs/lab-experiment-modules.md` §6.2 |
 | `GwsElectronicEffect` | `Source/gewushanhe/public/lab/gwselectroneffect.h` | Pauling 电负性、键极性、诱导衰减、+I/−I/+M/−M 基团、δ± 配色（CHEM-BOND） | 本项目原创，AGPL-3.0-or-later | `docs/lab-experiment-modules.md` §7 |
+| `GwsOrganicStructure` | `Source/gewushanhe/public/lab/gwsorganicstructure.h` | 键线式(SMILES子集)解析、尖端补氢、碳环/芳香环、三维构象、棍棒/空间填充、红蓝电子云配色（CHEM-BOND） | 本项目原创，AGPL-3.0-or-later | `docs/lab-experiment-modules.md` §8 |
 
 ## 顶层 API 约定
 

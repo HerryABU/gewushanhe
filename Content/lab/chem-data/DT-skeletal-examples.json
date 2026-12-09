@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "table_id": "DT-skeletal-examples",
+  "source": "organic chemistry skeletal formulas (SMILES subset representation)",
+  "note": "expected_formula is the validation target for GwsOrganicStructure.HillNotation",
+  "fields": {
+    "smiles": "SMILES subset text",
+    "expected_formula": "Hill notation validation target"
+  },
+  "examples": [
+    {
+      "smiles": "C",
+      "display_name_zh": "甲烷",
+      "note": "单个尖端碳补 4 氢",
+      "expected_formula": "CH4",
+      "polarity": "nonpolar"
+    },
+    {
+      "smiles": "CC",
+      "display_name_zh": "乙烷",
+      "note": "两个端点各补 3 氢",
+      "expected_formula": "C2H6",
+      "polarity": "nonpolar"
+    },
+    {
+      "smiles": "CCC",
+      "display_name_zh": "丙烷",
+      "note": "链中间碳补 2 氢",
+      "expected_formula": "C3H8",
+      "polarity": "nonpolar"
+    },
+    {
+      "smiles": "CC(C)O",
+      "display_name_zh": "异丙醇",
+      "note": "分支碳 + 羟基，O-H 由价键补",
+      "expected_formula": "C3H8O",
+      "polarity": "polar"
+    },
+    {
+      "smiles": "C1CCCCC1",
+      "display_name_zh": "环己烷",
+      "note": "碳环闭合，每碳 2 氢",
+      "expected_formula": "C6H12",
+      "polarity": "nonpolar"
+    },
+    {
+      "smiles": "c1ccccc1",
+      "display_name_zh": "苯",
+      "note": "芳香碳环，每碳 1 氢（芳香键 1.5）",
+      "expected_formula": "C6H6",
+      "polarity": "nonpolar"
+    },
+    {
+      "smiles": "CCO",
+      "display_name_zh": "乙醇",
+      "note": "羟基端 δ− 红 / 碳链端 δ+ 蓝",
+      "expected_formula": "C2H6O",
+      "polarity": "polar"
+    },
+    {
+      "smiles": "CC(=O)O",
+      "display_name_zh": "乙酸",
+      "note": "羰基/羧基强吸电子",
+      "expected_formula": "C2H4O2",
+      "polarity": "polar"
+    },
+    {
+      "smiles": "c1ccccc1O",
+      "display_name_zh": "苯酚",
+      "note": "芳香环 + 推电子羟基",
+      "expected_formula": "C6H6O",
+      "polarity": "polar"
+    },
+    {
+      "smiles": "C#N",
+      "display_name_zh": "氰化氢(片段)",
+      "note": "三键 + 强吸电子 N",
+      "expected_formula": "CHN",
+      "polarity": "polar"
+    }
+  ]
+}

@@ -445,6 +445,42 @@ def gen_electronegativity() -> None:
     })
 
 
+def gen_skeletal_examples() -> None:
+    """Skeletal-formula (SMILES subset) examples: terminal-H, branches, carbon rings, aromatic."""
+    examples = [
+        ("C", "甲烷", "单个尖端碳补 4 氢", "CH4", "nonpolar"),
+        ("CC", "乙烷", "两个端点各补 3 氢", "C2H6", "nonpolar"),
+        ("CCC", "丙烷", "链中间碳补 2 氢", "C3H8", "nonpolar"),
+        ("CC(C)O", "异丙醇", "分支碳 + 羟基，O-H 由价键补", "C3H8O", "polar"),
+        ("C1CCCCC1", "环己烷", "碳环闭合，每碳 2 氢", "C6H12", "nonpolar"),
+        ("c1ccccc1", "苯", "芳香碳环，每碳 1 氢（芳香键 1.5）", "C6H6", "nonpolar"),
+        ("CCO", "乙醇", "羟基端 δ− 红 / 碳链端 δ+ 蓝", "C2H6O", "polar"),
+        ("CC(=O)O", "乙酸", "羰基/羧基强吸电子", "C2H4O2", "polar"),
+        ("c1ccccc1O", "苯酚", "芳香环 + 推电子羟基", "C6H6O", "polar"),
+        ("C#N", "氰化氢(片段)", "三键 + 强吸电子 N", "CHN", "polar"),
+    ]
+    records = []
+    for smi, name_zh, note, formula, polarity in examples:
+        records.append({
+            "smiles": smi,
+            "display_name_zh": name_zh,
+            "note": note,
+            "expected_formula": formula,
+            "polarity": polarity,
+        })
+    write_json(CHEM_DATA / "DT-skeletal-examples.json", {
+        "schema_version": 1,
+        "table_id": "DT-skeletal-examples",
+        "source": "organic chemistry skeletal formulas (SMILES subset representation)",
+        "note": "expected_formula is the validation target for GwsOrganicStructure.HillNotation",
+        "fields": {
+            "smiles": "SMILES subset text",
+            "expected_formula": "Hill notation validation target",
+        },
+        "examples": records,
+    })
+
+
 def main() -> None:
     CHEM_DATA.mkdir(parents=True, exist_ok=True)
     gen_elements()
@@ -453,6 +489,7 @@ def main() -> None:
     gen_orbital_catalog()
     gen_fingerprints()
     gen_electronegativity()
+    gen_skeletal_examples()
     gen_experiments()
     print("lab data generation done")
 
