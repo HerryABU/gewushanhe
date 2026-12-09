@@ -23,9 +23,9 @@
 | 编号 | 模块 | 可玩实验 + 对照 | 求解器 | 关键公式 | 验收容差 |
 |---|---|---|---|---|---|
 | `CHEM-ATOM` | 原子与周期律 | 电子排布 / 周期表对照 | `GwsAtomSpectraSolver::ElectronConfiguration` | Madelung 构造原理 + Cr/Cu 反常 | 排布与构造原理一致 |
-| `CHEM-SPECTRA` | 原子谱线 | 巴尔末系 / 莱曼系对照 | `GwsAtomSpectraSolver` | Rydberg（约化质量修正）、Bohr 能级 | 可见光 ≤ 0.1 nm；其余 ≤ 0.5% |
-| `CHEM-ORBITAL` | 电子云与轨道 | 节点计数 / 电子云等值面对照 | `GwsOrbitalSolver` | 径向节点 `n−l−1`、角度节点 `l`、实球谐、杂化角 | 节点数与量子数一致 |
-| `CHEM-BOND` | 化学键与结构 | VSEPR 几何 / 键角对照 | `GwsMolecularGeometry` | 孤对数、`sp/sp²/sp³` 109.5°/120°/180° | 与 VSEPR 预测一致 |
+| `CHEM-SPECTRA` | 原子谱线 | 巴尔末系 / 莱曼系对照 | `GwsAtomSpectraSolver`、`GwsSpectrumSolver` | Rydberg（约化质量修正）、Bohr 能级、波长→RGB、谱线指纹 | 可见光 ≤ 0.1 nm；其余 ≤ 0.5% |
+| `CHEM-ORBITAL` | 电子云与轨道 | 节点计数 / 电子云打点对照 | `GwsOrbitalSolver`、`GwsOrbitalSampler` | 径向节点 `n−l−1`、角度节点 `l`、实球谐、**确定性 \|ψ\|² 打点**、杂化角 | 节点数与量子数一致；同种子点云可复现 |
+| `CHEM-BOND` | 化学键与结构 | VSEPR 几何 / 孤对 / 电子分布对照 | `GwsMolecularGeometry`、`GwsElectronicEffect` | 孤对数与方向、`sp/sp²/sp³` 角、Pauling 电负性差、诱导衰减、δ± 配色 | 与 VSEPR 预测一致；键型/极性方向正确 |
 | `CHEM-REACT` | 反应与配平 | 配平 / 滴定对照 | `GwsChemistrySolver` | 元素守恒配平、焓变、限量试剂 | 配平/滴定 ≤ 2% |
 | `CHEM-RATE` | 动力学 | 温度-速率 / Arrhenius 对照 | `GwsChemistryAdvanced` | `k=A·e^(−Ea/RT)`、半衰期、两级温度比 | 趋势与 Arrhenius 一致 |
 | `CHEM-ENERGY` | 热化学与平衡 | 焓变符号 / 平衡移动对照 | `GwsChemistryAdvanced` | `ΔG=ΔH−TΔS`、`K=e^(−ΔG°/RT)`、勒夏特列 | 符号/移动方向正确 |
@@ -65,3 +65,62 @@
 - 化学：`gwsatomspectrasolver`、`gwsorbitalsolver`、`gwschemistryadvanced`
 
 对上游/既有代码无修改；未引入任何第三方计算库。单元测试将在下一轮按需求补充（本轮按任务要求只写代码，不做渲染/编译测试）。
+
+## 6. 参考交互设计的落地（2026-12-09）
+
+用户提供两份交互演示设计作为参考，本轮把它们的**算法内核**落到求解器层（非照搬 Canvas 代码）：
+
+### 6.1 原子轨道与电子云交互演示
+来源：`C:/Users/QBZ95/Desktop/原子轨道与电子云交互演示v1.1.html`（用户提供参考，非项目资产，不入库）。
+
+参考设计的关键内核：
+- **单电子打点**：每个点 = 电子一次"闪现"，点密处 = 概率大处（不是电子多）。
+- **径向按 |ψ|² 采样**，不是均匀半径；**方向按角向 |Y|² 接受-拒绝采样**（p 按 cos²、d 按实球谐平方）。
+- 10 条演示轨道（1s/2s/2p×3/3d×5）、节面提示、能层标注、1s vs 2s 同尺度对比、单电子慢放。
+
+落地实现：`GwsOrbitalSampler`（`public/lab/gwsorbitalsampler.h`）：
+- 确定性 xorshift32 PRNG（显式种子 `0x9E3779B9`）——同一轨道同一种子得到同一批点，可回代验收；
+- 径向 CDF 反变换（2048 bin）+ 方向接受-拒绝；10 条轨道元数据（颜色/能层/节面 ID）；
+- `MostProbableRadiusA0` 解析峰值：1s=a₀、2s=3+√5≈5.236、2p=4a₀、3d=9a₀。
+- 数据资产 `DT-orbital-catalog.json`（10 条轨道，节点数交叉校验全部通过）。
+
+### 6.2 氢原子发射光谱交互演示
+来源：`C:/Users/QBZ95/Desktop/物化地/氢原子发射光谱交互演示.html`（用户提供参考，非项目资产，不入库）。
+
+参考设计的关键内核：
+- 放电管→能级跃迁→棱镜分光→光谱屏的分立亮线；一条谱线 ↔ 一次跃迁；
+- 波长→RGB 分段映射、可见/紫外/红外分区、氢/钠/汞谱线指纹对比（"光谱条形码"）。
+
+落地实现：`GwsSpectrumSolver`（`public/lab/gwsspectrumsolver.h`）：
+- `WavelengthToRgb`（可见区分段线性 + 边缘衰减，不可见区淡紫/淡棕标注）；
+- `FingerprintLibrary` 氢/钠/汞谱线库；`HydrogenTransitionNm` 复用严格 Rydberg（真空值）；
+- `ScreenYForWavelength` / `SpectrumXForWavelength` 光谱屏坐标映射。
+- 数据资产 `DT-spectral-fingerprints.json`（氢 8 线含 4 条可见、钠 7 线、汞 6 线）。
+
+**精度差异说明**：参考 HTML 用 `λ=1239.84/(ΔE/96.485)` 近似（→ Hα≈656.3 nm 空气波长）；
+本项目求解器统一用严格 Rydberg 公式（真空波长，Hα≈656.47 nm），数据契约要求真空值，二者约 0.17 nm 差异属空气折射率修正，非误差。
+
+**修改清单**：两份参考设计只做算法参考，未复制其 JS/Canvas 代码入库；既有求解器无修改；未引入第三方库。
+本轮按要求**未做渲染/编译测试**，仅静态核对 UE API 与跑 Python 数据生成自检。
+
+## 7. 分子空间结构与电子分布（用户追加，2026-12-09）
+
+补齐 CHEM-BOND 的可视化内核——"原子在哪"（VSEPR，已有）之外，再补"电子怎么分布、哪里吸哪里推、什么颜色"。
+
+### 7.1 已有：GwsMolecularGeometry（VSEPR 空间构型）
+- 电子对理想方向（直线/平面三角/四面体/三角双锥/八面体）；
+- 孤对优先占赤道位（AX5）与最大分离位（AX6）；`Predict` 输出成键/孤对两类方向向量；
+- `StickModel` / `SpaceFillingRadii` 驱动棍棒/空间填充模型。
+
+### 7.2 新增：GwsElectronicEffect（电子分布与吸/推电子效应）
+`public/lab/gwselectroneffect.h`，纯静态、double、不依赖 Actor/World：
+- `PaulingElectronegativity` / `BondPolarity`：电负性差定 δ−/δ+ 端，`BondType` 判 nonpolar(<0.4)/polar(<1.7)/ionic(≥1.7)；
+- `InductiveAtDistance`：诱导效应沿 σ 键链指数衰减 `strength·exp(−α·n)`（α 默认 0.5）；
+- `SubstituentEffect` / `SubstituentCatalog`：16 个基团的 +I/+M 推电子 与 −I/−M 吸电子内置表；
+- `ChargeColor` / `BondColorStrength`：**吸电子配色**——δ− 富电子=红、δ+ 缺电子=蓝、中性=灰，按带符号强度插值。
+
+### 7.3 数据资产（Python 生成）
+- `DT-electronegativity.json`：25 元素 Pauling 电负性 + 键型阈值（IUPAC 教学值）。
+- `DT-substituent-effects.json`：16 基团效应 + 诱导衰减系数 + δ± 配色 RGB。
+
+**修改清单**：仅新增模块与数据；既有 VSEPR 求解器未修改；未引入第三方库。本轮按要求未做渲染/编译测试。

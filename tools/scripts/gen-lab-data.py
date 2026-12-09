@@ -299,11 +299,160 @@ def gen_experiments() -> None:
     emit(chemistry, EXP_CHEM / "DT-exp-chemistry-index.json", "chemistry")
 
 
+def gen_orbital_catalog() -> None:
+    """Orbital metadata for the deterministic sampler / point-cloud UI (reference design)."""
+    catalog = [
+        # label, shell, color hex, boundary a0 (0=p/d), radial nodes, angular node ids, most probable r
+        ("1s", "K", "6FD8FF", 2.8, 0, [], 1.0),
+        ("2s", "L", "B79BFF", 10.0, 1, ["r2"], round(3 + math.sqrt(5), 4)),
+        ("2px", "L", "FFD166", 0.0, 0, ["pl:x"], 4.0),
+        ("2py", "L", "FF9F68", 0.0, 0, ["pl:y"], 4.0),
+        ("2pz", "L", "FFE066", 0.0, 0, ["pl:z"], 4.0),
+        ("3dxy", "M", "6FE0A0", 0.0, 0, ["pl:x", "pl:y"], 9.0),
+        ("3dyz", "M", "6FC9E0", 0.0, 0, ["pl:y", "pl:z"], 9.0),
+        ("3dxz", "M", "FF9F7F", 0.0, 0, ["pl:x", "pl:z"], 9.0),
+        ("3dz2", "M", "FFD98A", 0.0, 0, ["cone"], 9.0),
+        ("3dx2y2", "M", "D49FFF", 0.0, 0, ["pl:d1", "pl:d2"], 9.0),
+    ]
+    records = []
+    for label, shell, color, boundary, radial_nodes, node_ids, rmp in catalog:
+        n = int(label[0])
+        # Derive quantum numbers from label for the node cross-check.
+        if label == "1s":
+            l = 0
+        elif label == "2s":
+            l = 0
+        elif label.startswith("2p"):
+            l = 1
+        else:
+            l = 2
+        records.append({
+            "label": label,
+            "shell": shell,
+            "principal_quantum_number": n,
+            "orbital_l": l,
+            "color_hex": color,
+            "boundary_a0": boundary,
+            "radial_nodes": radial_nodes,
+            "angular_nodes": l,
+            "node_ids": node_ids,
+            "radial_node_expected": n - l - 1,
+            "node_check_pass": radial_nodes == n - l - 1,
+            "most_probable_radius_a0": rmp,
+            "sampler": "xorshift32 + radial CDF inverse + |Y|^2 rejection",
+            "deterministic_seed": 2654435769,
+        })
+    write_json(CHEM_DATA / "DT-orbital-catalog.json", {
+        "schema_version": 1,
+        "table_id": "DT-orbital-catalog",
+        "source": "reference interactive demo design; analytic hydrogenic distributions",
+        "note": "point density = probability density; seed fixed for reproducible validation",
+        "fields": {
+            "boundary_a0": "Bohr radii; 0 means no single spherical boundary (p/d lobes)",
+            "most_probable_radius_a0": "Bohr radii",
+            "color_hex": "RRGGBB",
+        },
+        "orbitals": records,
+    })
+
+
+def gen_fingerprints() -> None:
+    """Element spectral fingerprints for the spectrum demo (NIST ASD reference values)."""
+    data = {
+        "H": [
+            (102.6, 0.9), (121.6, 1.0), (410.2, 0.55), (434.0, 0.70),
+            (486.1, 0.85), (656.3, 1.0), (1282.0, 0.60), (1875.0, 0.50),
+        ],
+        "Na": [
+            (330.3, 0.30), (498.3, 0.25), (515.3, 0.25), (568.8, 0.40),
+            (589.0, 1.00), (589.6, 0.95), (615.4, 0.30),
+        ],
+        "Hg": [
+            (253.7, 0.50), (404.7, 0.50), (435.8, 0.75),
+            (546.1, 0.90), (577.0, 0.70), (579.1, 0.70),
+        ],
+    }
+    name_keys = {"H": "spectrum.element.hydrogen", "Na": "spectrum.element.sodium",
+                 "Hg": "spectrum.element.mercury"}
+    records = []
+    for symbol, lines in data.items():
+        entries = []
+        for wl, intensity in lines:
+            entries.append({
+                "wavelength_nm": wl,
+                "relative_intensity": intensity,
+                "band": "ultraviolet" if wl < 380 else ("infrared" if wl > 780 else "visible"),
+            })
+        records.append({
+            "symbol": symbol,
+            "display_name_key": name_keys[symbol],
+            "lines": entries,
+        })
+    write_json(CHEM_DATA / "DT-spectral-fingerprints.json", {
+        "schema_version": 1,
+        "table_id": "DT-spectral-fingerprints",
+        "source": "NIST Atomic Spectra Database (reference demo values)",
+        "fields": {
+            "wavelength_nm": "nanometer (vacuum)",
+            "relative_intensity": "dimensionless 0..1",
+        },
+        "visible_range_nm": [380, 780],
+        "elements": records,
+    })
+
+
+def gen_electronegativity() -> None:
+    """Pauling electronegativity table + substituent electronic effects (CHEM-BOND)."""
+    en = {
+        "H": 2.20, "Li": 0.98, "Be": 1.57, "B": 2.04, "C": 2.55, "N": 3.04, "O": 3.44,
+        "F": 3.98, "Na": 0.93, "Mg": 1.31, "Al": 1.61, "Si": 1.90, "P": 2.19, "S": 2.58,
+        "Cl": 3.16, "K": 0.82, "Ca": 1.00, "Fe": 1.83, "Cu": 1.90, "Zn": 1.65,
+        "Br": 2.96, "Ag": 1.93, "Au": 2.54, "Hg": 2.00, "I": 2.66,
+    }
+    write_json(CHEM_DATA / "DT-electronegativity.json", {
+        "schema_version": 1,
+        "table_id": "DT-electronegativity",
+        "source": "Pauling electronegativity scale (IUPAC teaching values)",
+        "scale": "Pauling, dimensionless",
+        "bond_type_thresholds": {"nonpolar_lt": 0.4, "polar_lt": 1.7, "ionic_gte": 1.7},
+        "elements": [{"symbol": k, "electronegativity": v} for k, v in en.items()],
+    })
+
+    groups = [
+        ("-NO2", "withdrawing", 1.6, "-I/-M"), ("-CN", "withdrawing", 1.3, "-I/-M"),
+        ("-CHO", "withdrawing", 1.1, "-I/-M"), ("-COOH", "withdrawing", 1.2, "-I/-M"),
+        ("-COOR", "withdrawing", 1.0, "-I/-M"), ("-COR", "withdrawing", 1.0, "-I/-M"),
+        ("-F", "withdrawing", 1.0, "-I/+M"), ("-Cl", "withdrawing", 0.8, "-I/+M"),
+        ("-Br", "withdrawing", 0.7, "-I/+M"), ("-OH", "donating", 0.7, "+M/-I"),
+        ("-OR", "donating", 0.8, "+M/-I"), ("-NH2", "donating", 1.0, "+M/-I"),
+        ("-NHR", "donating", 1.0, "+M/-I"), ("-CH3", "donating", 0.3, "+I"),
+        ("-C2H5", "donating", 0.35, "+I"), ("-H", "neutral", 0.0, "ref"),
+    ]
+    write_json(CHEM_DATA / "DT-substituent-effects.json", {
+        "schema_version": 1,
+        "table_id": "DT-substituent-effects",
+        "source": "organic chemistry qualitative inductive/mesomeric effect strengths",
+        "inductive_decay_alpha": 0.5,
+        "color_map": {
+            "delta_negative_rgb": [0.95, 0.20, 0.18],
+            "delta_positive_rgb": [0.20, 0.45, 0.95],
+            "neutral_rgb": [0.55, 0.57, 0.60],
+            "note": "delta-minus (electron-rich/withdrawing) = red; delta-plus (electron-poor/donating) = blue",
+        },
+        "groups": [
+            {"group_id": g, "kind": k, "strength": s, "label": lab} for g, k, s, lab in groups
+        ],
+    })
+
+
 def main() -> None:
     CHEM_DATA.mkdir(parents=True, exist_ok=True)
     gen_elements()
     gen_spectra()
     gen_orbitals()
+    gen_orbital_catalog()
+    gen_fingerprints()
+    gen_electronegativity()
     gen_experiments()
     print("lab data generation done")
 

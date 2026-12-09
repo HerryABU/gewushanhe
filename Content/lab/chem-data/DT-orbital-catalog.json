@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "table_id": "DT-orbital-catalog",
+  "source": "reference interactive demo design; analytic hydrogenic distributions",
+  "note": "point density = probability density; seed fixed for reproducible validation",
+  "fields": {
+    "boundary_a0": "Bohr radii; 0 means no single spherical boundary (p/d lobes)",
+    "most_probable_radius_a0": "Bohr radii",
+    "color_hex": "RRGGBB"
+  },
+  "orbitals": [
+    {
+      "label": "1s",
+      "shell": "K",
+      "principal_quantum_number": 1,
+      "orbital_l": 0,
+      "color_hex": "6FD8FF",
+      "boundary_a0": 2.8,
+      "radial_nodes": 0,
+      "angular_nodes": 0,
+      "node_ids": [],
+      "radial_node_expected": 0,
+      "node_check_pass": true,
+      "most_probable_radius_a0": 1.0,
+      "sampler": "xorshift32 + radial CDF inverse + |Y|^2 rejection",
+      "deterministic_seed": 2654435769
+    },
+    {
+      "label": "2s",
+      "shell": "L",
+      "principal_quantum_number": 2,
+      "orbital_l": 0,
+      "color_hex": "B79BFF",
+      "boundary_a0": 10.0,
+      "radial_nodes": 1,
+      "angular_nodes": 0,
+      "node_ids": [
+        "r2"
+      ],
+      "radial_node_expected": 1,
+      "node_check_pass": true,
+      "most_probable_radius_a0": 5.2361,
+      "sampler": "xorshift32 + radial CDF inverse + |Y|^2 rejection",
+      "deterministic_seed": 2654435769
+    },
+    {
+      "label": "2px",
+      "shell": "L",
+      "principal_quantum_number": 2,
+      "orbital_l": 1,
+      "color_hex": "FFD166",
+      "boundary_a0": 0.0,
+      "radial_nodes": 0,
+      "angular_nodes": 1,
+      "node_ids": [
+        "pl:x"
+      ],
+      "radial_node_expected": 0,
+      "node_check_pass": true,
+      "most_probable_radius_a0": 4.0,
+      "sampler": "xorshift32 + radial CDF inverse + |Y|^2 rejection",
+      "deterministic_seed": 2654435769
+    },
+    {
+      "label": "2py",
+      "shell": "L",
+      "principal_quantum_number": 2,
+      "orbital_l": 1,
+      "color_hex": "FF9F68",
+      "boundary_a0": 0.0,
+      "radial_nodes": 0,
+      "angular_nodes": 1,
+      "node_ids": [
+        "pl:y"
+      ],
+      "radial_node_expected": 0,
+      "node_check_pass": true,
+      "most_probable_radius_a0": 4.0,
+      "sampler": "xorshift32 + radial CDF inverse + |Y|^2 rejection",
+      "deterministic_seed": 2654435769
+    },
+    {
+      "label": "2pz",
+      "shell": "L",
+      "principal_quantum_number": 2,
+      "orbital_l": 1,
+      "color_hex": "FFE066",
+      "boundary_a0": 0.0,
+      "radial_nodes": 0,
+      "angular_nodes": 1,
+      "node_ids": [
+        "pl:z"
+      ],
+      "radial_node_expected": 0,
+      "node_check_pass": true,
+      "most_probable_radius_a0": 4.0,
+      "sampler": "xorshift32 + radial CDF inverse + |Y|^2 rejection",
+      "deterministic_seed": 2654435769
+    },
+    {
+      "label": "3dxy",
+      "shell": "M",
+      "principal_quantum_number": 3,
+      "orbital_l": 2,
+      "color_hex": "6FE0A0",
+      "boundary_a0": 0.0,
+      "radial_nodes": 0,
+      "angular_nodes": 2,
+      "node_ids": [
+        "pl:x",
+        "pl:y"
+      ],
+      "radial_node_expected": 0,
+      "node_check_pass": true,
+      "most_probable_radius_a0": 9.0,
+      "sampler": "xorshift32 + radial CDF inverse + |Y|^2 rejection",
+      "deterministic_seed": 2654435769
+    },
+    {
+      "label": "3dyz",
+      "shell": "M",
+      "principal_quantum_number": 3,
+      "orbital_l": 2,
+      "color_hex": "6FC9E0",
+      "boundary_a0": 0.0,
+      "radial_nodes": 0,
+      "angular_nodes": 2,
+      "node_ids": [
+        "pl:y",
+        "pl:z"
+      ],
+      "radial_node_expected": 0,
+      "node_check_pass": true,
+      "most_probable_radius_a0": 9.0,
+      "sampler": "xorshift32 + radial CDF inverse + |Y|^2 rejection",
+      "deterministic_seed": 2654435769
+    },
+    {
+      "label": "3dxz",
+      "shell": "M",
+      "principal_quantum_number": 3,
+      "orbital_l": 2,
+      "color_hex": "FF9F7F",
+      "boundary_a0": 0.0,
+      "radial_nodes": 0,
+      "angular_nodes": 2,
+      "node_ids": [
+        "pl:x",
+        "pl:z"
+      ],
+      "radial_node_expected": 0,
+      "node_check_pass": true,
+      "most_probable_radius_a0": 9.0,
+      "sampler": "xorshift32 + radial CDF inverse + |Y|^2 rejection",
+      "deterministic_seed": 2654435769
+    },
+    {
+      "label": "3dz2",
+      "shell": "M",
+      "principal_quantum_number": 3,
+      "orbital_l": 2,
+      "color_hex": "FFD98A",
+      "boundary_a0": 0.0,
+      "radial_nodes": 0,
+      "angular_nodes": 2,
+      "node_ids": [
+        "cone"
+      ],
+      "radial_node_expected": 0,
+      "node_check_pass": true,
+      "most_probable_radius_a0": 9.0,
+      "sampler": "xorshift32 + radial CDF inverse + |Y|^2 rejection",
+      "deterministic_seed": 2654435769
+    },
+    {
+      "label": "3dx2y2",
+      "shell": "M",
+      "principal_quantum_number": 3,
+      "orbital_l": 2,
+      "color_hex": "D49FFF",
+      "boundary_a0": 0.0,
+      "radial_nodes": 0,
+      "angular_nodes": 2,
+      "node_ids": [
+        "pl:d1",
+        "pl:d2"
+      ],
+      "radial_node_expected": 0,
+      "node_check_pass": true,
+      "most_probable_radius_a0": 9.0,
+      "sampler": "xorshift32 + radial CDF inverse + |Y|^2 rejection",
+      "deterministic_seed": 2654435769
+    }
+  ]
+}

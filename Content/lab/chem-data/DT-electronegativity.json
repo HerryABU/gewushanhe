@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "table_id": "DT-electronegativity",
+  "source": "Pauling electronegativity scale (IUPAC teaching values)",
+  "scale": "Pauling, dimensionless",
+  "bond_type_thresholds": {
+    "nonpolar_lt": 0.4,
+    "polar_lt": 1.7,
+    "ionic_gte": 1.7
+  },
+  "elements": [
+    {
+      "symbol": "H",
+      "electronegativity": 2.2
+    },
+    {
+      "symbol": "Li",
+      "electronegativity": 0.98
+    },
+    {
+      "symbol": "Be",
+      "electronegativity": 1.57
+    },
+    {
+      "symbol": "B",
+      "electronegativity": 2.04
+    },
+    {
+      "symbol": "C",
+      "electronegativity": 2.55
+    },
+    {
+      "symbol": "N",
+      "electronegativity": 3.04
+    },
+    {
+      "symbol": "O",
+      "electronegativity": 3.44
+    },
+    {
+      "symbol": "F",
+      "electronegativity": 3.98
+    },
+    {
+      "symbol": "Na",
+      "electronegativity": 0.93
+    },
+    {
+      "symbol": "Mg",
+      "electronegativity": 1.31
+    },
+    {
+      "symbol": "Al",
+      "electronegativity": 1.61
+    },
+    {
+      "symbol": "Si",
+      "electronegativity": 1.9
+    },
+    {
+      "symbol": "P",
+      "electronegativity": 2.19
+    },
+    {
+      "symbol": "S",
+      "electronegativity": 2.58
+    },
+    {
+      "symbol": "Cl",
+      "electronegativity": 3.16
+    },
+    {
+      "symbol": "K",
+      "electronegativity": 0.82
+    },
+    {
+      "symbol": "Ca",
+      "electronegativity": 1.0
+    },
+    {
+      "symbol": "Fe",
+      "electronegativity": 1.83
+    },
+    {
+      "symbol": "Cu",
+      "electronegativity": 1.9
+    },
+    {
+      "symbol": "Zn",
+      "electronegativity": 1.65
+    },
+    {
+      "symbol": "Br",
+      "electronegativity": 2.96
+    },
+    {
+      "symbol": "Ag",
+      "electronegativity": 1.93
+    },
+    {
+      "symbol": "Au",
+      "electronegativity": 2.54
+    },
+    {
+      "symbol": "Hg",
+      "electronegativity": 2.0
+    },
+    {
+      "symbol": "I",
+      "electronegativity": 2.66
+    }
+  ]
+}

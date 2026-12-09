@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "table_id": "DT-spectral-fingerprints",
+  "source": "NIST Atomic Spectra Database (reference demo values)",
+  "fields": {
+    "wavelength_nm": "nanometer (vacuum)",
+    "relative_intensity": "dimensionless 0..1"
+  },
+  "visible_range_nm": [
+    380,
+    780
+  ],
+  "elements": [
+    {
+      "symbol": "H",
+      "display_name_key": "spectrum.element.hydrogen",
+      "lines": [
+        {
+          "wavelength_nm": 102.6,
+          "relative_intensity": 0.9,
+          "band": "ultraviolet"
+        },
+        {
+          "wavelength_nm": 121.6,
+          "relative_intensity": 1.0,
+          "band": "ultraviolet"
+        },
+        {
+          "wavelength_nm": 410.2,
+          "relative_intensity": 0.55,
+          "band": "visible"
+        },
+        {
+          "wavelength_nm": 434.0,
+          "relative_intensity": 0.7,
+          "band": "visible"
+        },
+        {
+          "wavelength_nm": 486.1,
+          "relative_intensity": 0.85,
+          "band": "visible"
+        },
+        {
+          "wavelength_nm": 656.3,
+          "relative_intensity": 1.0,
+          "band": "visible"
+        },
+        {
+          "wavelength_nm": 1282.0,
+          "relative_intensity": 0.6,
+          "band": "infrared"
+        },
+        {
+          "wavelength_nm": 1875.0,
+          "relative_intensity": 0.5,
+          "band": "infrared"
+        }
+      ]
+    },
+    {
+      "symbol": "Na",
+      "display_name_key": "spectrum.element.sodium",
+      "lines": [
+        {
+          "wavelength_nm": 330.3,
+          "relative_intensity": 0.3,
+          "band": "ultraviolet"
+        },
+        {
+          "wavelength_nm": 498.3,
+          "relative_intensity": 0.25,
+          "band": "visible"
+        },
+        {
+          "wavelength_nm": 515.3,
+          "relative_intensity": 0.25,
+          "band": "visible"
+        },
+        {
+          "wavelength_nm": 568.8,
+          "relative_intensity": 0.4,
+          "band": "visible"
+        },
+        {
+          "wavelength_nm": 589.0,
+          "relative_intensity": 1.0,
+          "band": "visible"
+        },
+        {
+          "wavelength_nm": 589.6,
+          "relative_intensity": 0.95,
+          "band": "visible"
+        },
+        {
+          "wavelength_nm": 615.4,
+          "relative_intensity": 0.3,
+          "band": "visible"
+        }
+      ]
+    },
+    {
+      "symbol": "Hg",
+      "display_name_key": "spectrum.element.mercury",
+      "lines": [
+        {
+          "wavelength_nm": 253.7,
+          "relative_intensity": 0.5,
+          "band": "ultraviolet"
+        },
+        {
+          "wavelength_nm": 404.7,
+          "relative_intensity": 0.5,
+          "band": "visible"
+        },
+        {
+          "wavelength_nm": 435.8,
+          "relative_intensity": 0.75,
+          "band": "visible"
+        },
+        {
+          "wavelength_nm": 546.1,
+          "relative_intensity": 0.9,
+          "band": "visible"
+        },
+        {
+          "wavelength_nm": 577.0,
+          "relative_intensity": 0.7,
+          "band": "visible"
+        },
+        {
+          "wavelength_nm": 579.1,
+          "relative_intensity": 0.7,
+          "band": "visible"
+        }
+      ]
+    }
+  ]
+}

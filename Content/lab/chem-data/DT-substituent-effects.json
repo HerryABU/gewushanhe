@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "table_id": "DT-substituent-effects",
+  "source": "organic chemistry qualitative inductive/mesomeric effect strengths",
+  "inductive_decay_alpha": 0.5,
+  "color_map": {
+    "delta_negative_rgb": [
+      0.95,
+      0.2,
+      0.18
+    ],
+    "delta_positive_rgb": [
+      0.2,
+      0.45,
+      0.95
+    ],
+    "neutral_rgb": [
+      0.55,
+      0.57,
+      0.6
+    ],
+    "note": "delta-minus (electron-rich/withdrawing) = red; delta-plus (electron-poor/donating) = blue"
+  },
+  "groups": [
+    {
+      "group_id": "-NO2",
+      "kind": "withdrawing",
+      "strength": 1.6,
+      "label": "-I/-M"
+    },
+    {
+      "group_id": "-CN",
+      "kind": "withdrawing",
+      "strength": 1.3,
+      "label": "-I/-M"
+    },
+    {
+      "group_id": "-CHO",
+      "kind": "withdrawing",
+      "strength": 1.1,
+      "label": "-I/-M"
+    },
+    {
+      "group_id": "-COOH",
+      "kind": "withdrawing",
+      "strength": 1.2,
+      "label": "-I/-M"
+    },
+    {
+      "group_id": "-COOR",
+      "kind": "withdrawing",
+      "strength": 1.0,
+      "label": "-I/-M"
+    },
+    {
+      "group_id": "-COR",
+      "kind": "withdrawing",
+      "strength": 1.0,
+      "label": "-I/-M"
+    },
+    {
+      "group_id": "-F",
+      "kind": "withdrawing",
+      "strength": 1.0,
+      "label": "-I/+M"
+    },
+    {
+      "group_id": "-Cl",
+      "kind": "withdrawing",
+      "strength": 0.8,
+      "label": "-I/+M"
+    },
+    {
+      "group_id": "-Br",
+      "kind": "withdrawing",
+      "strength": 0.7,
+      "label": "-I/+M"
+    },
+    {
+      "group_id": "-OH",
+      "kind": "donating",
+      "strength": 0.7,
+      "label": "+M/-I"
+    },
+    {
+      "group_id": "-OR",
+      "kind": "donating",
+      "strength": 0.8,
+      "label": "+M/-I"
+    },
+    {
+      "group_id": "-NH2",
+      "kind": "donating",
+      "strength": 1.0,
+      "label": "+M/-I"
+    },
+    {
+      "group_id": "-NHR",
+      "kind": "donating",
+      "strength": 1.0,
+      "label": "+M/-I"
+    },
+    {
+      "group_id": "-CH3",
+      "kind": "donating",
+      "strength": 0.3,
+      "label": "+I"
+    },
+    {
+      "group_id": "-C2H5",
+      "kind": "donating",
+      "strength": 0.35,
+      "label": "+I"
+    },
+    {
+      "group_id": "-H",
+      "kind": "neutral",
+      "strength": 0.0,
+      "label": "ref"
+    }
+  ]
+}

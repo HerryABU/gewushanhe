@@ -36,6 +36,9 @@
 | `GwsAtomSpectraSolver` | `Source/gewushanhe/public/lab/gwsatomspectrasolver.h` | Rydberg/Bohr、电子排布构造原理（CHEM-ATOM/SPECTRA） | 本项目原创，AGPL-3.0-or-later | `docs/lab-experiment-modules.md` |
 | `GwsOrbitalSolver` | `Source/gewushanhe/public/lab/gwsorbitalsolver.h` | 节点计数、实球谐采样、杂化角（CHEM-ORBITAL） | 本项目原创，AGPL-3.0-or-later | `docs/lab-experiment-modules.md` |
 | `GwsChemistryAdvanced` | `Source/gewushanhe/public/lab/gwschemistryadvanced.h` | Arrhenius、Gibbs/平衡、pH、Nernst、法拉第电解（CHEM-RATE/ENERGY/SOLN） | 本项目原创，AGPL-3.0-or-later | `docs/lab-experiment-modules.md` |
+| `GwsOrbitalSampler` | `Source/gewushanhe/public/lab/gwsorbitalsampler.h` | 确定性 \|ψ\|² 电子云打点（径向 CDF + 角向接受拒绝）、轨道元数据（CHEM-ORBITAL） | 本项目原创，AGPL-3.0-or-later | `docs/lab-experiment-modules.md` §6.1 |
+| `GwsSpectrumSolver` | `Source/gewushanhe/public/lab/gwsspectrumsolver.h` | 波长→RGB、氢/钠/汞谱线指纹、光谱屏映射（CHEM-SPECTRA） | 本项目原创，AGPL-3.0-or-later | `docs/lab-experiment-modules.md` §6.2 |
+| `GwsElectronicEffect` | `Source/gewushanhe/public/lab/gwselectroneffect.h` | Pauling 电负性、键极性、诱导衰减、+I/−I/+M/−M 基团、δ± 配色（CHEM-BOND） | 本项目原创，AGPL-3.0-or-later | `docs/lab-experiment-modules.md` §7 |
 
 ## 顶层 API 约定
 
