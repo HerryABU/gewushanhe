@@ -82,3 +82,6 @@ SourceAssets/Textures/Planets/*.jpg
 # ---------- 导入脚本生成的行星贴图/材质 ----------
 Content/models/textures/T-*-albedo.uasset
 Content/models/materials/M-astro-*-textured.uasset
+
+# ---------- dir/listing 命令误输出到项目根目录的临时清单（如 333.txt） ----------
+/[0-9]*.txt
