@@ -30,6 +30,32 @@ EnableStrict(true);               // 进程启动时开启：numeric 幂/开方�
 本补丁的格物山禾新增/修改代码为 **AGPL-3.0-or-later**；上游 GiNaC/CLN 是 GPL-2.0-or-later，
 可经 GPLv3 §13 / AGPLv3 §13 合并为 AGPL 作品。完整依据、版权声明与保留要求见 `NOTICE.md`。
 
+## 多组准确性验证（47 项，全过）
+
+`probes/validation.cpp` 只通过顶层 API 调用，期望值来自手算/已知常数位，**不用库自身结果当期望**。
+原始输出保存在 `probes/validation-results.txt`。七组：
+
+| 组 | 内容 | 例子 |
+|---|---|---|
+| A | 根式规范化与恒等式 | `√8=2√2`、`∛2·∛4=2`、`(√2+√3)²=5+2√6`、`(1/3)·3=1` |
+| B | 根式/n 次根判号 | `√2−7/5>0`、`∛2−126/100<0`、`(1+√2)^(1/3)−4/3>0` |
+| C | π/e 判号 | `22/7−π>0`、`π²−10<0`、`e²−8<0`、`π+e−6<0` |
+| D | 32 位常数精度 | `π` 与 `3.1415926535897932384626433832795/…`、`e` 与 `2.718281828459045235360287471352/…` 的大小 |
+| E | i 与复数幂 | `i⁴=1`、`(1+i)/(1−i)=i`、`exp(iπ)+1=0`、`i^i=exp(−π/2)`、`i^i−1/5>0` |
+| F | 失败要响 | 符号 `x`：`known=false`；严格模式下 `sqrt(numeric)`/`pow(I,I)` 抛错；顶层 `PowI` 仍精确 |
+| G | 输出形式 | 打印精确式 + `evalf` 对照：`2^(1/3)`、`exp(-1/2*Pi)`、`22/7-Pi` 等 |
+
+复现：
+
+```bash
+g++ -std=c++17 -O0 probes/validation.cpp -I . -I <prefix>/include \
+    <prefix>/lib/libginac.a <prefix>/lib/libcln.a -lgmp -o validation.exe
+./validation.exe        # 退出码 0 = 全过；末尾打印 PASS/FAIL 计数
+```
+
+⚠️ 高精度输入必须用 **`p/q` 形式的字符串**：`numeric("3.14159...")` 在 GiNaC 里是 `cl_F` 浮点
+（`is_rational()==false`），判号层会明确返回 `known=false`；`numeric("31415.../10000...")` 才是精确有理数。
+
 ## 原版实测暴露的问题
 
 用 MSYS2 `ucrt64` 的 gcc + GMP 6 + CLN 1.3.7 + GiNaC 1.8.10 全静态真编，探针 `tools/symoracle/`：
