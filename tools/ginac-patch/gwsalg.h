@@ -1,5 +1,9 @@
 /** @file gwsalg.h
  *
+ *  许可证：格物山禾新增/修改部分采用 AGPL-3.0-or-later。
+ *  派生自 GiNaC 1.8.10（Copyright (C) 1999-2026 Johannes Gutenberg University
+ *  Mainz, Germany，GPL-2.0-or-later）；上游声明见 NOTICE.md，请勿删除。
+ *
  *  GiNaC 补丁：精确实代数数判号层（gws = 格物山禾）。
  *
  *  背景：GiNaC 的 numeric 只装 CLN 的有理数/复数有理数（cl_N = 复有理数），
@@ -21,15 +25,51 @@
 #ifndef GINAC_GWSALG_H
 #define GINAC_GWSALG_H
 
+#if __has_include(<ginac/basic.h>)
+#include <ginac/basic.h>
+#else
 #include "basic.h"
+#endif
+#if __has_include(<ginac/ex.h>)
+#include <ginac/ex.h>
+#else
 #include "ex.h"
+#endif
+#if __has_include(<ginac/numeric.h>)
+#include <ginac/numeric.h>
+#else
 #include "numeric.h"
+#endif
+#if __has_include(<ginac/add.h>)
+#include <ginac/add.h>
+#else
 #include "add.h"
+#endif
+#if __has_include(<ginac/mul.h>)
+#include <ginac/mul.h>
+#else
 #include "mul.h"
+#endif
+#if __has_include(<ginac/power.h>)
+#include <ginac/power.h>
+#else
 #include "power.h"
+#endif
+#if __has_include(<ginac/operators.h>)
+#include <ginac/operators.h>
+#else
 #include "operators.h"
+#endif
+#if __has_include(<ginac/constant.h>)
+#include <ginac/constant.h>
+#else
 #include "constant.h"
+#endif
+#if __has_include(<ginac/function.h>)
+#include <ginac/function.h>
+#else
 #include "function.h"
+#endif
 
 #include <cln/integer.h>
 #include <cln/rational.h>

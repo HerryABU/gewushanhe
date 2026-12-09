@@ -4,6 +4,32 @@
 
 补丁不进游戏包。引擎内仍用 `GwsSym`（`Source/gewushanhe/public/gwssymbolicmath.h`）。
 
+## 顶层 API（其他源文件从这里调用）
+
+**只 include `gwssymbolicapi.h`，不要 include 内部实现 `gwsalg.h`。**
+
+```cpp
+#include "gwssymbolicapi.h"       // tools/ginac-patch/
+using namespace GwsGiNaC;
+using GiNaC::numeric;
+
+int s; bool known = TrySign(Sqrt(ex(2)) - numeric(7,5), s);   // s=1, known=true
+ex z = PowI(IUnit());             // exp(-1/2*Pi)，不是浮点
+bool ok = IsZero(Sqrt(ex(8)) - 2*Sqrt(ex(2)));               // true
+EnableStrict(true);               // 进程启动时开启：numeric 幂/开方不再静默浮点
+```
+
+提供的顶层函数：`Pi()`、`IUnit()`、`E()`、`Sign/TrySign`、`Compare`、`IsZero/IsPositive/IsNegative`、
+`Sqrt`、`Pow`、`PowI`、`EnableStrict`。全部有 `known` 三态或布尔出口，判不出来不会猜。
+可运行示例：`probes/top-level-api.cpp`；登记表：`docs/top-level-libraries.md`。
+
+编译需加 `-I tools/ginac-patch -I <prefix>/include`（`gwsalg.h` 会自动适配源码树内与安装后的头文件布局）。
+
+## 许可证
+
+本补丁的格物山禾新增/修改代码为 **AGPL-3.0-or-later**；上游 GiNaC/CLN 是 GPL-2.0-or-later，
+可经 GPLv3 §13 / AGPLv3 §13 合并为 AGPL 作品。完整依据、版权声明与保留要求见 `NOTICE.md`。
+
 ## 原版实测暴露的问题
 
 用 MSYS2 `ucrt64` 的 gcc + GMP 6 + CLN 1.3.7 + GiNaC 1.8.10 全静态真编，探针 `tools/symoracle/`：
