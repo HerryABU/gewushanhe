@@ -1,0 +1,346 @@
+{
+  "schema_version": 1,
+  "table_id": "DT-apparatus-catalog",
+  "source": "7.A.5 instrument list; representative real model nameplates",
+  "terminal_color_code": {
+    "positive": "red",
+    "negative": "black",
+    "earth": "yellow-green"
+  },
+  "fields": {
+    "range_steps": "selectable measurement ranges",
+    "accuracy_class": "instrument accuracy"
+  },
+  "apparatus": [
+    {
+      "apparatus_id": "oscilloscope",
+      "display_name_zh": "示波器",
+      "model": "DSO-1000",
+      "range_steps": [
+        "2mV-10V/div"
+      ],
+      "accuracy_class": "±3%",
+      "ports": [
+        "CH1(red)",
+        "CH2(black)",
+        "GND(green-yellow)"
+      ],
+      "note": "4 位显示 1GSa/s",
+      "mesh": "/Game/models/lab/instruments/SM-inst-oscilloscope"
+    },
+    {
+      "apparatus_id": "multimeter-digital",
+      "display_name_zh": "数字万用表",
+      "model": "DT-830",
+      "range_steps": [
+        "200mV",
+        "2V",
+        "20V",
+        "200V"
+      ],
+      "accuracy_class": "±0.5%+2字",
+      "ports": [
+        "COM(black)",
+        "VΩ(red)"
+      ],
+      "note": "3½ 位",
+      "mesh": "/Game/models/lab/instruments/SM-inst-multimeter-digital"
+    },
+    {
+      "apparatus_id": "multimeter-analog",
+      "display_name_zh": "指针万用表",
+      "model": "MF-47",
+      "range_steps": [
+        "2.5V",
+        "10V",
+        "50V"
+      ],
+      "accuracy_class": "±2.5%",
+      "ports": [
+        "COM(black)",
+        "+(red)"
+      ],
+      "note": "阻尼回零",
+      "mesh": "/Game/models/lab/instruments/SM-inst-multimeter-analog"
+    },
+    {
+      "apparatus_id": "dc-power-supply",
+      "display_name_zh": "直流电源",
+      "model": "JPS-3005D",
+      "range_steps": [
+        "0-30V",
+        "0-5A"
+      ],
+      "accuracy_class": "±1%",
+      "ports": [
+        "+(red)",
+        "-(black)",
+        "GND(green-yellow)"
+      ],
+      "note": "内阻 r 可调；过载限流",
+      "mesh": "/Game/models/lab/instruments/SM-inst-dc-power-supply"
+    },
+    {
+      "apparatus_id": "signal-generator",
+      "display_name_zh": "函数信号发生器",
+      "model": "SG-1005",
+      "range_steps": [
+        "0.1Hz-5MHz"
+      ],
+      "accuracy_class": "±2%",
+      "ports": [
+        "OUT(red)",
+        "GND(black)"
+      ],
+      "note": "正弦/方波/三角",
+      "mesh": "/Game/models/lab/instruments/SM-inst-signal-generator"
+    },
+    {
+      "apparatus_id": "ammeter",
+      "display_name_zh": "电流表",
+      "model": "C31-A",
+      "range_steps": [
+        "0.5A",
+        "1A",
+        "5A"
+      ],
+      "accuracy_class": "±0.5%",
+      "ports": [
+        "+(red)",
+        "-(black)"
+      ],
+      "note": "指针式",
+      "mesh": "/Game/models/lab/instruments/SM-inst-ammeter"
+    },
+    {
+      "apparatus_id": "voltmeter",
+      "display_name_zh": "电压表",
+      "model": "C31-V",
+      "range_steps": [
+        "3V",
+        "15V",
+        "30V"
+      ],
+      "accuracy_class": "±0.5%",
+      "ports": [
+        "+(red)",
+        "-(black)"
+      ],
+      "note": "指针式",
+      "mesh": "/Game/models/lab/instruments/SM-inst-voltmeter"
+    },
+    {
+      "apparatus_id": "resistance-box",
+      "display_name_zh": "电阻箱",
+      "model": "ZX-21",
+      "range_steps": [
+        "0-9999Ω"
+      ],
+      "accuracy_class": "±0.1%",
+      "ports": [
+        "A(red)",
+        "B(black)"
+      ],
+      "note": " decade 旋钮",
+      "mesh": "/Game/models/lab/instruments/SM-inst-resistance-box"
+    },
+    {
+      "apparatus_id": "slider-rheostat",
+      "display_name_zh": "滑动变阻器",
+      "model": "LX-10",
+      "range_steps": [
+        "0-100Ω"
+      ],
+      "accuracy_class": "±5%",
+      "ports": [
+        "A(red)",
+        "B(black)"
+      ],
+      "note": "滑片位置 0..1",
+      "mesh": "/Game/models/lab/instruments/SM-inst-slider-rheostat"
+    },
+    {
+      "apparatus_id": "capacitor-box",
+      "display_name_zh": "可调电容箱",
+      "model": "RX-01",
+      "range_steps": [
+        "1nF-1μF"
+      ],
+      "accuracy_class": "±2%",
+      "ports": [
+        "A(red)",
+        "B(black)"
+      ],
+      "note": "",
+      "mesh": "/Game/models/lab/instruments/SM-inst-capacitor-box"
+    },
+    {
+      "apparatus_id": "spectrometer",
+      "display_name_zh": "分光计",
+      "model": "WYG-1",
+      "range_steps": [
+        "波长 200-1000nm"
+      ],
+      "accuracy_class": "±0.1nm",
+      "ports": [
+        "—"
+      ],
+      "note": "含棱镜/光栅",
+      "mesh": "/Game/models/lab/instruments/SM-inst-spectrometer"
+    },
+    {
+      "apparatus_id": "optical-bench",
+      "display_name_zh": "光具座",
+      "model": "JG-1",
+      "range_steps": [
+        "长度 600mm"
+      ],
+      "accuracy_class": "±1mm",
+      "ports": [
+        "—"
+      ],
+      "note": "",
+      "mesh": "/Game/models/lab/instruments/SM-inst-optical-bench"
+    },
+    {
+      "apparatus_id": "stopwatch",
+      "display_name_zh": "秒表",
+      "model": "JS-307",
+      "range_steps": [
+        "0-30min"
+      ],
+      "accuracy_class": "±0.01s",
+      "ports": [
+        "—"
+      ],
+      "note": "",
+      "mesh": "/Game/models/lab/instruments/SM-inst-stopwatch"
+    },
+    {
+      "apparatus_id": "spring-scale",
+      "display_name_zh": "弹簧测力计",
+      "model": "J2104",
+      "range_steps": [
+        "0-5N"
+      ],
+      "accuracy_class": "±1%",
+      "ports": [
+        "—"
+      ],
+      "note": "",
+      "mesh": "/Game/models/lab/instruments/SM-inst-spring-scale"
+    },
+    {
+      "apparatus_id": "thermometer",
+      "display_name_zh": "温度计",
+      "model": "WG-1",
+      "range_steps": [
+        "-20-110°C"
+      ],
+      "accuracy_class": "±0.5°C",
+      "ports": [
+        "—"
+      ],
+      "note": "",
+      "mesh": "/Game/models/lab/instruments/SM-inst-thermometer"
+    },
+    {
+      "apparatus_id": "ph-meter",
+      "display_name_zh": "pH 计",
+      "model": "PHS-25",
+      "range_steps": [
+        "0-14pH"
+      ],
+      "accuracy_class": "±0.05pH",
+      "ports": [
+        "电极"
+      ],
+      "note": "",
+      "mesh": "/Game/models/lab/instruments/SM-inst-ph-meter"
+    },
+    {
+      "apparatus_id": "burette",
+      "display_name_zh": "滴定管",
+      "model": "A级 50mL",
+      "range_steps": [
+        "0-50mL"
+      ],
+      "accuracy_class": "±0.05mL",
+      "ports": [
+        "—"
+      ],
+      "note": "A 级",
+      "mesh": "/Game/models/lab/instruments/SM-inst-burette"
+    },
+    {
+      "apparatus_id": "pipette",
+      "display_name_zh": "移液管",
+      "model": "A级 25mL",
+      "range_steps": [
+        "25mL"
+      ],
+      "accuracy_class": "±0.03mL",
+      "ports": [
+        "—"
+      ],
+      "note": "A 级",
+      "mesh": "/Game/models/lab/instruments/SM-inst-pipette"
+    },
+    {
+      "apparatus_id": "graduated-cylinder",
+      "display_name_zh": "量筒",
+      "model": "A级 100mL",
+      "range_steps": [
+        "0-100mL"
+      ],
+      "accuracy_class": "±0.5mL",
+      "ports": [
+        "—"
+      ],
+      "note": "",
+      "mesh": "/Game/models/lab/instruments/SM-inst-graduated-cylinder"
+    },
+    {
+      "apparatus_id": "beaker",
+      "display_name_zh": "烧杯",
+      "model": "GG-17 250mL",
+      "range_steps": [
+        "250mL"
+      ],
+      "accuracy_class": "—",
+      "ports": [
+        "—"
+      ],
+      "note": "硼硅玻璃",
+      "mesh": "/Game/models/lab/instruments/SM-lab-beaker"
+    },
+    {
+      "apparatus_id": "flask",
+      "display_name_zh": "烧瓶",
+      "model": "GG-17 250mL",
+      "range_steps": [
+        "250mL"
+      ],
+      "accuracy_class": "—",
+      "ports": [
+        "—"
+      ],
+      "note": "",
+      "mesh": "/Game/models/lab/instruments/SM-lab-flask"
+    },
+    {
+      "apparatus_id": "test-tube",
+      "display_name_zh": "试管",
+      "model": "GG-17",
+      "range_steps": [
+        "18×180mm"
+      ],
+      "accuracy_class": "—",
+      "ports": [
+        "—"
+      ],
+      "note": "",
+      "mesh": "/Game/models/lab/instruments/SM-lab-test-tube"
+    }
+  ]
+}

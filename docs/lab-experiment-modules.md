@@ -149,3 +149,32 @@
 芳香环**闭合键**也须标为芳香键，否则闭合处碳会多补 1 氢（苯 H=7）。已在解析器修正。
 
 **修改清单**：仅新增模块与数据；既有求解器未修改；未引入第三方库。本轮按要求未做渲染/编译测试。
+
+## 9. 实验页面场景与素材（用户追加，2026-12-09）
+
+针对 `docs/requirements-audit.md` 标出的 P0 缺口「实验器材交互闭环」，补齐数据层与素材生成脚本：
+
+### 9.1 器材铭牌与接线（7.A.5 / 7.A.6 / 12.6.2）
+- `DT-apparatus-catalog.json`：22 种器材的型号、量程档位、精度等级、端子颜色规范（红正/黑负/黄绿地线）、
+  对应 StaticMesh 路径；覆盖示波器、数字/指针万用表、直流电源、信号发生器、电流表/电压表、电阻箱、
+  滑动变阻器、分光计、光具座、滴定管/移液管/量筒、pH 计等。
+- `DT-wiring-config.json`：4 组接线配置（欧姆定律/并联电压/法拉第感应/电源内阻），
+  每个端子为 `FPortConnection{PortId, WireId, Polarity}`，反接按真实后果提示。
+- C++ 新增 `FGwsInstrumentPort` / `FGwsPortConnection` / `FGwsApparatusNameplate` 结构
+  （`gwslabtypes.h`），`GwsInstrument::ValidateConnection` / `ParseRangeStep`（`gwsinstrument.h`）。
+
+### 9.2 实验场景与测量判定（7.A.1 / 7.A.8）
+- `DT-exp-scenes.json`：16 个实验的场景配置——器材摆放清单、初始状态（如 E=5V/r=1Ω/R=9Ω）、
+  交互步骤（放置→调节→读数）、相机预设、重置策略。
+- `DT-measurement-profiles.json`：8 个实验的数据表列定义、拟合类型（linear/inverse/exponential/power）、
+  期望公式、容差、R²/残差显示开关——实验判定依据测量数据与容差，不依据美术预设。
+
+### 9.3 三维器材素材生成脚本
+`tools/scripts/gen-lab-instruments.py` 扩展：在原有 12 个几何体基础上，新增约 40 个器材 StaticMesh 的生成函数：
+电气（示波器机身/屏幕/旋钮、万用表、电源、信号发生器、端子红/黑/黄绿）、
+光学（光具座、凸/凹透镜、棱镜、双缝、光屏、分光计、光源）、
+力学热学（秒表、测力计、天平盘、温度计、加热板、酒精灯）、
+化学（滴定管、移液管、量筒、锥形瓶、pH 计、坩埚、试管架、试剂瓶）。
+命名前缀 `SM-inst-*`，全部 ASCII；本轮**只写脚本代码，未执行 UE 渲染生成**（按任务要求）。
+
+**修改清单**：仅新增数据资产与脚本，既有求解器未改；未引入第三方库。

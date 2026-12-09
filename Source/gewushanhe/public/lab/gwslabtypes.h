@@ -100,6 +100,50 @@ struct FGwsCircuitElement
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) double SliderFraction = 1.0;
 };
 
+/** 12.6.2: a physical binding post on an instrument; colors follow international code. */
+UENUM(BlueprintType)
+enum class EGwsTerminalColor : uint8
+{
+	Red,            // positive
+	Black,          // negative / common
+	YellowGreen     // earth
+};
+
+/** 12.6.2: one real terminal that a wire can attach to. */
+USTRUCT(BlueprintType)
+struct FGwsInstrumentPort
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) FString PortId;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) EGwsTerminalColor Color = EGwsTerminalColor::Black;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bIsEarth = false;
+};
+
+/** 12.6.2: a wire connecting two real terminals; reversed polarity has real consequences. */
+USTRUCT(BlueprintType)
+struct FGwsPortConnection
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) FString PortId;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) FString WireId;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 Polarity = 1;   // +1 normal, -1 reversed
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bConnected = false;
+};
+
+/** 7.A.5: instrument nameplate data (shown on the 3D model / UI). */
+USTRUCT(BlueprintType)
+struct FGwsApparatusNameplate
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) FString Model;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FString> RangeSteps;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) FString AccuracyClass;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FGwsInstrumentPort> Ports;
+};
+
 /** Solved branch currents keyed by element Id (same order as input elements). */
 USTRUCT(BlueprintType)
 struct FGwsCircuitSolution

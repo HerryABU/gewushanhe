@@ -1,0 +1,260 @@
+{
+  "schema_version": 1,
+  "table_id": "DT-exp-scenes",
+  "source": "requirement 7.A.1 experiment definition data assets",
+  "note": "scene layout / apparatus placement / interaction steps per experiment",
+  "scenes": [
+    {
+      "experiment_id": "EXP-phy-sound-standing-wave",
+      "apparatus_ids": [
+        "signal-generator",
+        "speaker",
+        "tube",
+        "microphone"
+      ],
+      "initial_state_zh": "管长 L=0.5m，信号频率可调",
+      "interaction_steps_zh": [
+        "放置共振管",
+        "调节信号频率",
+        "记录共振峰"
+      ],
+      "camera_preset": "lab-bench-front",
+      "reset_on_start": true
+    },
+    {
+      "experiment_id": "EXP-phy-optics-snell",
+      "apparatus_ids": [
+        "light-source",
+        "spectrometer",
+        "optical-bench",
+        "prism"
+      ],
+      "initial_state_zh": "半圆玻璃砖 n=1.5，激光入射",
+      "interaction_steps_zh": [
+        "摆放光具座",
+        "调入射角",
+        "读折射角"
+      ],
+      "camera_preset": "lab-bench-front",
+      "reset_on_start": true
+    },
+    {
+      "experiment_id": "EXP-phy-optics-double-slit",
+      "apparatus_ids": [
+        "light-source",
+        "double-slit",
+        "screen",
+        "optical-bench"
+      ],
+      "initial_state_zh": "λ=650nm，缝距 d=0.2mm",
+      "interaction_steps_zh": [
+        "组装光路",
+        "观察条纹",
+        "测条纹间距"
+      ],
+      "camera_preset": "lab-bench-front",
+      "reset_on_start": true
+    },
+    {
+      "experiment_id": "EXP-phy-circuit-ohm",
+      "apparatus_ids": [
+        "dc-power-supply",
+        "resistance-box",
+        "ammeter",
+        "voltmeter",
+        "wire"
+      ],
+      "initial_state_zh": "E=5V, r=1Ω, R=9Ω",
+      "interaction_steps_zh": [
+        "按接线图连接",
+        "选量程",
+        "读数记录"
+      ],
+      "camera_preset": "lab-bench-front",
+      "reset_on_start": true
+    },
+    {
+      "experiment_id": "EXP-phy-field-faraday",
+      "apparatus_ids": [
+        "signal-generator",
+        "oscilloscope",
+        "field-plate",
+        "wire"
+      ],
+      "initial_state_zh": "线圈匝数 N=100，磁通可变",
+      "interaction_steps_zh": [
+        "连接线圈与示波器",
+        "改变磁通",
+        "读感应电动势"
+      ],
+      "camera_preset": "lab-bench-front",
+      "reset_on_start": true
+    },
+    {
+      "experiment_id": "EXP-phy-mech-pendulum",
+      "apparatus_ids": [
+        "stopwatch",
+        "balance-pan",
+        "ruler"
+      ],
+      "initial_state_zh": "摆长 L=1.0m，g 可调",
+      "interaction_steps_zh": [
+        "悬挂摆锤",
+        "释放计时",
+        "算周期"
+      ],
+      "camera_preset": "lab-bench-front",
+      "reset_on_start": true
+    },
+    {
+      "experiment_id": "EXP-phy-thermo-carnot",
+      "apparatus_ids": [
+        "thermometer",
+        "heater-plate",
+        "beaker"
+      ],
+      "initial_state_zh": "Th=373K, Tc=273K",
+      "interaction_steps_zh": [
+        "加热高温热源",
+        "记录温度",
+        "算效率"
+      ],
+      "camera_preset": "lab-bench-front",
+      "reset_on_start": true
+    },
+    {
+      "experiment_id": "EXP-phy-rel-time-dilation",
+      "apparatus_ids": [
+        "oscilloscope"
+      ],
+      "initial_state_zh": "演示级：v=0.8c",
+      "interaction_steps_zh": [
+        "设定速度",
+        "读 γ",
+        "对照公式"
+      ],
+      "camera_preset": "lab-bench-front",
+      "reset_on_start": true
+    },
+    {
+      "experiment_id": "EXP-chem-atom-config",
+      "apparatus_ids": [
+        "periodic-table-panel"
+      ],
+      "initial_state_zh": "Z=1..36",
+      "interaction_steps_zh": [
+        "选元素",
+        "填充轨道",
+        "校验排布"
+      ],
+      "camera_preset": "lab-bench-front",
+      "reset_on_start": true
+    },
+    {
+      "experiment_id": "EXP-chem-spectra-balmer",
+      "apparatus_ids": [
+        "spectrometer",
+        "light-source"
+      ],
+      "initial_state_zh": "氢放电管，巴耳末系",
+      "interaction_steps_zh": [
+        "通电激发",
+        "分光",
+        "读谱线波长"
+      ],
+      "camera_preset": "lab-bench-front",
+      "reset_on_start": true
+    },
+    {
+      "experiment_id": "EXP-chem-orbital-nodes",
+      "apparatus_ids": [
+        "orbital-viewer"
+      ],
+      "initial_state_zh": "n≤3 轨道",
+      "interaction_steps_zh": [
+        "选轨道",
+        "数节点",
+        "对照 n-l-1 与 l"
+      ],
+      "camera_preset": "lab-bench-front",
+      "reset_on_start": true
+    },
+    {
+      "experiment_id": "EXP-chem-bond-vsepr",
+      "apparatus_ids": [
+        "molecule-kit"
+      ],
+      "initial_state_zh": "CH4/NH3/H2O",
+      "interaction_steps_zh": [
+        "选分子",
+        "搭模型",
+        "量键角"
+      ],
+      "camera_preset": "lab-bench-front",
+      "reset_on_start": true
+    },
+    {
+      "experiment_id": "EXP-chem-react-balance",
+      "apparatus_ids": [
+        "burette",
+        "flask",
+        "ph-meter"
+      ],
+      "initial_state_zh": "HCl+NaOH 滴定",
+      "interaction_steps_zh": [
+        "装滴定管",
+        "滴定",
+        "判终点"
+      ],
+      "camera_preset": "lab-bench-front",
+      "reset_on_start": true
+    },
+    {
+      "experiment_id": "EXP-chem-rate-arrhenius",
+      "apparatus_ids": [
+        "thermometer",
+        "stopwatch",
+        "beaker"
+      ],
+      "initial_state_zh": "Na2S2O3+HCl，T 可变",
+      "interaction_steps_zh": [
+        "控温",
+        "计时",
+        "记录速率"
+      ],
+      "camera_preset": "lab-bench-front",
+      "reset_on_start": true
+    },
+    {
+      "experiment_id": "EXP-chem-energy-gibbs",
+      "apparatus_ids": [
+        "calorimeter",
+        "thermometer"
+      ],
+      "initial_state_zh": "吸热/放热反应",
+      "interaction_steps_zh": [
+        "量热",
+        "读 ΔT",
+        "判焓变符号"
+      ],
+      "camera_preset": "lab-bench-front",
+      "reset_on_start": true
+    },
+    {
+      "experiment_id": "EXP-chem-soln-nernst",
+      "apparatus_ids": [
+        "voltmeter",
+        "beaker",
+        "wire"
+      ],
+      "initial_state_zh": "Zn-Cu 原电池",
+      "interaction_steps_zh": [
+        "搭半电池",
+        "测电动势",
+        "对照 Nernst"
+      ],
+      "camera_preset": "lab-bench-front",
+      "reset_on_start": true
+    }
+  ]
+}

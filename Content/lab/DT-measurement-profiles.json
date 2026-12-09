@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "table_id": "DT-measurement-profiles",
+  "source": "requirement 7.A.8 measurement/record/judgement",
+  "fit_types": [
+    "linear",
+    "inverse",
+    "exponential",
+    "power"
+  ],
+  "fields": {
+    "x_column": "independent variable",
+    "y_column": "dependent variable"
+  },
+  "profiles": [
+    {
+      "experiment_id": "EXP-phy-circuit-ohm",
+      "x_column": "U(V)",
+      "y_column": "I(A)",
+      "fit_type": "linear",
+      "expected_formula": "U=I*R",
+      "tolerance": 0.01,
+      "error_analysis": "R² + 残差",
+      "show_r_squared": true,
+      "show_residuals": true
+    },
+    {
+      "experiment_id": "EXP-phy-mech-pendulum",
+      "x_column": "L(m)",
+      "y_column": "T(s)",
+      "fit_type": "power",
+      "expected_formula": "T=2π√(L/g)",
+      "tolerance": 0.02,
+      "error_analysis": "R² + 残差",
+      "show_r_squared": true,
+      "show_residuals": true
+    },
+    {
+      "experiment_id": "EXP-phy-optics-double-slit",
+      "x_column": "d(mm)",
+      "y_column": "Δy(mm)",
+      "fit_type": "inverse",
+      "expected_formula": "Δy=λL/d",
+      "tolerance": 0.02,
+      "error_analysis": "R²",
+      "show_r_squared": true,
+      "show_residuals": false
+    },
+    {
+      "experiment_id": "EXP-phy-sound-standing-wave",
+      "x_column": "L(m)",
+      "y_column": "f(Hz)",
+      "fit_type": "inverse",
+      "expected_formula": "f=v/(2L)",
+      "tolerance": 0.02,
+      "error_analysis": "R²",
+      "show_r_squared": true,
+      "show_residuals": false
+    },
+    {
+      "experiment_id": "EXP-phy-thermo-carnot",
+      "x_column": "Tc(K)",
+      "y_column": "eta",
+      "fit_type": "linear",
+      "expected_formula": "eta=1-Tc/Th",
+      "tolerance": 0.02,
+      "error_analysis": "残差",
+      "show_r_squared": true,
+      "show_residuals": true
+    },
+    {
+      "experiment_id": "EXP-chem-rate-arrhenius",
+      "x_column": "1/T(K^-1)",
+      "y_column": "ln(k)",
+      "fit_type": "linear",
+      "expected_formula": "ln(k)=lnA-Ea/RT",
+      "tolerance": 0.05,
+      "error_analysis": "R²",
+      "show_r_squared": true,
+      "show_residuals": false
+    },
+    {
+      "experiment_id": "EXP-chem-spectra-balmer",
+      "x_column": "n",
+      "y_column": "λ(nm)",
+      "fit_type": "power",
+      "expected_formula": "Rydberg",
+      "tolerance": 0.001,
+      "error_analysis": "误差条",
+      "show_r_squared": true,
+      "show_residuals": false
+    },
+    {
+      "experiment_id": "EXP-chem-soln-nernst",
+      "x_column": "log10(Q)",
+      "y_column": "E(V)",
+      "fit_type": "linear",
+      "expected_formula": "Nernst",
+      "tolerance": 0.05,
+      "error_analysis": "R²",
+      "show_r_squared": true,
+      "show_residuals": false
+    }
+  ]
+}

@@ -31,4 +31,11 @@ namespace GwsInstrument
 
 	/** 仪表类型：用于 UI 选择指针式或数字式。 */
 	enum class EGwsInstrumentKind : uint8 { AnalogNeedle, Digital };
+
+	/** 12.6.2: 校验接线是否只连到真实端子；反接（Polarity<0）返回 false 供 UI 提示。 */
+	GEWUSHANHE_API bool ValidateConnection(const FGwsPortConnection& Connection,
+		const TArray<FGwsInstrumentPort>& AvailablePorts);
+
+	/** 由铭牌档位字符串（如 "20V" / "0.5A"）解析量程上限，失败返回 0。 */
+	GEWUSHANHE_API double ParseRangeStep(const FString& RangeStep);
 }

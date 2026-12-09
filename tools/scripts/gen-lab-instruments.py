@@ -97,11 +97,21 @@ def wedge(name, run, rise, thickness, sink):
     return make_asset(mesh, ASSET_DIR + "/" + name, sink)
 
 
+def named_panel(name, dims, sink):
+    """Instrument faceplate / nameplate slab (material binding done in level)."""
+    return box(name, dims, sink)
+
+
+def terminal(name, radius, height, sink):
+    """Binding post (red/black/green-yellow color assigned per spec in level)."""
+    return cylinder(name, radius, height, sink, sides=16)
+
+
 def main():
     sink = []
     unreal.EditorAssetLibrary.make_directory(ASSET_DIR)
 
-    # Physics apparatus
+    # ---- Physics apparatus (existing PoC) ----
     box("SM-lab-base-plate", (200.0, 200.0, 8.0), sink)
     wedge("SM-lab-incline", 300.0, 120.0, 160.0, sink)
     box("SM-lab-field-plate", (180.0, 180.0, 6.0), sink)   # capacitor plate
@@ -110,11 +120,64 @@ def main():
     box("SM-lab-slider", (40.0, 30.0, 18.0), sink)        # rheostat slider
     box("SM-lab-resistor-box", (120.0, 80.0, 40.0), sink) # resistor box (existing PoC)
 
-    # Chemistry apparatus
+    # ---- Electrical instruments (7.A.5 list) ----
+    # Oscilloscope: body + screen + knobs + three binding posts
+    box("SM-inst-oscilloscope-body", (300.0, 180.0, 120.0), sink)
+    box("SM-inst-oscilloscope-screen", (200.0, 140.0, 4.0), sink)
+    cylinder("SM-inst-oscilloscope-knob", 14.0, 16.0, sink, sides=20)
+    terminal("SM-inst-terminal-red", 7.0, 18.0, sink)      # positive
+    terminal("SM-inst-terminal-black", 7.0, 18.0, sink)    # negative/common
+    terminal("SM-inst-terminal-green", 7.0, 18.0, sink)    # earth (yellow-green)
+    # Multimeter (digital)
+    box("SM-inst-multimeter-body", (90.0, 160.0, 40.0), sink)
+    named_panel("SM-inst-multimeter-display", (70.0, 32.0, 3.0), sink)
+    cylinder("SM-inst-multimeter-dial", 24.0, 10.0, sink, sides=24)
+    # DC power supply with internal resistance controls
+    box("SM-inst-power-supply-body", (260.0, 160.0, 110.0), sink)
+    named_panel("SM-inst-power-supply-panel", (220.0, 90.0, 3.0), sink)
+    # Function generator
+    box("SM-inst-signal-generator-body", (280.0, 140.0, 90.0), sink)
+    cylinder("SM-inst-signal-generator-dial", 18.0, 12.0, sink, sides=20)
+    # Ammeter / voltmeter (analog needle style)
+    box("SM-inst-ammeter-body", (120.0, 90.0, 60.0), sink)
+    named_panel("SM-inst-ammeter-face", (100.0, 70.0, 3.0), sink)
+    box("SM-inst-voltmeter-body", (120.0, 90.0, 60.0), sink)
+    named_panel("SM-inst-voltmeter-face", (100.0, 70.0, 3.0), sink)
+    # Switch / fuse holder
+    box("SM-inst-switch-box", (60.0, 40.0, 30.0), sink)
+    cylinder("SM-inst-fuse-holder", 10.0, 40.0, sink)
+
+    # ---- Optics apparatus ----
+    box("SM-inst-optical-bench", (600.0, 60.0, 40.0), sink)  # 光具座
+    cylinder("SM-inst-lens-convex", 60.0, 12.0, sink, sides=32)
+    cylinder("SM-inst-lens-concave", 60.0, 8.0, sink, sides=32)
+    wedge("SM-inst-prism", 90.0, 90.0, 60.0, sink)          # 棱镜
+    box("SM-inst-double-slit", (40.0, 60.0, 3.0), sink)
+    box("SM-inst-screen", (200.0, 160.0, 4.0), sink)
+    cylinder("SM-inst-spectrometer-body", 70.0, 60.0, sink, sides=24)  # 分光计
+    box("SM-inst-light-source", (80.0, 80.0, 120.0), sink)
+
+    # ---- Mechanical / thermal apparatus ----
+    cylinder("SM-inst-stopwatch", 45.0, 14.0, sink, sides=32)
+    box("SM-inst-spring-scale", (30.0, 200.0, 20.0), sink)  # 弹簧测力计
+    cylinder("SM-inst-balance-pan", 80.0, 12.0, sink, sides=32)
+    cylinder("SM-inst-thermometer", 6.0, 200.0, sink, sides=12)
+    cylinder("SM-inst-heater-plate", 120.0, 12.0, sink, sides=32)
+    cylinder("SM-inst-alcohol-lamp", 40.0, 70.0, sink)
+
+    # ---- Chemistry apparatus (existing + additions) ----
     tube("SM-lab-test-tube", 16.0, 12.0, 120.0, sink)
     tube("SM-lab-beaker", 70.0, 64.0, 90.0, sink)
     cylinder("SM-lab-delivery-tube", 4.0, 260.0, sink, sides=12)
     cylinder("SM-lab-flask", 55.0, 80.0, sink, sides=32)
+    tube("SM-inst-burette", 10.0, 8.0, 400.0, sink)         # 滴定管
+    tube("SM-inst-pipette", 8.0, 6.0, 200.0, sink)          # 移液管
+    tube("SM-inst-graduated-cylinder", 30.0, 26.0, 200.0, sink)  # 量筒
+    wedge("SM-inst-conical-flask", 60.0, 60.0, 90.0, sink)  # 锥形瓶 (approx)
+    box("SM-inst-ph-meter", (90.0, 60.0, 35.0), sink)
+    cylinder("SM-inst-crucible", 35.0, 45.0, sink)
+    box("SM-inst-test-tube-rack", (180.0, 60.0, 50.0), sink)
+    box("SM-inst-reagent-bottle", (55.0, 55.0, 120.0), sink)
 
     report = unreal.Paths.project_dir() + REPORT
     with open(report, "w", encoding="utf-8") as f:

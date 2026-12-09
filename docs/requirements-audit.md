@@ -34,7 +34,7 @@
 | 21 | 中世界实验室四模块 | ✅ | `archive-city/lab`、`workshop-city/lab`；PHY-CIRCUIT/OPTICS/MECH/CHEM-REACT 求解器齐 |
 | 22 | 理想/实际电源内阻差异 | ✅ | `FGwsGravityConfigTest`（内阻开关）、`gwscircuitsolver` 的 E−Ir |
 | 23 | 重力 g 可配置、随 g 变化 | ✅ | `lab-params.json` 重力声明、`FGwsGravityConfigTest`、`PendulumPeriodSeconds` |
-| 24 | 器材铭牌/量程/端子/精度 | ⚠️ | 有 `FGwsMeasurement`（显示值/真值/量化误差）与仪表求解器；铭牌数据资产、接线端子模型未落地 |
+| 24 | 器材铭牌/量程/端子/精度 | ⚠️ | 已有 `FGwsMeasurement`+仪表求解器；本轮补 `DT-apparatus-catalog`（22 器材铭牌/量程/精度）、`FPortConnection`/`FInstrumentPort` 接线结构与 `ValidateConnection`；待美术绑定 3D 模型材质 |
 | 25 | 太阳直射点/高度角/昼长与年历一致 | ✅ | `FGwsSolarDeclinationTest`、`FGwsTerminatorDayLengthTest`、`GwsAstronomy` |
 | 26 | 3 区块柯本气候+季风/海陆风/山谷风 | ⚠️ | `GetClimate/GetWind` 已实现分类与风系逻辑，但「≥3 区块」的内容配置与可观测演示未落地 |
 | 27 | 洋流对气候/动物影响、潮汐周期 | ⚠️ | `GetOcean/GetTide` 已实现，缺内容侧「至少 1 处可观测演示」 |
@@ -51,11 +51,12 @@
 **物理 8 模块**：全部有求解器（`gwsacousticsolver`/`gwsopticssolver`/`gwsthermosolver`/`gwscircuitsolver`+topology/`gwsinductionsolver`+electromagnetics/`gwsmechanicssolver`+advanced/`gwsrelativitysolver`/`gwscelestialmechanics`），各模块实验定义见 `DT-exp-physics-index.json`（9 实验）。
 **化学 8 模块**：全部有求解器（`gwsatomspectrasolver`/`gwsspectrumsolver`/`gwsorbitalsolver`+sampler/`gwsmoleculargeometry`+`gwsorganicstructure`+`gwselectroneffect`/`gwschemistrysolver`/`gwschemistryadvanced`），定义见 `DT-exp-chemistry-index.json`（8 实验）。
 
-**明确缺口**（相对 7.A 验收要点）：
-- 硬件交互层：器材拿取/放置/接线/调节的 Actor 与 UI（7.A.1/7.A.5）——目前是纯求解器 + JSON，无玩家可动手的关卡交互闭环；
-- 接线模型 `FPortConnection`/`FInstrumentPort`（12.6.2）——未实现；
-- 测量数据表/坐标图/拟合（R²、残差）（7.A.8）——未实现；
-- 器材铭牌数据资产（7.A.5）——未实现；
+**本轮补强（见 §9）**：器材铭牌/接线/场景/测量判定数据资产 + 40 个器材素材生成脚本已落地。
+
+**剩余缺口**（相对 7.A 验收要点）：
+- 硬件交互层：器材拿取/放置/接线/调节的 Actor 与 UMG 交互（7.A.1/7.A.5）——数据已备，但玩家可动手的关卡交互闭环仍需表现层实现；
+- 测量坐标图渲染与拟合曲线绘制（7.A.8）——`DT-measurement-profiles` 定义了拟合类型/R²/残差，图表 UI 未实现；
+- 3D 器材模型材质绑定与铭牌贴图（7.A.5）——生成脚本已写，未执行渲染（按本轮要求）；
 - `recorded` 模式按参数插值（7.A.2）——模式字段有，插值回放未实现。
 
 ## 三、8.A 地理仿真功能章节覆盖

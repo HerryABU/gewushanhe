@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "table_id": "DT-wiring-config",
+  "source": "requirement 12.6.2 FPortConnection/FInstrumentPort",
+  "fields": {
+    "port_id": "terminal id",
+    "color": "international wire color code"
+  },
+  "configs": [
+    {
+      "experiment_id": "circuit-ohm",
+      "instrument": "ammeter",
+      "ports": [
+        {
+          "port_id": "+",
+          "color": "red)->power+",
+          "connection": "+(red)->power+"
+        },
+        {
+          "port_id": "-",
+          "color": "black)->resistor-A",
+          "connection": "-(black)->resistor-A"
+        }
+      ],
+      "wiring_note": "voltmeter 并联待测电阻",
+      "fault_behavior": "反接=指针反偏并提示"
+    },
+    {
+      "experiment_id": "circuit-parallel",
+      "instrument": "voltmeter",
+      "ports": [
+        {
+          "port_id": "+",
+          "color": "red)->node-high",
+          "connection": "+(red)->node-high"
+        },
+        {
+          "port_id": "-",
+          "color": "black)->node-low",
+          "connection": "-(black)->node-low"
+        }
+      ],
+      "wiring_note": "并联",
+      "fault_behavior": "量程选 20V 档"
+    },
+    {
+      "experiment_id": "field-faraday",
+      "instrument": "oscilloscope",
+      "ports": [
+        {
+          "port_id": "CH1",
+          "color": "red)->coil-A",
+          "connection": "CH1(red)->coil-A"
+        },
+        {
+          "port_id": "GND",
+          "color": "green-yellow)->coil-B",
+          "connection": "GND(green-yellow)->coil-B"
+        }
+      ],
+      "wiring_note": "测量感应电动势",
+      "fault_behavior": "超量程提示"
+    },
+    {
+      "experiment_id": "power-internal-r",
+      "instrument": "dc-power-supply",
+      "ports": [
+        {
+          "port_id": "+",
+          "color": "red)->load+",
+          "connection": "+(red)->load+"
+        },
+        {
+          "port_id": "-",
+          "color": "black)->load-",
+          "connection": "-(black)->load-"
+        }
+      ],
+      "wiring_note": "端电压 U=E-Ir 可测",
+      "fault_behavior": "短路时内阻限流"
+    }
+  ]
+}

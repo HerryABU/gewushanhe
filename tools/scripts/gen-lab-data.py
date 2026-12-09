@@ -481,6 +481,176 @@ def gen_skeletal_examples() -> None:
     })
 
 
+def gen_apparatus_catalog() -> None:
+    """7.A.5/7.A.6: real instrument nameplates, ranges, accuracy, terminals."""
+    # id, name_zh, model, ranges, accuracy_class, ports, note
+    apparatus = [
+        ("oscilloscope", "示波器", "DSO-1000", ["2mV-10V/div"], "±3%", ["CH1(red)", "CH2(black)", "GND(green-yellow)"], "4 位显示 1GSa/s"),
+        ("multimeter-digital", "数字万用表", "DT-830", ["200mV", "2V", "20V", "200V"], "±0.5%+2字", ["COM(black)", "VΩ(red)"], "3½ 位"),
+        ("multimeter-analog", "指针万用表", "MF-47", ["2.5V", "10V", "50V"], "±2.5%", ["COM(black)", "+(red)"], "阻尼回零"),
+        ("dc-power-supply", "直流电源", "JPS-3005D", ["0-30V", "0-5A"], "±1%", ["+(red)", "-(black)", "GND(green-yellow)"], "内阻 r 可调；过载限流"),
+        ("signal-generator", "函数信号发生器", "SG-1005", ["0.1Hz-5MHz"], "±2%", ["OUT(red)", "GND(black)"], "正弦/方波/三角"),
+        ("ammeter", "电流表", "C31-A", ["0.5A", "1A", "5A"], "±0.5%", ["+(red)", "-(black)"], "指针式"),
+        ("voltmeter", "电压表", "C31-V", ["3V", "15V", "30V"], "±0.5%", ["+(red)", "-(black)"], "指针式"),
+        ("resistance-box", "电阻箱", "ZX-21", ["0-9999Ω"], "±0.1%", ["A(red)", "B(black)"], " decade 旋钮"),
+        ("slider-rheostat", "滑动变阻器", "LX-10", ["0-100Ω"], "±5%", ["A(red)", "B(black)"], "滑片位置 0..1"),
+        ("capacitor-box", "可调电容箱", "RX-01", ["1nF-1μF"], "±2%", ["A(red)", "B(black)"], ""),
+        ("spectrometer", "分光计", "WYG-1", ["波长 200-1000nm"], "±0.1nm", ["—"], "含棱镜/光栅"),
+        ("optical-bench", "光具座", "JG-1", ["长度 600mm"], "±1mm", ["—"], ""),
+        ("stopwatch", "秒表", "JS-307", ["0-30min"], "±0.01s", ["—"], ""),
+        ("spring-scale", "弹簧测力计", "J2104", ["0-5N"], "±1%", ["—"], ""),
+        ("thermometer", "温度计", "WG-1", ["-20-110°C"], "±0.5°C", ["—"], ""),
+        ("ph-meter", "pH 计", "PHS-25", ["0-14pH"], "±0.05pH", ["电极"], ""),
+        ("burette", "滴定管", "A级 50mL", ["0-50mL"], "±0.05mL", ["—"], "A 级"),
+        ("pipette", "移液管", "A级 25mL", ["25mL"], "±0.03mL", ["—"], "A 级"),
+        ("graduated-cylinder", "量筒", "A级 100mL", ["0-100mL"], "±0.5mL", ["—"], ""),
+        ("beaker", "烧杯", "GG-17 250mL", ["250mL"], "—", ["—"], "硼硅玻璃"),
+        ("flask", "烧瓶", "GG-17 250mL", ["250mL"], "—", ["—"], ""),
+        ("test-tube", "试管", "GG-17", ["18×180mm"], "—", ["—"], ""),
+    ]
+    records = []
+    for aid, name, model, ranges, acc, ports, note in apparatus:
+        records.append({
+            "apparatus_id": aid,
+            "display_name_zh": name,
+            "model": model,
+            "range_steps": ranges,
+            "accuracy_class": acc,
+            "ports": ports,
+            "note": note,
+            "mesh": f"/Game/models/lab/instruments/SM-inst-{aid}" if aid not in ("beaker", "flask", "test-tube") else f"/Game/models/lab/instruments/SM-lab-{aid}",
+        })
+    write_json(LAB / "DT-apparatus-catalog.json", {
+        "schema_version": 1,
+        "table_id": "DT-apparatus-catalog",
+        "source": "7.A.5 instrument list; representative real model nameplates",
+        "terminal_color_code": {"positive": "red", "negative": "black", "earth": "yellow-green"},
+        "fields": {"range_steps": "selectable measurement ranges", "accuracy_class": "instrument accuracy"},
+        "apparatus": records,
+    })
+
+
+def gen_wiring_config() -> None:
+    """12.6.2: FPortConnection wiring model — terminals, wire colors, polarity rules."""
+    configs = [
+        ("circuit-ohm", "ammeter", ["+(red)->power+", "-(black)->resistor-A"], "voltmeter 并联待测电阻", "反接=指针反偏并提示"),
+        ("circuit-parallel", "voltmeter", ["+(red)->node-high", "-(black)->node-low"], "并联", "量程选 20V 档"),
+        ("field-faraday", "oscilloscope", ["CH1(red)->coil-A", "GND(green-yellow)->coil-B"], "测量感应电动势", "超量程提示"),
+        ("power-internal-r", "dc-power-supply", ["+(red)->load+", "-(black)->load-"], "端电压 U=E-Ir 可测", "短路时内阻限流"),
+    ]
+    records = []
+    for exp_id, instrument, connections, note, fault in configs:
+        ports = []
+        for c in connections:
+            name, color = c.split("(")
+            color = color.rstrip(")")
+            ports.append({"port_id": name.strip(), "color": color, "connection": c})
+        records.append({
+            "experiment_id": exp_id,
+            "instrument": instrument,
+            "ports": ports,
+            "wiring_note": note,
+            "fault_behavior": fault,
+        })
+    write_json(LAB / "DT-wiring-config.json", {
+        "schema_version": 1,
+        "table_id": "DT-wiring-config",
+        "source": "requirement 12.6.2 FPortConnection/FInstrumentPort",
+        "fields": {"port_id": "terminal id", "color": "international wire color code"},
+        "configs": records,
+    })
+
+
+def gen_exp_scenes() -> None:
+    """7.A.1/7.A.8: per-experiment scene layout (apparatus placement, initial state, interaction steps)."""
+    subjects = [
+        ("EXP-phy-sound-standing-wave", ["signal-generator", "speaker", "tube", "microphone"],
+         "管长 L=0.5m，信号频率可调", ["放置共振管", "调节信号频率", "记录共振峰"]),
+        ("EXP-phy-optics-snell", ["light-source", "spectrometer", "optical-bench", "prism"],
+         "半圆玻璃砖 n=1.5，激光入射", ["摆放光具座", "调入射角", "读折射角"]),
+        ("EXP-phy-optics-double-slit", ["light-source", "double-slit", "screen", "optical-bench"],
+         "λ=650nm，缝距 d=0.2mm", ["组装光路", "观察条纹", "测条纹间距"]),
+        ("EXP-phy-circuit-ohm", ["dc-power-supply", "resistance-box", "ammeter", "voltmeter", "wire"],
+         "E=5V, r=1Ω, R=9Ω", ["按接线图连接", "选量程", "读数记录"]),
+        ("EXP-phy-field-faraday", ["signal-generator", "oscilloscope", "field-plate", "wire"],
+         "线圈匝数 N=100，磁通可变", ["连接线圈与示波器", "改变磁通", "读感应电动势"]),
+        ("EXP-phy-mech-pendulum", ["stopwatch", "balance-pan", "ruler"],
+         "摆长 L=1.0m，g 可调", ["悬挂摆锤", "释放计时", "算周期"]),
+        ("EXP-phy-thermo-carnot", ["thermometer", "heater-plate", "beaker"],
+         "Th=373K, Tc=273K", ["加热高温热源", "记录温度", "算效率"]),
+        ("EXP-phy-rel-time-dilation", ["oscilloscope"],
+         "演示级：v=0.8c", ["设定速度", "读 γ", "对照公式"]),
+        ("EXP-chem-atom-config", ["periodic-table-panel"],
+         "Z=1..36", ["选元素", "填充轨道", "校验排布"]),
+        ("EXP-chem-spectra-balmer", ["spectrometer", "light-source"],
+         "氢放电管，巴耳末系", ["通电激发", "分光", "读谱线波长"]),
+        ("EXP-chem-orbital-nodes", ["orbital-viewer"],
+         "n≤3 轨道", ["选轨道", "数节点", "对照 n-l-1 与 l"]),
+        ("EXP-chem-bond-vsepr", ["molecule-kit"],
+         "CH4/NH3/H2O", ["选分子", "搭模型", "量键角"]),
+        ("EXP-chem-react-balance", ["burette", "flask", "ph-meter"],
+         "HCl+NaOH 滴定", ["装滴定管", "滴定", "判终点"]),
+        ("EXP-chem-rate-arrhenius", ["thermometer", "stopwatch", "beaker"],
+         "Na2S2O3+HCl，T 可变", ["控温", "计时", "记录速率"]),
+        ("EXP-chem-energy-gibbs", ["calorimeter", "thermometer"],
+         "吸热/放热反应", ["量热", "读 ΔT", "判焓变符号"]),
+        ("EXP-chem-soln-nernst", ["voltmeter", "beaker", "wire"],
+         "Zn-Cu 原电池", ["搭半电池", "测电动势", "对照 Nernst"]),
+    ]
+    records = []
+    for eid, apparatus, initial, steps in subjects:
+        records.append({
+            "experiment_id": eid,
+            "apparatus_ids": apparatus,
+            "initial_state_zh": initial,
+            "interaction_steps_zh": steps,
+            "camera_preset": "lab-bench-front",
+            "reset_on_start": True,
+        })
+    write_json(LAB / "DT-exp-scenes.json", {
+        "schema_version": 1,
+        "table_id": "DT-exp-scenes",
+        "source": "requirement 7.A.1 experiment definition data assets",
+        "note": "scene layout / apparatus placement / interaction steps per experiment",
+        "scenes": records,
+    })
+
+
+def gen_measurement_profiles() -> None:
+    """7.A.8: data table columns, fit types, R^2/residual display, tolerance."""
+    profiles = [
+        ("EXP-phy-circuit-ohm", "U(V)", "I(A)", "linear", "U=I*R", 0.01, "R² + 残差"),
+        ("EXP-phy-mech-pendulum", "L(m)", "T(s)", "power", "T=2π√(L/g)", 0.02, "R² + 残差"),
+        ("EXP-phy-optics-double-slit", "d(mm)", "Δy(mm)", "inverse", "Δy=λL/d", 0.02, "R²"),
+        ("EXP-phy-sound-standing-wave", "L(m)", "f(Hz)", "inverse", "f=v/(2L)", 0.02, "R²"),
+        ("EXP-phy-thermo-carnot", "Tc(K)", "eta", "linear", "eta=1-Tc/Th", 0.02, "残差"),
+        ("EXP-chem-rate-arrhenius", "1/T(K^-1)", "ln(k)", "linear", "ln(k)=lnA-Ea/RT", 0.05, "R²"),
+        ("EXP-chem-spectra-balmer", "n", "λ(nm)", "power", "Rydberg", 0.001, "误差条"),
+        ("EXP-chem-soln-nernst", "log10(Q)", "E(V)", "linear", "Nernst", 0.05, "R²"),
+    ]
+    records = []
+    for eid, xcol, ycol, fit, formula, tol, analysis in profiles:
+        records.append({
+            "experiment_id": eid,
+            "x_column": xcol,
+            "y_column": ycol,
+            "fit_type": fit,
+            "expected_formula": formula,
+            "tolerance": tol,
+            "error_analysis": analysis,
+            "show_r_squared": True,
+            "show_residuals": "残差" in analysis,
+        })
+    write_json(LAB / "DT-measurement-profiles.json", {
+        "schema_version": 1,
+        "table_id": "DT-measurement-profiles",
+        "source": "requirement 7.A.8 measurement/record/judgement",
+        "fit_types": ["linear", "inverse", "exponential", "power"],
+        "fields": {"x_column": "independent variable", "y_column": "dependent variable"},
+        "profiles": records,
+    })
+
+
 def main() -> None:
     CHEM_DATA.mkdir(parents=True, exist_ok=True)
     gen_elements()
@@ -491,6 +661,10 @@ def main() -> None:
     gen_electronegativity()
     gen_skeletal_examples()
     gen_experiments()
+    gen_apparatus_catalog()
+    gen_wiring_config()
+    gen_exp_scenes()
+    gen_measurement_profiles()
     print("lab data generation done")
 
 

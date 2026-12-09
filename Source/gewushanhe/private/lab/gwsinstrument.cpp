@@ -58,3 +58,43 @@ FGwsMeasurement GwsInstrument::VoltmeterReading(double VoltageVolt, const FGwsIn
 	}
 	return Result;
 }
+
+bool GwsInstrument::ValidateConnection(const FGwsPortConnection& Connection,
+	const TArray<FGwsInstrumentPort>& AvailablePorts)
+{
+	if (!Connection.bConnected || Connection.PortId.IsEmpty() || Connection.Polarity <= 0)
+	{
+		return false;   // 反接/未连接按真实后果处理，不静默通过
+	}
+	for (const FGwsInstrumentPort& Port : AvailablePorts)
+	{
+		if (Port.PortId == Connection.PortId)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+double GwsInstrument::ParseRangeStep(const FString& RangeStep)
+{
+	// 从 "20V" / "0.5A" / "200mV" 中提取前导数值；单位后缀仅用于校验格式。
+	FString Numeric;
+	for (int32 i = 0; i < RangeStep.Len(); ++i)
+	{
+		const TCHAR C = RangeStep[i];
+		if (FChar::IsDigit(C) || C == TCHAR('.') || C == TCHAR('-') || C == TCHAR('+'))
+		{
+			Numeric.AppendChar(C);
+		}
+		else
+		{
+			break;
+		}
+	}
+	if (Numeric.IsEmpty())
+	{
+		return 0.0;
+	}
+	return FCString::Atod(*Numeric);
+}
