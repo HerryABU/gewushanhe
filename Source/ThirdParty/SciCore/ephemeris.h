@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "gwsstdtypes.h"
+#include "core_types.h"
 
 #include <string>
 #include <vector>
@@ -21,7 +21,7 @@
  * 公式：L,B,R = Σ_{n=0..5} T^n · Σ_i A_i·cos(B_i + C_i·T)，T=儒略世纪。
  * 全 double；确定性；零 UE 框架依赖（UE6 可迁移）。只写代码不启动。
  */
-namespace GwsPlanetEphemeris
+namespace Ephemeris
 {
 	/** 一个 VSOP87 截断项：amp·cos(phase + freq·T)。 */
 	struct FVsopTerm

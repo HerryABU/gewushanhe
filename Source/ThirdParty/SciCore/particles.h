@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "gwsstdtypes.h"
+#include "core_types.h"
 
 #include <string>
 #include <vector>
@@ -23,7 +23,7 @@
  *
  * 见 docs/architecture-pure-core.md。
  */
-namespace GwsParticleCore
+namespace Particles
 {
 	/** 四类表现型（烟雾类 2 + 光线类 2）。 */
 	enum class EParticleKind : uint8_t
@@ -44,7 +44,7 @@ namespace GwsParticleCore
 	};
 
 	/** 单个部位的绑定配置：绑定方式 + 目标名 + 该部位过渡时长（秒）。 */
-	struct FGwsPartBinding
+	struct FPartBinding
 	{
 		std::string PartName;          // "head" / "arm.L" / "back" / "tail"...
 		EBindMode Mode = EBindMode::ConfiguredPartList;
@@ -53,18 +53,18 @@ namespace GwsParticleCore
 	};
 
 	/** 一个粒子表现型的完整配置。 */
-	struct FGwsParticleConfig
+	struct FParticleConfig
 	{
 		std::string ConfigId;                 // "smoke-area-head" 等，稳定键
 		EParticleKind Kind = EParticleKind::AreaSmoke;
 		std::string NiagaraAssetTag;          // Niagara 资产的**标签**（非硬编码路径），UE 壳查表
-		std::vector<FGwsPartBinding> Bindings; // 覆盖的部位列表（含触碰点可单独列）
+		std::vector<FPartBinding> Bindings; // 覆盖的部位列表（含触碰点可单独列）
 		double DurationSeconds = 0.0;     // 烟雾/光线持续时间
 		int32_t MaxConcurrent = 8;          // 该型同屏上限
 	};
 
 	/** 一次变身触发的上下文（与具体动物编码无关）。 */
-	struct FGwsTriggerContext
+	struct FTriggerContext
 	{
 		std::string TouchPointPart;                    // 触碰点部位（如 "head"）
 		std::vector<std::string> ChangedParts;              // **实际发生变化**的部位（各绑定方式统一成名字）
@@ -72,7 +72,7 @@ namespace GwsParticleCore
 	};
 
 	/** 覆盖校验结果。 */
-	struct FGwsCoverageResult
+	struct FCoverageResult
 	{
 		std::vector<std::string> UncoveredParts;   // 变化部位中未被烟雾覆盖的
 		std::vector<std::string> ShortDurationParts; // 持续时间短于部位过渡的
@@ -83,16 +83,16 @@ namespace GwsParticleCore
 	 * 校验烟雾配置是否覆盖了所有实际变化部位，且持续时间 >= 各部位过渡时间。
 	 * 光线类不参与部位覆盖校验（返回 bValid=true，空列表）。
 	 */
-	FGwsCoverageResult CheckCoverage(
-		const FGwsParticleConfig& Config, const FGwsTriggerContext& Context);
+	FCoverageResult CheckCoverage(
+		const FParticleConfig& Config, const FTriggerContext& Context);
 
 	/**
 	 * 决定某配置在当前 Scalability 下是否可触发：
 	 *   - 烟雾类必须通过 CheckCoverage；
 	 *   - 同屏数量不超过 Min(配置上限, 分级上限)。
 	 */
-	bool CanTrigger(const FGwsParticleConfig& Config,
-		const FGwsTriggerContext& Context, int32_t CurrentConcurrent);
+	bool CanTrigger(const FParticleConfig& Config,
+		const FTriggerContext& Context, int32_t CurrentConcurrent);
 
 	/** Scalability 分级对应的同屏硬上限（低→高）：8/16/32/64。 */
 	int32_t ScalabilityCap(int32_t Level);
@@ -102,5 +102,5 @@ namespace GwsParticleCore
 	EParticleKind KindFromTag(const std::string& Tag);
 
 	/** 从 data/json 片段构造配置（由数据驱动，不在动物逻辑里硬编码）。 */
-	bool ParseConfig(const std::string& JsonText, FGwsParticleConfig& OutConfig, std::string& OutError);
+	bool ParseConfig(const std::string& JsonText, FParticleConfig& OutConfig, std::string& OutError);
 }

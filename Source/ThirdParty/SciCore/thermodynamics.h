@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "gwsstdtypes.h"
+#include "core_types.h"
 
 #include <string>
 #include <vector>
@@ -17,7 +17,7 @@
  * 纯静态函数、SI 单位、double 精度、不依赖 Actor/World。
  * 覆盖：傅里叶热传导、牛顿冷却(对流)、斯特藩-玻尔兹曼辐射、相变潜热、线膨胀、卡诺循环。
  */
-namespace GwsThermoSolver
+namespace Thermodynamics
 {
 	/** 傅里叶稳态热传导功率（W）：Qdot = k*A*(Th - Tc)/L。 */
 	double ConductionPowerWatt(double ConductivityWmK, double AreaM2, double HotK, double ColdK, double LengthM);

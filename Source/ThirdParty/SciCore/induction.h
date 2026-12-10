@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "gwsstdtypes.h"
+#include "core_types.h"
 
 #include <string>
 #include <vector>
@@ -16,7 +16,7 @@
  * PHY-FIELD 进阶：法拉第电磁感应、霍尔效应、电磁波（需求 7.A.3，验收：感应电动势与 dPhi/dt 一致误差 <= 3%）。
  * 纯静态函数、SI 单位、double 精度、不依赖 Actor/World。
  */
-namespace GwsInductionSolver
+namespace Induction
 {
 	/** 法拉第定律：单匝感应电动势幅值 |emf| = |dPhi/dt|；N 匝乘 N。Phi 单位 Wb。 */
 	double FaradayEmfVolt(double FluxWeberStart, double FluxWeberEnd, double DeltaSeconds, int32_t Turns);

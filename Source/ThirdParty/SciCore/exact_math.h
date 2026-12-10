@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "gwsstdtypes.h"
+#include "core_types.h"
 
 #include <string>
 #include <vector>
@@ -13,7 +13,7 @@
 #include <limits>
 
 /**
- * GwsSym —— 精确符号数（GwsSym::FGwsSymNumber）
+ * ExactMath —— 精确符号数（ExactMath::FSymNumber）
  *
  * 【禁止事项】严禁用 float / double 去"模仿"符号数学。√2 不是 1.41421356，
  * 1/3 不是 0.33333333。本库内部的加、减、乘、除、比较、判号全部是 **整数运算**，
@@ -31,11 +31,11 @@
  *
  * 能精确表示的东西：
  *
- *        GwsSym::Fraction(1, 3)                  -> 1/3
- *        GwsSym::Sqrt(2)                         -> √2
- *        GwsSym::Sqrt(8)                         -> 2√2     （自动提平方因子）
- *        GwsSym::Sqrt(2) * GwsSym::Sqrt(2)       -> 2
- *        GwsSym::Sqrt(1) ...                     -> 1
+ *        ExactMath::Fraction(1, 3)                  -> 1/3
+ *        ExactMath::Sqrt(2)                         -> √2
+ *        ExactMath::Sqrt(8)                         -> 2√2     （自动提平方因子）
+ *        ExactMath::Sqrt(2) * ExactMath::Sqrt(2)       -> 2
+ *        ExactMath::Sqrt(1) ...                     -> 1
  *        1/3 + 1/6                               -> 1/2
  *        √2 + 1                                  -> 1 + √2  （两项，保持精确）
  *        1/(1 + √2)                              -> -1 + √2 （有理化，递归消根号）
@@ -50,14 +50,14 @@
  *
  * 用法与普通 UE 代码无异，看不到任何"转码"或规范化步骤（全在内部完成）：
  *
- *        using GwsSym::FGwsSymNumber;
- *        FGwsSymNumber X = GwsSym::Sqrt(2) + GwsSym::Fraction(1, 3);
- *        if (X * X == GwsSym::Integer(2) + ...) { ... }   // 精确比较，不用 epsilon
+ *        using ExactMath::FSymNumber;
+ *        FSymNumber X = ExactMath::Sqrt(2) + ExactMath::Fraction(1, 3);
+ *        if (X * X == ExactMath::Integer(2) + ...) { ... }   // 精确比较，不用 epsilon
  *
  * 为什么不用接近浮点：物理/化学里的配平系数、几何里的化简结果一旦落到浮点，
  * 就会出现"1/3*3 != 1"这类不可回代的结果，测试只能靠容差，等于没有证明。
  */
-namespace GwsSym
+namespace ExactMath
 {
 	/** 中间结果溢出 / 非法输入的统一回报：不抛异常（UE 风格），置位非法标志。 */
 	using Int = int64_t;
@@ -168,7 +168,7 @@ namespace GwsSym
 	// ---------------------------------------------------------------- 单项
 
 	/** 一项：(Num/Den)·√Radicand，规范形式见文件头不变量。 */
-	struct FGwsSymTerm
+	struct FSymTerm
 	{
 		Int Num = 0;
 		Int Den = 1;
@@ -177,49 +177,49 @@ namespace GwsSym
 
 	// ---------------------------------------------------------------- 多项式（有限和）
 
-	class FGwsSymNumber;
+	class FSymNumber;
 
 	// 前置声明：这两个函数用公开接口实现，但仍需在类之前可见（默认参数只写一次）。
-	inline int32_t SignOf(const FGwsSymNumber& Number, int32_t Depth = 0);
-	inline FGwsSymNumber Divide(const FGwsSymNumber& Numerator, const FGwsSymNumber& Denominator, int32_t Depth = 0);
+	inline int32_t SignOf(const FSymNumber& Number, int32_t Depth = 0);
+	inline FSymNumber Divide(const FSymNumber& Numerator, const FSymNumber& Denominator, int32_t Depth = 0);
 
-	class FGwsSymNumber
+	class FSymNumber
 	{
 	public:
-		FGwsSymNumber() = default;
+		FSymNumber() = default;
 
 		/** 非法数：任何后续运算都保持非法，ToString() 返回 "<invalid>"。 */
-		static FGwsSymNumber Invalid()
+		static FSymNumber Invalid()
 		{
-			FGwsSymNumber Result;
+			FSymNumber Result;
 			Result.bValid = false;
 			return Result;
 		}
 
-		static FGwsSymNumber Integer(Int Value)
+		static FSymNumber Integer(Int Value)
 		{
-			FGwsSymNumber Result;
+			FSymNumber Result;
 			Result.AddTerm(Value, 1, 1);
 			return Result;
 		}
 
-		static FGwsSymNumber Fraction(Int Numerator, Int Denominator)
+		static FSymNumber Fraction(Int Numerator, Int Denominator)
 		{
-			FGwsSymNumber Result;
+			FSymNumber Result;
 			Result.AddTerm(Numerator, Denominator, 1);
 			return Result;
 		}
 
 		/** √Radicand，自动提平方因子；负数与超范围返回 Invalid()。 */
-		static FGwsSymNumber Sqrt(Int Radicand)
+		static FSymNumber Sqrt(Int Radicand)
 		{
-			FGwsSymNumber Result;
+			FSymNumber Result;
 			Result.AddTerm(1, 1, Radicand);
 			return Result;
 		}
 
 		/** 整数次幂；负指数先求倒数（照样精确，1/√2 → √2/2）。 */
-		static FGwsSymNumber Pow(const FGwsSymNumber& Base, int32_t Exponent)
+		static FSymNumber Pow(const FSymNumber& Base, int32_t Exponent)
 		{
 			if (!Base.IsValid())
 			{
@@ -235,7 +235,7 @@ namespace GwsSym
 				return Invalid();
 			}
 			const int32_t Magnitude = (Exponent < 0) ? -Exponent : Exponent;
-			FGwsSymNumber Accumulated = Integer(1);
+			FSymNumber Accumulated = Integer(1);
 			for (int32_t I = 0; I < Magnitude; ++I)
 			{
 				Accumulated = Accumulated * Base;
@@ -260,7 +260,7 @@ namespace GwsSym
 			{
 				return false;
 			}
-			for (const FGwsSymTerm& Term : Terms)
+			for (const FSymTerm& Term : Terms)
 			{
 				if (Term.Radicand != 1)
 				{
@@ -276,18 +276,18 @@ namespace GwsSym
 			return Terms.size() > 0 ? Terms.back().Radicand : 1;
 		}
 
-		const std::vector<FGwsSymTerm>& GetTerms() const { return Terms; }
+		const std::vector<FSymTerm>& GetTerms() const { return Terms; }
 
 		// ------------------------------------------------------------ 四则
 
-		FGwsSymNumber operator-() const
+		FSymNumber operator-() const
 		{
-			FGwsSymNumber Result;
+			FSymNumber Result;
 			if (!bValid)
 			{
 				return Invalid();
 			}
-			for (const FGwsSymTerm& Term : Terms)
+			for (const FSymTerm& Term : Terms)
 			{
 				Int Negated;
 				if (!MulI64(Term.Num, -1, Negated))
@@ -299,32 +299,32 @@ namespace GwsSym
 			return Result;
 		}
 
-		FGwsSymNumber operator+(const FGwsSymNumber& Rhs) const
+		FSymNumber operator+(const FSymNumber& Rhs) const
 		{
 			if (!bValid || !Rhs.bValid)
 			{
 				return Invalid();
 			}
-			FGwsSymNumber Result = *this;
-			for (const FGwsSymTerm& Term : Rhs.Terms)
+			FSymNumber Result = *this;
+			for (const FSymTerm& Term : Rhs.Terms)
 			{
 				Result.AddTerm(Term.Num, Term.Den, Term.Radicand);
 			}
 			return Result;
 		}
 
-		FGwsSymNumber operator-(const FGwsSymNumber& Rhs) const { return *this + (-Rhs); }
+		FSymNumber operator-(const FSymNumber& Rhs) const { return *this + (-Rhs); }
 
-		FGwsSymNumber operator*(const FGwsSymNumber& Rhs) const
+		FSymNumber operator*(const FSymNumber& Rhs) const
 		{
 			if (!bValid || !Rhs.bValid)
 			{
 				return Invalid();
 			}
-			FGwsSymNumber Result;
-			for (const FGwsSymTerm& Left : Terms)
+			FSymNumber Result;
+			for (const FSymTerm& Left : Terms)
 			{
-				for (const FGwsSymTerm& Right : Rhs.Terms)
+				for (const FSymTerm& Right : Rhs.Terms)
 				{
 					Int Numerator, Denominator, Radicand;
 					if (!MulI64(Left.Num, Right.Num, Numerator)
@@ -343,17 +343,17 @@ namespace GwsSym
 			return Result;
 		}
 
-		FGwsSymNumber operator/(const FGwsSymNumber& Rhs) const { return Divide(*this, Rhs, 0); }
+		FSymNumber operator/(const FSymNumber& Rhs) const { return Divide(*this, Rhs, 0); }
 
 		/** 精确相等：规范形式唯一，逐项比即可（Radicand 无平方因子 ⇒ Q 上线性无关）。 */
-		bool operator==(const FGwsSymNumber& Rhs) const
+		bool operator==(const FSymNumber& Rhs) const
 		{
 			return Compare(*this, Rhs) == 0;
 		}
 
-		bool operator!=(const FGwsSymNumber& Rhs) const { return !(*this == Rhs); }
-		bool operator<(const FGwsSymNumber& Rhs) const { return Compare(*this, Rhs) < 0; }
-		bool operator>(const FGwsSymNumber& Rhs) const { return Compare(*this, Rhs) > 0; }
+		bool operator!=(const FSymNumber& Rhs) const { return !(*this == Rhs); }
+		bool operator<(const FSymNumber& Rhs) const { return Compare(*this, Rhs) < 0; }
+		bool operator>(const FSymNumber& Rhs) const { return Compare(*this, Rhs) > 0; }
 
 		// ------------------------------------------------------------ 输出
 
@@ -364,7 +364,7 @@ namespace GwsSym
 		double Approximate() const
 		{
 			double Total = 0.0;
-			for (const FGwsSymTerm& Term : Terms)
+			for (const FSymTerm& Term : Terms)
 			{
 				const double Root = (Term.Radicand == 1) ? 1.0 : std::sqrt(static_cast<double>(Term.Radicand));
 				Total += (static_cast<double>(Term.Num) / static_cast<double>(Term.Den)) * Root;
@@ -386,7 +386,7 @@ namespace GwsSym
 			std::string Out;
 			for (int32_t Index = 0; Index < Terms.size(); ++Index)
 			{
-				const FGwsSymTerm& Term = Terms[Index];
+				const FSymTerm& Term = Terms[Index];
 				std::string Magnitude = TermToString(Term);
 				const bool bNegative = Term.Num < 0;
 				// 首项带符号；后续项用 " + " / " - " 连接，读起来像数学书写。
@@ -407,7 +407,7 @@ namespace GwsSym
 		 * 精确比较：-1 / 0 / 1，出错返回 -2（调用方需先查 IsValid）。
 		 * 判号用"按最高根号降维 + 平方比较"，全程整数。
 		 */
-		static int32_t Compare(const FGwsSymNumber& Left, const FGwsSymNumber& Right)
+		static int32_t Compare(const FSymNumber& Left, const FSymNumber& Right)
 		{
 			if (!Left.bValid || !Right.bValid)
 			{
@@ -470,7 +470,7 @@ namespace GwsSym
 
 			for (int32_t Index = 0; Index < Terms.size(); ++Index)
 			{
-				FGwsSymTerm& Existing = Terms[Index];
+				FSymTerm& Existing = Terms[Index];
 				if (Existing.Radicand != Reduced)
 				{
 					continue;
@@ -507,7 +507,7 @@ namespace GwsSym
 			}
 
 			// 新项：插到正确位置，保持升序（数量极少，插入排序足够）。
-			FGwsSymTerm NewTerm;
+			FSymTerm NewTerm;
 			NewTerm.Num = Numerator;
 			NewTerm.Den = Denominator;
 			NewTerm.Radicand = Reduced;
@@ -519,7 +519,7 @@ namespace GwsSym
 			Terms.insert(Terms.begin() + (InsertAt), NewTerm);
 		}
 
-		static std::string TermToString(const FGwsSymTerm& Term)
+		static std::string TermToString(const FSymTerm& Term)
 		{
 			Int Magnitude = Term.Num;
 			if (Magnitude < 0)
@@ -544,27 +544,27 @@ namespace GwsSym
 			return Coefficient + "\u221A" + std::to_string(Term.Radicand);
 		}
 
-		std::vector<FGwsSymTerm> Terms;
+		std::vector<FSymTerm> Terms;
 		bool bValid = true;
 	};
 
 	/** 把 N 拆成"不含 √Radicand 的部分"与"含 √Radicand 的部分（已提出一个 √Radicand）"。 */
-	inline void SplitByRadicand(const FGwsSymNumber& Number, Int Radicand,
-		FGwsSymNumber& OutWithout, FGwsSymNumber& OutWith)
+	inline void SplitByRadicand(const FSymNumber& Number, Int Radicand,
+		FSymNumber& OutWithout, FSymNumber& OutWith)
 	{
-		OutWithout = FGwsSymNumber::Integer(0);
-		OutWith = FGwsSymNumber::Integer(0);
-		for (const FGwsSymTerm& Term : Number.GetTerms())
+		OutWithout = FSymNumber::Integer(0);
+		OutWith = FSymNumber::Integer(0);
+		for (const FSymTerm& Term : Number.GetTerms())
 		{
 			if (Term.Radicand % Radicand == 0)
 			{
-				OutWith = OutWith + FGwsSymNumber::Fraction(Term.Num, Term.Den)
-					* FGwsSymNumber::Sqrt(Term.Radicand / Radicand);
+				OutWith = OutWith + FSymNumber::Fraction(Term.Num, Term.Den)
+					* FSymNumber::Sqrt(Term.Radicand / Radicand);
 			}
 			else
 			{
-				OutWithout = OutWithout + FGwsSymNumber::Fraction(Term.Num, Term.Den)
-					* FGwsSymNumber::Sqrt(Term.Radicand);
+				OutWithout = OutWithout + FSymNumber::Fraction(Term.Num, Term.Den)
+					* FSymNumber::Sqrt(Term.Radicand);
 			}
 		}
 	}
@@ -578,7 +578,7 @@ namespace GwsSym
 	 *   异号 → 比较 |X| 与 |Y|√R，等价于比较 X² 与 R·Y²（都是正数，平方保序），
 	 *   而 X²、Y² 都不含 √R —— 维度严格下降，递归必收敛。
 	 */
-	inline int32_t SignOf(const FGwsSymNumber& Number, int32_t Depth)
+	inline int32_t SignOf(const FSymNumber& Number, int32_t Depth)
 	{
 		if (!Number.IsValid())
 		{
@@ -595,11 +595,11 @@ namespace GwsSym
 		const Int Root = Number.MaxRadicand();
 		if (Root == 1)
 		{
-			const FGwsSymTerm& Only = Number.GetTerms()[0];
+			const FSymTerm& Only = Number.GetTerms()[0];
 			return (Only.Num > 0) ? 1 : -1;
 		}
 
-		FGwsSymNumber Without, With;
+		FSymNumber Without, With;
 		SplitByRadicand(Number, Root, Without, With);
 		const int32_t SignWithout = SignOf(Without, Depth + 1);
 		const int32_t SignWith = SignOf(With, Depth + 1);
@@ -621,8 +621,8 @@ namespace GwsSym
 		}
 
 		// 异号：|X| vs |Y|√R  ⇔  X² vs R·Y²
-		const FGwsSymNumber SquareWithout = Without * Without;
-		const FGwsSymNumber SquareWith = With * With * FGwsSymNumber::Integer(Root);
+		const FSymNumber SquareWithout = Without * Without;
+		const FSymNumber SquareWith = With * With * FSymNumber::Integer(Root);
 		if (!SquareWithout.IsValid() || !SquareWith.IsValid())
 		{
 			return -2;
@@ -642,40 +642,40 @@ namespace GwsSym
 	 *
 	 * 分母不再含 √R，维度降一，递归直到单项。
 	 */
-	inline FGwsSymNumber Divide(const FGwsSymNumber& Numerator, const FGwsSymNumber& Denominator, int32_t Depth)
+	inline FSymNumber Divide(const FSymNumber& Numerator, const FSymNumber& Denominator, int32_t Depth)
 	{
 		if (!Numerator.IsValid() || !Denominator.IsValid() || Denominator.IsZero())
 		{
-			return FGwsSymNumber::Invalid();
+			return FSymNumber::Invalid();
 		}
 		if (Depth > MaxRecursionDepth)
 		{
-			return FGwsSymNumber::Invalid();
+			return FSymNumber::Invalid();
 		}
 
-		const std::vector<FGwsSymTerm>& DenTerms = Denominator.GetTerms();
+		const std::vector<FSymTerm>& DenTerms = Denominator.GetTerms();
 
 		// 单项分母：直接有理化，不需要递归。
 		if (DenTerms.size() == 1)
 		{
-			const FGwsSymTerm& Term = DenTerms[0];
+			const FSymTerm& Term = DenTerms[0];
 			if (Term.Radicand == 1)
 			{
 				// 除以 (c/d) → 乘 (d/c)
-				return Numerator * FGwsSymNumber::Fraction(Term.Den, Term.Num);
+				return Numerator * FSymNumber::Fraction(Term.Den, Term.Num);
 			}
 			// 除以 (c/d)√r = 乘 (d·√r)/(c·r)
 			Int ScaledDenominator;
 			if (!MulI64(Term.Num, Term.Radicand, ScaledDenominator))
 			{
-				return FGwsSymNumber::Invalid();
+				return FSymNumber::Invalid();
 			}
-			return Numerator * FGwsSymNumber::Fraction(Term.Den, ScaledDenominator)
-				* FGwsSymNumber::Sqrt(Term.Radicand);
+			return Numerator * FSymNumber::Fraction(Term.Den, ScaledDenominator)
+				* FSymNumber::Sqrt(Term.Radicand);
 		}
 
 		const Int Root = Denominator.MaxRadicand();
-		FGwsSymNumber DenWithout, DenWith, NumWithout, NumWith;
+		FSymNumber DenWithout, DenWith, NumWithout, NumWith;
 		SplitByRadicand(Denominator, Root, DenWithout, DenWith);
 		SplitByRadicand(Numerator, Root, NumWithout, NumWith);
 		if (DenWith.IsZero())
@@ -685,48 +685,48 @@ namespace GwsSym
 		}
 
 		// (P + Q√R)(X − Y√R) = (PX − R·QY) + (QX − PY)√R
-		const FGwsSymNumber RealPart = NumWithout * DenWithout - DenWith * NumWith * FGwsSymNumber::Integer(Root);
-		const FGwsSymNumber RootPart = NumWith * DenWithout - NumWithout * DenWith;
+		const FSymNumber RealPart = NumWithout * DenWithout - DenWith * NumWith * FSymNumber::Integer(Root);
+		const FSymNumber RootPart = NumWith * DenWithout - NumWithout * DenWith;
 		if (!RealPart.IsValid() || !RootPart.IsValid())
 		{
-			return FGwsSymNumber::Invalid();
+			return FSymNumber::Invalid();
 		}
 
-		const FGwsSymNumber NewNumerator = RealPart + RootPart * FGwsSymNumber::Sqrt(Root);
-		const FGwsSymNumber NewDenominator = DenWithout * DenWithout - DenWith * DenWith * FGwsSymNumber::Integer(Root);
+		const FSymNumber NewNumerator = RealPart + RootPart * FSymNumber::Sqrt(Root);
+		const FSymNumber NewDenominator = DenWithout * DenWithout - DenWith * DenWith * FSymNumber::Integer(Root);
 		if (!NewNumerator.IsValid() || !NewDenominator.IsValid())
 		{
-			return FGwsSymNumber::Invalid();
+			return FSymNumber::Invalid();
 		}
 		return Divide(NewNumerator, NewDenominator, Depth + 1);
 	}
 
 	// ---------------------------------------------------------------- 顶级函数（推荐入口）
 
-	/** 整数：GwsSym::Integer(5) → 5 */
-	inline FGwsSymNumber Integer(Int Value) { return FGwsSymNumber::Integer(Value); }
+	/** 整数：ExactMath::Integer(5) → 5 */
+	inline FSymNumber Integer(Int Value) { return FSymNumber::Integer(Value); }
 
-	/** 分数：GwsSym::Fraction(1, 3) → 1/3（自动约分，分母为 0 得 Invalid） */
-	inline FGwsSymNumber Fraction(Int Numerator, Int Denominator)
+	/** 分数：ExactMath::Fraction(1, 3) → 1/3（自动约分，分母为 0 得 Invalid） */
+	inline FSymNumber Fraction(Int Numerator, Int Denominator)
 	{
-		return FGwsSymNumber::Fraction(Numerator, Denominator);
+		return FSymNumber::Fraction(Numerator, Denominator);
 	}
 
-	/** 根号：GwsSym::Sqrt(8) → 2√2 */
-	inline FGwsSymNumber Sqrt(Int Radicand) { return FGwsSymNumber::Sqrt(Radicand); }
+	/** 根号：ExactMath::Sqrt(8) → 2√2 */
+	inline FSymNumber Sqrt(Int Radicand) { return FSymNumber::Sqrt(Radicand); }
 
-	/** 幂：GwsSym::Pow(GwsSym::Sqrt(2), 2) → 2 */
-	inline FGwsSymNumber Pow(const FGwsSymNumber& Base, int32_t Exponent)
+	/** 幂：ExactMath::Pow(ExactMath::Sqrt(2), 2) → 2 */
+	inline FSymNumber Pow(const FSymNumber& Base, int32_t Exponent)
 	{
-		return FGwsSymNumber::Pow(Base, Exponent);
+		return FSymNumber::Pow(Base, Exponent);
 	}
 
 	/** 精确比较：-1/0/1，-2 表示失败（先查 IsValid）。 */
-	inline int32_t Compare(const FGwsSymNumber& Left, const FGwsSymNumber& Right)
+	inline int32_t Compare(const FSymNumber& Left, const FSymNumber& Right)
 	{
-		return FGwsSymNumber::Compare(Left, Right);
+		return FSymNumber::Compare(Left, Right);
 	}
 
 	/** 判号：-1/0/1，-2 表示失败。 */
-	inline int32_t Sign(const FGwsSymNumber& Value) { return SignOf(Value, 0); }
+	inline int32_t Sign(const FSymNumber& Value) { return SignOf(Value, 0); }
 }

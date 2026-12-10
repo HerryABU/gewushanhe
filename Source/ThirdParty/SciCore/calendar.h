@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "gwsstdtypes.h"
+#include "core_types.h"
 
 #include <string>
 #include <vector>
@@ -14,7 +14,7 @@
 
 /**
  * 中国农历 + 72 候纯核心（需求 8.A.3）：节气/朔望/闰月/七十二候。
- * 零 UE 框架依赖，复用 GwsAstroPrecision 的节气与太阳黄经（同为纯 core）。
+ * 零 UE 框架依赖，复用 Astro 的节气与太阳黄经（同为纯 core）。
  *
  * 农历规则（中国标准 GB/T 31738 简化天文算法）：
  *   - 朔望月以“合朔”（日月黄经相等）为初一；
@@ -25,7 +25,7 @@
  * 精度：节气 <0.01 日；合朔约分钟级（Meeus 截断级数）。适合教学/叙事，
  *      非国家授时中心权威历书。只写代码不启动。
  */
-namespace GwsCalendar
+namespace Calendar
 {
 	/** 农历日期。 */
 	struct FLunarDate

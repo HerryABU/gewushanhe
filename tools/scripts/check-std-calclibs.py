@@ -3,11 +3,11 @@
 
 Rule (user 2026-12-10): CAS / physics / chemistry / geography / GGB-port
 calculation libraries must NOT include any UE header, use UE types, or link
-UE libraries. Everything under Source/ThirdParty/GwsStd must compile with a
+UE libraries. Everything under Source/ThirdParty/SciCore must compile with a
 plain C++17 compiler (g++) with no UE include paths.
 
 This script:
-  1. scans GwsStd headers for forbidden UE tokens (code + comments),
+  1. scans SciCore headers for forbidden UE tokens (code + comments),
   2. compiles each header standalone with g++ -fsyntax-only (if available).
 
 Exit 1 on any violation.
@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-LIBDIR = ROOT / "Source/ThirdParty/GwsStd"
+LIBDIR = ROOT / "Source/ThirdParty/SciCore"
 
 FORBIDDEN = [
     "CoreMinimal", "FString", "TArray", "TMap", "TSet", "FVector", "FMath",
@@ -36,7 +36,7 @@ def main() -> int:
     problems: list[str] = []
     headers = sorted(LIBDIR.glob("*.h"))
     if not headers:
-        print("NO GwsStd headers found")
+        print("NO SciCore headers found")
         return 1
 
     for h in headers:

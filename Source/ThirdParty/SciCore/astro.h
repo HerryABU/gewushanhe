@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "gwsstdtypes.h"
+#include "core_types.h"
 
 #include <string>
 #include <vector>
@@ -14,7 +14,7 @@
 
 /**
  * 天文精度纯核心（需求 8.A.2 / 8.A.3，验收对照天文年历）。
- * 零 UE 框架依赖，自带算法，不依赖 environment/gwsastronomy（保持 core 解耦）。
+ * 零 UE 框架依赖，自带算法，不依赖 environment/legacy astronomy module（保持 core 解耦）。
  *
  * 实现项：
  *   - GMST/GAST：IAU 1982 格林尼治平/真恒星时（误差 < 1″）；
@@ -26,7 +26,7 @@
  *
  * 全部 double；π 用本地 double 常量（不用 UE 的 float PI 宏）；确定性、无随机。
  */
-namespace GwsAstroPrecision
+namespace Astro
 {
 	/** IAU 1982 格林尼治平恒星时（度，0..360）。 */
 	double GMSTDeg(double JulianDay);

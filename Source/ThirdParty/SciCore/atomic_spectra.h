@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "gwsstdtypes.h"
+#include "core_types.h"
 
 #include <string>
 #include <vector>
@@ -17,7 +17,7 @@
  * 纯静态函数、SI/eV 单位、double 精度、不依赖 Actor/World。
  * 覆盖：Rydberg 公式（含约化质量修正）、Bohr 能级、Balmer/Lyman/Paschen 线系、电子排布构造原理。
  */
-namespace GwsAtomSpectraSolver
+namespace AtomicSpectra
 {
 	/** 类氢原子核电荷数 Z 的 Rydberg 常数（m^-1），含约化质量修正。 */
 	double RydbergConstantPerMeter(int32_t AtomicNumber);

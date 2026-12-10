@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "gwsstdtypes.h"
+#include "core_types.h"
 
 #include <string>
 #include <vector>
@@ -17,7 +17,7 @@
  * 纯静态函数，不依赖 Actor/World，可在任意线程调用；全部 SI 单位、double 精度。
  * 覆盖：驻波/共振、多普勒、音速随温度、声强级 dB、干涉拍频。
  */
-namespace GwsAcousticsSolver
+namespace Acoustics
 {
 	/** 干燥空气音速（T 摄氏度）：v = 331.3 * sqrt(1 + T / 273.15) m/s。 */
 	double SpeedOfSoundAirMps(double TemperatureCelsius);

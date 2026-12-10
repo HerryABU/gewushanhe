@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "gwsstdtypes.h"
+#include "core_types.h"
 
 #include <string>
 #include <vector>
@@ -17,7 +17,7 @@
  * 纯静态函数、SI 单位、double 精度、不依赖 Actor/World。
  * 覆盖：时间膨胀、长度收缩、同时的相对性(洛伦兹变换)、质能、光子红移/蓝移、弱场引力透镜。
  */
-namespace GwsRelativitySolver
+namespace Relativity
 {
 	/** 真空光速 m/s（SI 定义值）。 */
 	double LightSpeedMps();

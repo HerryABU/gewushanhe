@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "gwsstdtypes.h"
+#include "core_types.h"
 
 #include <string>
 #include <vector>
@@ -17,7 +17,7 @@
  * 纯静态函数、SI 单位、double 精度、不依赖 Actor/World。
  * 覆盖：斯涅尔定律、全反射、薄透镜成像、棱镜色散(Cauchy)、双缝干涉、偏振(Malus)、光行时 1/c。
  */
-namespace GwsOpticsSolver
+namespace Optics
 {
 	/** 真空光速 m/s（SI 定义值）。 */
 	double VacuumLightSpeedMps();

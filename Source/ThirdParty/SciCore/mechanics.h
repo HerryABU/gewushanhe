@@ -3,16 +3,16 @@
 
 #pragma once
 
-#include "gwsstdtypes.h"
+#include "core_types.h"
 
 #include <cmath>
 
 /**
  * 物理力学计算核心（纯标准 C++，零 UE 头、零 UE 库）。
- * UE 侧的 GwsMechanicsSolver（public/lab/gwsmechanicssolver.h）只做数据协议适配与转发。
+ * UE 侧的 MechanicsSolver（legacy UE solver）只做数据协议适配与转发。
  * 全部 double；确定性；可独立编译、独立单测（不依赖 UE6）。
  */
-namespace GwsMechanicsStd
+namespace Mechanics
 {
 	/** 单摆小角度周期 T = 2π√(L/g)（秒）。 */
 	inline double PendulumPeriodSeconds(double LengthM, double GravityMps2)

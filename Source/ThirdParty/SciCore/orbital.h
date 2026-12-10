@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "gwsstdtypes.h"
+#include "core_types.h"
 
 #include <string>
 #include <vector>
@@ -18,7 +18,7 @@
  * 覆盖：径向节点 n-l-1、角度节点 l、Y_lm 离散采样表（实球谐）、sp/sp2/sp3 杂化几何角。
  * 延伸方向严格按 m 量子数对齐坐标轴，p_x/p_y/p_z 不任意旋转。
  */
-namespace GwsOrbitalSolver
+namespace Orbital
 {
 	/** 径向节点数 = n - l - 1；非法量子数返回 0。 */
 	int32_t RadialNodes(int32_t N, int32_t L);

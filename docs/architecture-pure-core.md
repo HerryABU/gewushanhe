@@ -107,7 +107,7 @@ private:
 用户明确要求：**CAS、物/理/化/地计算引擎、GGB 移植——代码里不 #include 任何 UE 头文件、
 不链接 UE 库，完全独立 UE**（为 UE6 迁移）。
 
-### 已落地：Source/ThirdParty/GwsStd/（纯标准 C++ 计算库）
+### 已落地：Source/ThirdParty/SciCore/（纯标准 C++ 计算库，去 gws 前缀专业命名）
 
 25 个头文件，全部：
 - 只 include 标准库（`<string>/<vector>/<map>/<cmath>/<cstdint>` 等）；
@@ -123,7 +123,7 @@ private:
 
 ### 门禁
 
-`python tools/scripts/check-std-calclibs.py`：扫描 GwsStd 禁止 UE token + g++ 独立编译，
+`python tools/scripts/check-std-calclibs.py`：扫描 SciCore 禁止 UE token + g++ 独立编译，
 任一违规 exit 1。当前 25/25 通过。
 
 ### 数据资产
@@ -134,7 +134,7 @@ VSOP87B 截断系数（真实 IMCCE 数据，via cosinekitty/astronomy）：
 
 ### 边界与剩余
 
-- **纯 std 库已可用**：新计算逻辑直接 include `Source/ThirdParty/GwsStd/*.h`，零 UE。
+- **纯 std 库已可用**：新计算逻辑直接 include `Source/ThirdParty/SciCore/*.h`，零 UE。
 - **UE 侧旧库仍在原路径**（`Source/gewushanhe/public/{core,lab,ggbport,environment}`）：
   它们仍用 UE 类型；调用点切到纯 std 库需要 std::string↔FString 适配（下阶段）。
 - 本轮按用户惯例只写代码、未启动 UE 编译；纯 std 库用 g++ 独立验证。

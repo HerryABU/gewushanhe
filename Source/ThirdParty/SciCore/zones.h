@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "gwsstdtypes.h"
+#include "core_types.h"
 
 #include <string>
 #include <vector>
@@ -15,15 +15,15 @@
 
 /**
  * 邻接拓扑预加载核心（纯 C++，零 UE 框架依赖）。
- * 从 UGwsZoneLoadingSubsystem 抽出：区块注册、邻接校验、待加载集合管理。
+ * 从 UE shell 抽出：区块注册、邻接校验、待加载集合管理。
  * 用纯 FZoneEntry（不依赖壳层的 UE 结构体），壳层注册时做值语义转换。
  * 绝不生成 MC 式网格（需求 7.1）。委托广播留 UE 壳。
  */
-namespace GwsZoneLoadingCore
+namespace Zones
 {
 	struct FZoneEntry
 	{
-		std::string ZoneId = GwsStdNone;
+		std::string ZoneId = NoneId;
 		std::vector<std::string> Neighbors;
 		int32_t DefaultPriority = 0;
 	};

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "gwsstdtypes.h"
+#include "core_types.h"
 
 #include <string>
 #include <vector>
@@ -11,20 +11,20 @@
 #include <cmath>
 #include <cstdint>
 #include <algorithm>
-#include "gwstypes.h"
+#include "types.h"
 
 /**
  * 世界路由判定逻辑（纯 C++ 层，零 UE 框架依赖）。
- * 从 UGwsWorldRouterSubsystem 抽出：OpenWorld 的校验规则 + 当前世界状态。
+ * 从 UE shell 抽出：OpenWorld 的校验规则 + 当前世界状态。
  * UE 壳负责 Registry(UObject) 引用、委托广播、蓝图；本核心只接收世界描述数组做判定。
  * 见 docs/architecture-pure-core.md。
  */
-namespace GwsWorldRouterCore
+namespace Routing
 {
 	/** 路由状态（无 UObject）。 */
 	struct FCore
 	{
-		std::string CurrentWorldId = GwsStdNone;
+		std::string CurrentWorldId = NoneId;
 	};
 
 	/**
@@ -35,6 +35,6 @@ namespace GwsWorldRouterCore
 	 * @param Transition 切换载荷（必须携带有效 JulianDay，禁止时间重置）
 	 * @return 通过校验返回 true 并更新 Core.CurrentWorldId
 	 */
-	bool OpenWorld(FCore& Core, const std::vector<FGwsWorldDescriptor>& Worlds,
-		std::string WorldId, std::string EntryPointId, const FGwsTransitionData& Transition);
+	bool OpenWorld(FCore& Core, const std::vector<FWorldDescriptor>& Worlds,
+		std::string WorldId, std::string EntryPointId, const FTransitionData& Transition);
 }

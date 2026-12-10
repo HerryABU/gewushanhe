@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "gwsstdtypes.h"
+#include "core_types.h"
 
 #include <string>
 #include <vector>
@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <cmath>
 
-enum class EGwsWorldType : uint8_t
+enum class EWorldType : uint8_t
 {
 	Outer,
 	Lower,
@@ -19,14 +19,14 @@ enum class EGwsWorldType : uint8_t
 	Meta
 };
 
-enum class EGwsGeoProfile : uint8_t
+enum class EGeoProfile : uint8_t
 {
 	None,
 	Earth,
 	Fictional
 };
 
-enum class EGwsDoorKind : uint8_t
+enum class EDoorKind : uint8_t
 {
 	Entry,
 	ShanheScroll,
@@ -41,7 +41,7 @@ enum class EGwsDoorKind : uint8_t
 	InnerWorldGate
 };
 
-enum class EGwsCardCode : uint8_t
+enum class ECardCode : uint8_t
 {
 	NI,
 	NO,
@@ -49,13 +49,13 @@ enum class EGwsCardCode : uint8_t
 	MB
 };
 
-enum class EGwsTransformVisibility : uint8_t
+enum class ETransformVisibility : uint8_t
 {
 	InvisibleToOthers,
 	VisibleToOthers
 };
 
-enum class EGwsContinent : uint8_t
+enum class EContinent : uint8_t
 {
 	Asia,
 	Europe,
@@ -66,7 +66,7 @@ enum class EGwsContinent : uint8_t
 	Antarctica
 };
 
-struct FGwsTimeAnchor
+struct FTimeAnchor
 {
 
 	double InitialJulianDay = 2460000.5;
@@ -78,30 +78,30 @@ struct FGwsTimeAnchor
 	float TimeScale = 1.0f;
 };
 
-struct FGwsWorldDescriptor
+struct FWorldDescriptor
 {
 
 	std::string WorldId = std::string();
 
 	std::string DisplayNameKey;
 
-	EGwsWorldType WorldType = EGwsWorldType::Lower;
+	EWorldType WorldType = EWorldType::Lower;
 
 	std::string PackagePath;
 
-	EGwsGeoProfile GeoProfile = EGwsGeoProfile::Earth;
+	EGeoProfile GeoProfile = EGeoProfile::Earth;
 
-	FGwsTimeAnchor TimeAnchor;
+	FTimeAnchor TimeAnchor;
 
 	bool bEnabled = true;
 };
 
-struct FGwsDoorSpec
+struct FDoorSpec
 {
 
 	std::string DoorId = std::string();
 
-	EGwsDoorKind Kind = EGwsDoorKind::Portal;
+	EDoorKind Kind = EDoorKind::Portal;
 
 	std::string SourceWorldId = std::string();
 
@@ -122,17 +122,17 @@ struct FGwsDoorSpec
 	std::string UnlockConditionKey;
 };
 
-struct FGwsCardSpec
+struct FCardSpec
 {
 
 	std::string CardId = std::string();
 
 	std::string AnimalSlug;
 
-	std::vector<EGwsCardCode> SupportedCodes;
+	std::vector<ECardCode> SupportedCodes;
 };
 
-struct FGwsTransitionData
+struct FTransitionData
 {
 
 	std::string Reason = "door";
@@ -142,15 +142,15 @@ struct FGwsTransitionData
 	std::string ActiveCardId = std::string();
 };
 
-namespace GwsTypes
+namespace Types
 {
-	std::string ToSlug(EGwsWorldType Type);
-	std::string ToSlug(EGwsDoorKind Kind);
-	std::string ToSlug(EGwsCardCode Code);
-	std::string ToSlug(EGwsGeoProfile Profile);
+	std::string ToSlug(EWorldType Type);
+	std::string ToSlug(EDoorKind Kind);
+	std::string ToSlug(ECardCode Code);
+	std::string ToSlug(EGeoProfile Profile);
 
-	bool ParseWorldType(const std::string& Slug, EGwsWorldType& OutType);
-	bool ParseDoorKind(const std::string& Slug, EGwsDoorKind& OutKind);
-	bool ParseCardCode(const std::string& Slug, EGwsCardCode& OutCode);
-	bool ParseGeoProfile(const std::string& Slug, EGwsGeoProfile& OutProfile);
+	bool ParseWorldType(const std::string& Slug, EWorldType& OutType);
+	bool ParseDoorKind(const std::string& Slug, EDoorKind& OutKind);
+	bool ParseCardCode(const std::string& Slug, ECardCode& OutCode);
+	bool ParseGeoProfile(const std::string& Slug, EGeoProfile& OutProfile);
 }
