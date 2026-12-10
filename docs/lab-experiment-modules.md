@@ -207,3 +207,29 @@
 
 **修改清单**：仅新增模块；既有求解器未改；未引入第三方库。
 本轮按要求**未做编译/渲染测试**，仅静态核对 UE API（SSlider/SButton/GwsDraw 签名）与 Python 拟合自检。
+
+## 11. 普通分子绘制 + 红蓝电子云（2026-12-10）
+
+参考竞品 KingDraw 的"普通分子怎么画"（线圈/球棍/空间填充 + 电子云绘图元素），
+补齐分子电子云显示能力。注意：KingDraw 的"电子云"是结构式编辑器里的绘图符号，
+本项目做的是**按电负性着色的静电势示意**（δ− 红 / δ+ 蓝 / 中性灰），教学定性用途，
+不是量化 MEP 等值面。
+
+### 11.1 C++（UE 薄壳）
+- `SMoleculeViewer` 扩展第四视图 `ElectronCloud`（`EViewMode::ElectronCloud`）：
+  - `SetMolecule` 的 Labels 明确为元素符号，据此调 `GwsElectronicEffect::BondPolarity` +
+    `BondColorStrength` + `ChargeColor` 算每个原子的 δ± 配色；
+  - 电子云晕圈：三层 `GwsDraw::DrawDisc` 半透明叠加（外淡内浓），模拟密度衰减；
+  - 新增 `MakeEthanol()` 示例（含 O 的 δ− 红端）、元素标签、红蓝图例；
+  - `SetViewMode` 上限 0..3。
+- 复用既有：GwsOrganicStructure（键线式解析/3D 构象）、GwsDraw（解析圆）、GwsElectronicEffect（配色）。
+
+### 11.2 HTML 交互演示页
+`docs/molecule-electron-cloud.html`，独立可打开、无外部依赖：
+- 6 个分子（苯/乙醇/水/丙酮/氨/乙酸）、四种视图、拖动旋转/滚轮缩放、自动旋转开关；
+- 电子云视图按 Pauling 电负性差给原子染红蓝晕圈；
+- URL hash 支持 `#ethanol,3` 直达（分享/自动化用）。
+- 验证：JS 语法检查通过（node --check）；浏览器实际打开，标签标题 `[ethanol v3]` 确认状态正确，
+  canvas HUD 显示"乙醇 C2H5OH / 电子云·红蓝静电势示意"。
+
+本轮按要求只写代码与演示页，未跑 UE 编译。

@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
+<title>普通分子绘制 · 电子云分布（红蓝）交互演示</title>
+<style>
+  :root{
+    --bg:#0b1020; --card:#141b30; --line:#232c4a; --text:#e6ebf7;
+    --muted:#93a0bd; --accent:#6fa8ff; --red:#f24b4b; --blue:#3b7ff5; --warn:#ffb454;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:radial-gradient(1200px 600px at 30% -10%, #131b36 0%, var(--bg) 60%);
+    color:var(--text); font-family:"Microsoft YaHei","PingFang SC","Segoe UI",sans-serif; min-height:100vh;}
+  .wrap{max-width:1360px; margin:0 auto; padding:20px 18px 46px;}
+  header h1{font-size:23px; letter-spacing:.5px;} header h1 .hl{color:var(--accent);}
+  header p{color:var(--muted); font-size:13px; margin-top:5px;}
+  .warn{margin:14px 0; padding:12px 16px; border-radius:12px; font-size:13px; line-height:1.85;
+    background:linear-gradient(90deg,#33260f,#101728); border:1px solid #6b5324;}
+  .warn b{color:var(--warn);}
+  .grid{display:grid; grid-template-columns:1fr 342px; gap:16px; align-items:start;}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px;}
+  .card h3{font-size:14.5px; margin-bottom:10px; display:flex; align-items:center; gap:8px;}
+  .card h3::before{content:""; width:4px; height:15px; border-radius:2px; background:var(--accent);}
+  canvas{display:block; width:100%; height:auto; border-radius:10px; background:#0a0f1e; border:1px solid var(--line);}
+  .controls{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px;}
+  button{border:1.5px solid var(--line); background:#182238; color:var(--text);
+    border-radius:9px; padding:7px 13px; font-size:13px; cursor:pointer; font-family:inherit; transition:all .15s;}
+  button:hover{border-color:var(--accent); color:var(--accent);}
+  button.on{background:#1c3a6e; border-color:var(--accent); color:#cfe2ff; font-weight:600;}
+  .chip{border:1.5px solid var(--line); background:#182238; color:var(--muted);
+    border-radius:999px; padding:5px 11px; font-size:12.5px; cursor:pointer; transition:all .15s;}
+  .chip.active{background:#24457c; border-color:var(--accent); color:#fff;}
+  .chips{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;}
+  .stat{font-size:12.2px; color:var(--muted); margin-top:10px; line-height:1.8;}
+  .stat b{color:#cfe2ff;}
+  .formula{background:#0f1830; border-radius:8px; padding:7px 10px; font-size:12.5px;
+    color:#cfe2ff; margin:8px 0; line-height:1.7;}
+  .formula i{color:var(--warn); font-style:normal;}
+  .swatch{display:inline-block; width:14px; height:14px; border-radius:50%; vertical-align:middle;}
+  .hint{font-size:11.5px; color:var(--muted); line-height:1.7; margin-top:8px;}
+  @media (max-width:1020px){ .grid{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>普通分子绘制 · <span class="hl">电子云分布</span>（红蓝）交互演示</h1>
+    <p>参考 KingDraw「普通分子怎么画」+ 静电势红蓝示意 —— 四种视图切换，点分子换结构</p>
+  </header>
+
+  <div class="warn">
+    ⚠ 先厘清：这里的<b>电子云/红蓝色</b>是<b>静电势示意</b>——<b style="color:#f24b4b">红 = 富电子 δ−</b>（电负性大的原子，如 O/N/F）、
+    <b style="color:#3b7ff5">蓝 = 缺电子 δ+</b>（相连的 C/H）、灰色 = 非极性键。
+    它是<b>定性教学示意</b>，不是量化 MEP 等值面；与量子化学的真实电子密度云不同。
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h3>分子视图 <small>拖动旋转 · 滚轮缩放</small></h3>
+        <canvas id="cv" width="960" height="560"></canvas>
+        <div class="controls">
+          <button id="v0" class="on">线圈式</button>
+          <button id="v1">球棍模型</button>
+          <button id="v2">空间填充</button>
+          <button id="v3">电子云（红蓝）</button>
+          <button id="rot" class="on">自动旋转</button>
+        </div>
+      </div>
+    </div>
+    <aside>
+      <div class="card">
+        <h3>选择分子</h3>
+        <div class="chips" id="mols"></div>
+        <div class="stat" id="molinfo"></div>
+      </div>
+      <div class="card" style="margin-top:16px;">
+        <h3>原理要点</h3>
+        <div class="formula">电负性差：<i>Δχ = |χ(A) − χ(B)|</i></div>
+        <div class="formula">δ− 端：电负性大者　δ+ 端：电负性小者</div>
+        <div class="formula">配色：<span class="swatch" style="background:#f24b4b"></span> 富电子　
+          <span class="swatch" style="background:#8a90a0"></span> 中性　
+          <span class="swatch" style="background:#3b7ff5"></span> 缺电子</div>
+        <p class="hint">
+          分子空间结构若不清楚，可用 KingDraw 查看（手机/电脑均支持）：
+          <a href="https://www.kingdraw.cn/index?name=download" target="_blank" style="color:#6fa8ff">下载 KingDraw</a>。
+          KingDraw 的「电子云」是结构式编辑器里的绘图元素；本页做的是<b style="color:#fff">按电负性着色的电子云示意</b>，
+          用于化学实验教学。
+        </p>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+"use strict";
+var cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+var W=960,H=560;
+(function(){var d=Math.min(window.devicePixelRatio||1,2);cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);})();
+
+var EN={H:2.20,C:2.55,N:3.04,O:3.44,F:3.98,P:2.19,S:2.58,Cl:3.16,Br:2.96,I:2.66};
+function clamp(v,a,b){return v<a?a:(v>b?b:v);}
+
+// 分子库：atoms=[元素符号,x,y,z(近似)], bonds=[i,j,order]
+var MOLS={
+  'benzene':{name:'苯 C6H6', atoms:[], bonds:[], note:'非极性：六个 C 电负性相同，电子云视图各碳均为中性灰'},
+  'ethanol':{name:'乙醇 C2H5OH',
+    atoms:[['C',-0.72,-0.28,0],['C',-0.24,0.18,0],['O',0.28,-0.24,0],['H',0.72,0.20,0],
+           ['H',-0.95,0.15,0.3],['H',-0.70,-0.70,-0.3],['H',-0.10,0.55,0.2],['H',-0.35,0.45,-0.3]],
+    bonds:[[0,1,1],[1,2,1],[2,3,1],[0,4,1],[0,5,1],[1,6,1],[1,7,1]],
+    note:'O 端 δ− 红；相连的 C 与羟基 H 显 δ+ 蓝'},
+  'water':{name:'水 H2O',
+    atoms:[['O',0,0.1,0],['H',-0.5,-0.45,0],['H',0.5,-0.45,0]],
+    bonds:[[0,1,1],[0,2,1]], note:'O δ− 红、两个 H δ+ 蓝，典型极性分子'},
+  'acetone':{name:'丙酮 C3H6O',
+    atoms:[['C',-0.6,0,0],['C',0.1,0.1,0],['O',0.1,0.85,0],['C',0.75,-0.35,0],
+           ['H',-0.95,0.4,0],['H',-0.95,-0.4,0],['H',0.75,-0.95,0],['H',1.15,-0.1,0],['H',1.1,-0.6,0]],
+    bonds:[[0,1,1],[1,2,2],[1,3,1],[0,4,1],[0,5,1],[3,6,1],[3,7,1],[3,8,1]],
+    note:'羰基 O δ− 红、羰基 C δ+ 蓝'},
+  'ammonia':{name:'氨 NH3',
+    atoms:[['N',0,0.15,0],['H',-0.55,-0.4,0],['H',0.55,-0.4,0],['H',0,-0.1,0.6]],
+    bonds:[[0,1,1],[0,2,1],[0,3,1]], note:'N δ− 红、三个 H δ+ 蓝'},
+  'acetic':{name:'乙酸 CH3COOH',
+    atoms:[['C',-0.7,-0.2,0],['C',0.05,0.15,0],['O',0.8,0.5,0],['O',0.15,-0.6,0],
+           ['H',-1.0,0.3,0],['H',-0.95,-0.75,0],['H',-0.55,-0.2,0.5],['H',0.6,-0.75,0]],
+    bonds:[[0,1,1],[1,2,2],[1,3,1],[3,7,1],[0,4,1],[0,5,1],[0,6,1]],
+    note:'羧基两个 O 都 δ− 红，羰基 C 与羟基 H δ+ 蓝'}
+};
+(function(){
+  for(var i=0;i<6;i++){var a=2*Math.PI*i/6+Math.PI/6;MOLS.benzene.atoms.push(['C',Math.cos(a)*0.8,Math.sin(a)*0.8,0]);}
+  for(var i=0;i<6;i++){MOLS.benzene.bonds.push([i,(i+1)%6,i%2?1:2]);}
+})();
+
+var S={mol:'benzene',view:0,yaw:0.5,pitch:0.35,scale:1,rot:true};
+function mol(){return MOLS[S.mol];}
+
+function chargeStrength(i){
+  var m=mol(), el=m.atoms[i][0], best=0;
+  for(var b of m.bonds){
+    var o=-1; if(b[0]===i)o=b[1]; else if(b[1]===i)o=b[0];
+    if(o<0||o===i)continue;
+    var d=EN[el]-EN[m.atoms[o][0]];
+    var s=clamp(d/1.5,-1,1);
+    if(Math.abs(s)>Math.abs(best))best=s;
+  }
+  return best;
+}
+function rgb(strength){
+  if(Math.abs(strength)<0.02)return [138,144,160];
+  var t=clamp(Math.abs(strength),0,1);
+  var cold=[59,127,245], warm=[242,75,75], neu=[138,144,160];
+  var tgt=strength<0?warm:cold;
+  return [0,1,2].map(k=>Math.round(neu[k]+(tgt[k]-neu[k])*t));
+}
+function rgba(c,a){return 'rgba('+c[0]+','+c[1]+','+c[2]+','+a+')';}
+function project(p){
+  var x=p[1],y=p[2],z=p[3];
+  var cy=Math.cos(S.yaw),sy=Math.sin(S.yaw),cp=Math.cos(S.pitch),sp=Math.sin(S.pitch);
+  var x1=x*cy+z*sy, z1=-x*sy+z*cy;
+  var y2=y*cp-z1*sp;
+  var sc=Math.min(W,H)*0.30*S.scale;
+  return [W/2+x1*sc, H/2-y2*sc, z1];
+}
+function disc(x,y,r,color,a){ctx.beginPath();ctx.arc(x,y,r,0,6.2832);ctx.fillStyle=rgba(color,a);ctx.fill();}
+
+function render(dt){
+  ctx.clearRect(0,0,W,H);
+  var bg=ctx.createRadialGradient(W/2,H/2,60,W/2,H/2,520);
+  bg.addColorStop(0,'rgba(36,54,96,0.30)');bg.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  var m=mol();
+
+  // bonds
+  var bw=S.view===0?2:5;
+  for(var b of m.bonds){
+    var pa=project(m.atoms[b[0]]),pb=project(m.atoms[b[1]]);
+    ctx.strokeStyle='rgba(200,208,224,'+(S.view===0?0.9:0.75)+')';ctx.lineWidth=bw;
+    ctx.beginPath();ctx.moveTo(pa[0],pa[1]);ctx.lineTo(pb[0],pb[1]);ctx.stroke();
+    if(S.view===0&&b[2]===2){ // inner double stroke
+      ctx.strokeStyle='rgba(240,190,80,0.85)';ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.moveTo(pa[0]*0.96+W*0.02,pa[1]*0.96+H*0.02);
+      ctx.lineTo(pb[0]*0.96+W*0.02,pb[1]*0.96+H*0.02);ctx.stroke();
+    }
+  }
+
+  // electron cloud halos
+  if(S.view===3){
+    for(var i=0;i<m.atoms.length;i++){
+      var p=project(m.atoms[i]), c=rgb(chargeStrength(i));
+      var R=Math.min(W,H)*0.10*(0.75+0.25*Math.abs(chargeStrength(i)))*S.scale;
+      disc(p[0],p[1],R,c,0.10);disc(p[0],p[1],R*0.76,c,0.16);disc(p[0],p[1],R*0.52,c,0.24);
+    }
+  }
+
+  // atoms
+  var R0=S.view===2?Math.min(W,H)*0.085:(S.view===1||S.view===3)?Math.min(W,H)*0.045:Math.min(W,H)*0.018;
+  for(var i=0;i<m.atoms.length;i++){
+    var p=project(m.atoms[i]);
+    if(S.view===0){disc(p[0],p[1],R0,[120,180,240],0.95);}
+    else{
+      var base=[90,150,220];
+      disc(p[0],p[1],R0,base,1);
+      disc(p[0]-R0*0.25,p[1]-R0*0.25,R0*0.35,[255,255,255],0.45);
+      if(S.view===1||S.view===3){
+        ctx.fillStyle='#08101f';ctx.font='bold 13px sans-serif';ctx.textAlign='center';
+        ctx.fillText(m.atoms[i][0],p[0],p[1]+5);
+      }
+    }
+  }
+
+  // HUD
+  ctx.fillStyle='#fff';ctx.font='bold 16px sans-serif';ctx.textAlign='left';
+  ctx.fillText(m.name,18,30);
+  ctx.fillStyle='#93a0bd';ctx.font='12px sans-serif';
+  var captions=['线圈式 skeletal','球棍模型 ball-and-stick','空间填充 space-filling','电子云 · 红蓝静电势示意'];
+  ctx.fillText(captions[S.view],18,52);
+  if(S.view===3){
+    ctx.fillStyle='#f24b4b';ctx.fillText('● 富电子 δ−',18,H-46);
+    ctx.fillStyle='#8a90a0';ctx.fillText('● 中性',130,H-46);
+    ctx.fillStyle='#3b7ff5';ctx.fillText('● 缺电子 δ+',220,H-46);
+  }
+}
+var last=0;
+function loop(t){var dt=(t-last)/1000;last=t;if(!(dt>0)||dt>0.1)dt=0.016;
+  if(S.rot)S.yaw+=dt*0.16;render(dt);requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+
+// interaction
+cv.addEventListener('mousedown',e=>{S.drag=true;S.lx=e.clientX;S.ly=e.clientY;});
+window.addEventListener('mouseup',()=>S.drag=false);
+window.addEventListener('mousemove',e=>{if(!S.drag)return;S.yaw+=(e.clientX-S.lx)*0.008;
+  S.pitch=clamp(S.pitch+(e.clientY-S.ly)*0.008,-1.45,1.45);S.lx=e.clientX;S.ly=e.clientY;});
+cv.addEventListener('wheel',e=>{e.preventDefault();S.scale=clamp(S.scale*(e.deltaY<0?1.1:0.9),0.4,2.4);},{passive:false});
+
+function setView(v){
+  S.view=v;for(var i=0;i<4;i++)document.getElementById('v'+i).classList.toggle('on',i===v);
+}
+for(var i=0;i<4;i++)(function(k){document.getElementById('v'+k).onclick=()=>setView(k);})(i);
+document.getElementById('rot').onclick=function(){S.rot=!S.rot;this.classList.toggle('on',S.rot);};
+
+var nav=document.getElementById('mols');
+for(var key in MOLS)(function(k){
+  var b=document.createElement('div');b.className='chip'+(k===S.mol?' active':'');b.textContent=MOLS[k].name;
+  b.onclick=function(){S.mol=k;S.scale=1;
+    document.querySelectorAll('.chip').forEach(x=>x.classList.remove('active'));b.classList.add('active');
+    document.getElementById('molinfo').innerHTML='<b>'+MOLS[k].name+'</b><br>'+MOLS[k].note;};
+  nav.appendChild(b);
+})(key);
+document.getElementById('molinfo').innerHTML='<b>'+MOLS[S.mol].name+'</b><br>'+MOLS[S.mol].note;
+
+// URL hash 支持：#ethanol / #ethanol,3 —— 便于分享与自动化测试
+(function start(){
+  var h=decodeURIComponent((location.hash||'').replace('#',''));
+  var parts=h.split(','), mol=parts[0], v=parts[1];
+  if(mol&&MOLS[mol]){
+    S.mol=mol;
+    document.querySelectorAll('.chip').forEach(function(x){
+      x.classList.toggle('active', x.textContent===MOLS[mol].name);
+    });
+    document.getElementById('molinfo').innerHTML='<b>'+MOLS[mol].name+'</b><br>'+MOLS[mol].note;
+  }
+  if(v&&/^[0-3]$/.test(v)) setView(+v);
+  document.title='['+S.mol+' v'+S.view+'] 分子电子云演示';
+})();
+</script>
+</body>
+</html>
