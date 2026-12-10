@@ -154,3 +154,18 @@ UE API 兼容性只做了静态核对（`FMath::LogX` 替代不存在的 `Log10`
 - 未做：ZIP 解压（用 UE 内置 FCompression，留作调用方接入）、P3 与 GwsDynamicGeometry 的合并评估。
 - 全部 MSVC 现场编译、无 GCC 产物、无旧坑（Log10/IsInf/TMap 花括号/PI 宏）；手性经 GwsFrame。
 - 只写代码未启动（按惯例）。
+
+## 10. GGB 移植 P4 完成 + P3 桥接（2026-12-10）
+
+- **P4 完成**：`GgbZipReader.h/.cpp` + `GgbInflate.cpp`——ZIP EOCD/central directory/local header 解析，
+  raw-DEFLATE **纯 C++ 自实现**（RFC1951：fixed + dynamic Huffman + LZ77 复制，MSB-first canonical 解码），
+  stored 直接拷贝；不引第三方库、不依赖 UE 压缩后端。
+  - 关键修正：最初试图给 raw deflate 补 zlib 头 + adler32 交 `FCompression::UncompressMemory`，
+    自检发现 adler32 需对**原文**计算（压缩时未知），且 UE5.8 的 zlib 后端不明确 → 改为纯自实现，彻底解耦。
+  - 自检：Python 构造真实 .ggb（deflate/dynamic Huffman 块），逐行复刻 C++ inflate 算法解开原文；
+    MSB-first 解码修正后 PURE INFLATE OK。按惯例未启动 UE 编译。
+- **P3 桥接**：`lab/gwsggbgeometrybridge.h/.cpp`——`GgbConstruction` → `GwsDynamicGeometry` 构造
+  （类型映射 + 依赖边复制 + DAG 校验），`EvaluateToValue` 用 GGB 表达式求值驱动数值。
+  两个内核都不修改，桥接只读转换。
+- **解耦红线（用户强调）**：新增纯层文件只 include CoreMinimal + 纯数据头；
+  零 GameFramework/Widgets/Actor/Subsystem/UInterface/Compression 依赖；薄壳（Actor/Slate）仍在更上层。
