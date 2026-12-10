@@ -103,3 +103,15 @@
 - 仍在原路径的 UE 库（public/{core,lab,environment,ggbport}）保留 UE 类型供现有调用点使用；
   切换调用点到纯 std 库需 std::string↔FString 适配，属下阶段。
 - 数据资产：真实 VSOP87B 截断系数（IMCCE，779 项）落地 `Content/geo/astronomy/planets/`。
+
+
+## 七、剩余 P1/P2 收尾（2026-12-10）
+
+- 88 星座亮星表：`Content/geo/astronomy/constellations.json` + `SciCore/constellations.h`（验收 8.A.2.1）；
+- VSOP87B 截断星历：`Content/geo/astronomy/planets/VSOP87-truncated.csv` + `SciCore/ephemeris.h`（J2000 误差 <0.05°，17 项自检）；
+- DEM/曲率：`SciCore/terrain.h`（WGS84、ENU、DEM 采样）；
+- 气候/洋流/季风：`Content/geo/climate/*.json` + `SciCore/climate_data.h`；
+- MB 形态差异：`SciCore/morphology.h` + `Content/main/card/morphology-config.json`（资产级校验，非 UI 伪装）；
+- 动物科普：`SciCore/encyclopedia.h` + `Content/main/card/encyclopedia.json`（真实分布+柯本带+实验联动，已审核标记）；
+- UE 物理七项验证代码：`Source/gewushanhe/private/tests/gwsphysicsciqa.cpp`（验收34，按惯例未启动）；
+- Build.cs 加入 SciCore include path；全部 7 个独立 C++ 测试通过。

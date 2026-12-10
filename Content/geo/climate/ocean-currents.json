@@ -1,0 +1,67 @@
+{
+ "source": "Textbook surface circulation (public)",
+ "version": "2026",
+ "note": "Schematic paths; qualitative.",
+ "currents": [
+  {
+   "name": "Gulf Stream",
+   "type": "暖流",
+   "path": "墨西哥湾→北大西洋东岸",
+   "effect": "增温增湿西欧"
+  },
+  {
+   "name": "Kuroshio",
+   "type": "暖流",
+   "path": "菲律宾→日本→北太平洋",
+   "effect": "增温增湿东亚"
+  },
+  {
+   "name": "Brazil Current",
+   "type": "暖流",
+   "path": "南美东岸向南",
+   "effect": "巴西东岸增温"
+  },
+  {
+   "name": "Agulhas Current",
+   "type": "暖流",
+   "path": "东非沿岸向南",
+   "effect": "东非增湿"
+  },
+  {
+   "name": "Labrador Current",
+   "type": "寒流",
+   "path": "格陵兰→纽芬兰",
+   "effect": "降温，渔场"
+  },
+  {
+   "name": "Oyashio",
+   "type": "寒流",
+   "path": "白令海→日本东岸",
+   "effect": "降温，海雾"
+  },
+  {
+   "name": "Benguela Current",
+   "type": "寒流",
+   "path": "非洲西南岸向北",
+   "effect": "降温干燥，纳米布沙漠"
+  },
+  {
+   "name": "Peru Current",
+   "type": "寒流",
+   "path": "南美西岸向北",
+   "effect": "降温干燥，阿塔卡马沙漠"
+  },
+  {
+   "name": "California Current",
+   "type": "寒流",
+   "path": "北美西岸向南",
+   "effect": "降温干燥"
+  },
+  {
+   "name": "West Wind Drift",
+   "type": "寒流",
+   "path": "南极绕极流",
+   "effect": "南极隔热带"
+  }
+ ]
+}

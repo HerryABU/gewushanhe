@@ -1,0 +1,36 @@
+{
+ "source": "Textbook monsoon circulation (public)",
+ "version": "2026",
+ "regions": [
+  {
+   "region": "南亚",
+   "summer": "西南季风(海洋→陆地)",
+   "winter": "东北季风(陆地→海洋)",
+   "effect": "印度/孟加拉雨季-旱季"
+  },
+  {
+   "region": "东亚",
+   "summer": "东南季风",
+   "winter": "西北季风",
+   "effect": "中国东部夏雨冬干"
+  },
+  {
+   "region": "东南亚",
+   "summer": "西南季风",
+   "winter": "东北季风",
+   "effect": "中南半岛干湿季"
+  },
+  {
+   "region": "非洲西部",
+   "summer": "西南季风",
+   "winter": "东北哈马丹风",
+   "effect": "几内亚湾雨季"
+  },
+  {
+   "region": "澳大利亚北部",
+   "summer": "西北季风",
+   "winter": "东南信风",
+   "effect": "澳北夏季雨季"
+  }
+ ]
+}

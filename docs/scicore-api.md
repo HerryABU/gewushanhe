@@ -6,7 +6,7 @@
 > **不 `#include` 任何 UE 头文件、不链接 UE 库、完全独立 UE**。
 > 全部头文件只依赖标准库（`<string>/<vector>/<map>/<cmath>/<cstdint>`），
 > 用 `g++ -std=c++17 -fsyntax-only` 可独立编译（无需 UE include path）。
-> 门禁：`python tools/scripts/check-std-calclibs.py`（当前 26/26 通过）。
+> 门禁：`python tools/scripts/check-std-calclibs.py`（当前 30/30 通过）。
 
 ## 0. 总览：库 → 命名空间 → 功能
 
@@ -29,6 +29,10 @@
 | `ephemeris.h` | `Ephemeris` | 行星星历：VSOP87B 截断级数、会合/冲 |
 | `calendar.h` | `Calendar` | 中国农历：合朔、闰月、72 候 |
 | `constellations.h` | `Constellations` | 88 星座亮星表查询、银心方向 |
+| `terrain.h` | `Terrain` | WGS84 曲率/地平线、DEM 采样/坡度/起伏、大地↔局部 ENU |
+| `climate_data.h` | `ClimateData` | 柯本带推断、洋流/季风数据查询 |
+| `morphology.h` | `Morphology` | 动物形态差异：MB 部分变更的资产级校验 |
+| `encyclopedia.h` | `Encyclopedia` | 动物科普：真实分布/柯本带/实验联动 |
 | `geo_query.h` | `GeoQuery` | 地理查询：太阳/月亮/气候/温度/风/洋流/潮汐/地形阴影 |
 | `particles.h` | `Particles` | 粒子调度：四类表现型、部位覆盖校验、Scalability |
 | `doors.h` | `Doors` | 门核心：注册校验、通行判定 |
@@ -303,3 +307,49 @@ g++ -std=c++17 -I Source/ThirdParty/SciCore tools/calclib-tests/test_constellati
 - UE 侧旧库（`Source/gewushanhe/public/{core,lab,ggbport,environment}`）仍用 UE 类型，
   保留给既有调用点；新计算逻辑直接用本库（include `Source/ThirdParty/SciCore/*.h`）；
 - 数据资产在 `Content/geo/...`、`Content/fx/`，均为公开数据/原创配置，标注来源与版本。
+
+
+---
+
+## 8. 补充库（地形/气候/形态/科普）
+
+### 8.1 地形 `terrain.h` / `Terrain`（需求 8.A.4，WGS84）
+```cpp
+double RadiusAtLatitudeM(double LatDeg), HorizonDistanceM(double ObserverAltM, double LatDeg);
+double CurvatureDropM(double DistanceM, double LatDeg);
+Vec3 GeodeticToEcef(double LatDeg, double LonDeg, double AltM);          // 右手系 ECEF
+Vec3 ToLocalEnu(double Lat, double Lon, double Alt, double OriginLat, double OriginLon, double OriginAlt);
+bool SampleElevation(const FDemGrid&, double Lon, double Lat, double& OutAltM); // 双线性
+double SlopeDegrees(const FDemGrid&, int32_t X, int32_t Y);
+double LocalReliefM(const FDemGrid&, int32_t Cx, int32_t Cy, int32_t RadiusCells);
+bool ParseDemCsv(const std::string&, FDemGrid&, std::string& Err);
+```
+
+### 8.2 气候数据 `climate_data.h` / `ClimateData`（需求 8.A.5-8.A.8）
+```cpp
+std::string GuessKoppenCode(double Lat, double MeanTempC, double RainMm);
+bool FindZone(..., const std::string& Code, FKoppenZone& Out);
+std::vector<FOceanCurrent> CurrentsByType(..., const std::string& Type);
+bool FindMonsoon(..., const std::string& Region, FMonsoon& Out);
+bool ParseKoppen/ParseCurrents/ParseMonsoons(...);
+```
+数据：`Content/geo/climate/{koppen-zones,ocean-currents,monsoon-config}.json`（15 带/10 洋流/5 季风，公开分类数据）。
+
+### 8.3 形态差异 `morphology.h` / `Morphology`（验收5）
+```cpp
+bool HasRealChange(const FPartChange& Part);   // 必须有 SM/Material/Skeleton/BoneMask 实体变更
+void CountChanges(const FMorphConfig&, int32_t& OutChanged, int32_t& OutTotal);
+bool ValidateMb(const FMorphConfig&, std::string& Err); // MB 部分变部分留，禁止 UI 伪装
+std::string CodeSlug(ECardCode); ECardCode CodeFromSlug(const std::string&);
+```
+数据：`Content/main/card/morphology-config.json`（3 张示例卡：MB/AS/NO）。
+
+### 8.4 动物科普 `encyclopedia.h` / `Encyclopedia`（验收10）
+```cpp
+bool FindEntry(..., const std::string& Id, FEntry& Out);
+std::vector<FEntry> ByKoppen(..., const std::string& Zone);
+std::vector<FEntry> ByExperiment(..., const std::string& ExperimentId);
+bool ValidateEntry(const FEntry&, std::string& Err);   // 必须已审核+有分布+柯本带
+bool ParseJson(...);
+```
+数据：`Content/main/card/encyclopedia.json`（5 条已审核，真实分布+柯本带+实验联动）。

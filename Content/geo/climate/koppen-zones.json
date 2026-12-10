@@ -1,0 +1,97 @@
+{
+ "source": "Koppen-Geiger (public classification)",
+ "version": "GG 1954",
+ "note": "Qualitative criteria; educational.",
+ "zones": [
+  {
+   "code": "Af",
+   "name": "热带雨林",
+   "criteria": "最冷月>18°C且全年降水充沛",
+   "regions": "赤道：亚马逊/刚果/印尼"
+  },
+  {
+   "code": "Am",
+   "name": "热带季风",
+   "criteria": "最冷月>18°C，干季短",
+   "regions": "南亚/东南亚"
+  },
+  {
+   "code": "Aw",
+   "name": "热带草原",
+   "criteria": "最冷月>18°C，明显干季",
+   "regions": "非洲萨瓦纳/巴西"
+  },
+  {
+   "code": "BWh",
+   "name": "热带沙漠",
+   "criteria": "炎热干旱，Potential evap >> precip",
+   "regions": "撒哈拉/阿拉伯"
+  },
+  {
+   "code": "BWk",
+   "name": "温带沙漠",
+   "criteria": "凉爽干旱",
+   "regions": "中亚/戈壁"
+  },
+  {
+   "code": "BSh",
+   "name": "热带半干旱",
+   "criteria": "半干旱草原",
+   "regions": "萨赫勒"
+  },
+  {
+   "code": "BSk",
+   "name": "温带半干旱",
+   "criteria": "温带草原",
+   "regions": "蒙古/美国西部"
+  },
+  {
+   "code": "Cfa",
+   "name": "湿润亚热带",
+   "criteria": "最热月>22°C，全年湿润",
+   "regions": "中国东南/美国东南"
+  },
+  {
+   "code": "Cfb",
+   "name": "温带海洋性",
+   "criteria": "最热月<22°C，全年湿润",
+   "regions": "西欧/新西兰"
+  },
+  {
+   "code": "Csa",
+   "name": "地中海气候",
+   "criteria": "炎热干燥夏，温和多雨冬",
+   "regions": "地中海沿岸"
+  },
+  {
+   "code": "Csb",
+   "name": "凉夏地中海",
+   "criteria": "夏季干凉",
+   "regions": "加州/智利中部"
+  },
+  {
+   "code": "Dfa",
+   "name": "湿润大陆性",
+   "criteria": "寒冷冬，炎热夏",
+   "regions": "中国东北/美国中西部"
+  },
+  {
+   "code": "Dfc",
+   "name": "亚寒带针叶林",
+   "criteria": "寒冷冬，凉爽短夏",
+   "regions": "西伯利亚/加拿大"
+  },
+  {
+   "code": "ET",
+   "name": "苔原",
+   "criteria": "最热月0-10°C",
+   "regions": "北极圈沿岸"
+  },
+  {
+   "code": "EF",
+   "name": "冰原",
+   "criteria": "全年<0°C",
+   "regions": "南极/格陵兰"
+  }
+ ]
+}

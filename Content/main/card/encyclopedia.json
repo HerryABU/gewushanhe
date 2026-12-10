@@ -1,0 +1,47 @@
+{
+ "source": "Original educational entries; distribution from public zoogeography; reviewed flag for content audit",
+ "version": "1.0",
+ "note": "Real distribution + Koppen zones + experiment cross-refs (req section 10 / acceptance 10).",
+ "entries": [
+  {
+   "id": "penguin-emperor", "nameZh": "帝企鹅", "latinName": "Aptenodytes forsteri",
+   "distribution": "南极大陆沿岸及近海冰架",
+   "koppenZones": ["EF", "ET"],
+   "experimentRefs": ["PHY-THERMO", "PHY-HEAT-INSULATION"],
+   "fact": "帝企鹅靠密集集群、厚脂肪层与逆流热交换抵御极寒；集群可使体热损失大幅下降。",
+   "reviewed": true
+  },
+  {
+   "id": "camel-dromedary", "nameZh": "单峰骆驼", "latinName": "Camelus dromedarius",
+   "distribution": "北非、阿拉伯半岛与中亚干旱区",
+   "koppenZones": ["BWh", "BWk"],
+   "experimentRefs": ["PHY-THERMO", "BIO-OSMOREGULATION"],
+   "fact": "驼峰储存脂肪而非水，代谢脂肪可产生代谢水；鼻腔结构减少呼吸失水。",
+   "reviewed": true
+  },
+  {
+   "id": "tiger-amur", "nameZh": "东北虎", "latinName": "Panthera tigris altaica",
+   "distribution": "俄罗斯远东、中国东北及朝鲜北部的温带针阔混交林",
+   "koppenZones": ["Dfc", "Dfa"],
+   "experimentRefs": ["PHY-OPTICS", "BIO-ADAPTATION"],
+   "fact": "东北虎冬季毛皮厚密，条纹在雪地林间形成破坏性伪装；领地面积大。",
+   "reviewed": true
+  },
+  {
+   "id": "eagle-golden", "nameZh": "金雕", "latinName": "Aquila chrysaetos",
+   "distribution": "欧亚大陆、北美与北非的山地高原",
+   "koppenZones": ["Dfc", "Cfb", "BSk"],
+   "experimentRefs": ["PHY-MECHANICS", "PHY-OPTICS"],
+   "fact": "金雕依靠宽翼在上气流中盘旋省力，视觉敏锐可在高空锁定猎物。",
+   "reviewed": true
+  },
+  {
+   "id": "flyingfish", "nameZh": "飞鱼", "latinName": "Exocoetidae",
+   "distribution": "热带与亚热带海洋上层水域",
+   "koppenZones": ["Af", "Am"],
+   "experimentRefs": ["PHY-MECHANICS", "PHY-FLUID"],
+   "fact": "飞鱼高速游动后跃出水面，展开胸鳍借滑翔空气动力逃离天敌。",
+   "reviewed": true
+  }
+ ]
+}

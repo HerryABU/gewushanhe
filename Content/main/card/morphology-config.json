@@ -1,0 +1,35 @@
+{
+ "source": "Original config for MB partial-metamorphosis (req section 3 / acceptance 5)",
+ "version": "1.0",
+ "note": "Tags reference UE assets by tag, not hardcoded paths. MB must change part assets, not UI text.",
+ "configs": [
+  {
+   "card_id": "card-tiger-mb",
+   "code": "MB",
+   "parts": [
+    {"part": "head", "mesh": "SK-tiger-head", "material": "MI-tiger-stripe"},
+    {"part": "back", "bone_mask": "BM-tiger-back"},
+    {"part": "tail", "skeleton": "SKEL-tiger-tail"},
+    {"part": "arm.L"},
+    {"part": "arm.R"}
+   ]
+  },
+  {
+   "card_id": "card-eagle-as",
+   "code": "AS",
+   "parts": [
+    {"part": "body", "mesh": "SK-eagle-body", "material": "MI-eagle-feather"},
+    {"part": "head", "mesh": "SK-eagle-head"},
+    {"part": "wing.L", "skeleton": "SKEL-eagle-wing"},
+    {"part": "wing.R", "skeleton": "SKEL-eagle-wing"}
+   ]
+  },
+  {
+   "card_id": "card-deer-no",
+   "code": "NO",
+   "parts": [
+    {"part": "body"}, {"part": "head"}, {"part": "tail"}
+   ]
+  }
+ ]
+}
