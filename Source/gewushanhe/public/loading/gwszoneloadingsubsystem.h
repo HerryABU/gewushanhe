@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "core/gwszoneloading.h"
 #include "gwszoneloadingsubsystem.generated.h"
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnGwsZonePreloadRequested, FName /*ZoneId*/);
@@ -40,9 +41,6 @@ public:
 	FOnGwsZonePreloadRequested OnPreloadRequested;
 
 private:
-	UPROPERTY()
-	TMap<FName, FGwsZoneLoadEntry> Zones;
-
-	UPROPERTY()
-	TSet<FName> PendingPreloads;
+	/** 纯 C++ 预加载核心；本类只做 USTRUCT 转换、委托广播与蓝图薄壳。 */
+	GwsZoneLoadingCore::FCore LoadingCore;
 };

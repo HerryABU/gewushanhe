@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "gwstypes.h"
+#include "core/gwsworldrouter.h"
 #include "gwsworldroutersubsystem.generated.h"
 
 class UGwsWorldRegistry;
@@ -27,7 +28,7 @@ public:
 	bool OpenWorld(FName WorldId, FName EntryPointId, const FGwsTransitionData& TransitionData);
 
 	UFUNCTION(BlueprintPure, Category = "Gws|World")
-	FName GetCurrentWorldId() const { return CurrentWorldId; }
+	FName GetCurrentWorldId() const { return RouterCore.CurrentWorldId; }
 
 	UFUNCTION(BlueprintCallable, Category = "Gws|World")
 	void SetRegistry(const UGwsWorldRegistry* InRegistry);
@@ -42,6 +43,6 @@ private:
 	UPROPERTY()
 	TObjectPtr<UGwsWorldRegistry> Registry = nullptr;
 
-	UPROPERTY()
-	FName CurrentWorldId = NAME_None;
+	/** 纯 C++ 路由核心：判定逻辑在 GwsWorldRouterCore，本类只做 Registry 引用/委托/蓝图薄壳。 */
+	GwsWorldRouterCore::FCore RouterCore;
 };

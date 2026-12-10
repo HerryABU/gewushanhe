@@ -9,65 +9,17 @@
 
 const FGwsWorldDescriptor* UGwsWorldRegistry::FindWorld(FName WorldId) const
 {
-	if (WorldId.IsNone())
-	{
-		return nullptr;
-	}
-	for (const FGwsWorldDescriptor& World : Worlds)
-	{
-		if (World.WorldId == WorldId)
-		{
-			return &World;
-		}
-	}
-	return nullptr;
+	return GwsWorldRegistryCore::FindWorld(Worlds, WorldId);
 }
 
 bool UGwsWorldRegistry::TryGetWorld(FName WorldId, FGwsWorldDescriptor& OutWorld) const
 {
-	if (const FGwsWorldDescriptor* Found = FindWorld(WorldId))
-	{
-		OutWorld = *Found;
-		return true;
-	}
-	return false;
-}
-
-bool UGwsWorldRegistry::ValidateWorlds(const TArray<FGwsWorldDescriptor>& Worlds, FString& OutError)
-{
-	TSet<FName> Seen;
-	for (const FGwsWorldDescriptor& World : Worlds)
-	{
-		if (World.WorldId.IsNone())
-		{
-			OutError = TEXT("world_id is required");
-			return false;
-		}
-		if (Seen.Contains(World.WorldId))
-		{
-			OutError = FString::Printf(TEXT("duplicate world_id: %s"), *World.WorldId.ToString());
-			return false;
-		}
-		Seen.Add(World.WorldId);
-
-		if (World.WorldType == EGwsWorldType::Lower && World.GeoProfile != EGwsGeoProfile::Earth)
-		{
-			OutError = FString::Printf(TEXT("lower-world must use earth geo profile: %s"), *World.WorldId.ToString());
-			return false;
-		}
-		if (World.WorldType == EGwsWorldType::Meta && World.bEnabled)
-		{
-			OutError = TEXT("meta-world must remain disabled in this release");
-			return false;
-		}
-	}
-	OutError.Empty();
-	return true;
+	return GwsWorldRegistryCore::TryGetWorld(Worlds, WorldId, OutWorld);
 }
 
 bool UGwsWorldRegistry::Validate(FString& OutError) const
 {
-	return ValidateWorlds(Worlds, OutError);
+	return GwsWorldRegistryCore::Validate(Worlds, OutError);
 }
 
 bool UGwsWorldRegistry::ParseWorldIndexJson(const FString& JsonText, TArray<FGwsWorldDescriptor>& OutWorlds, FString& OutError)
@@ -141,7 +93,7 @@ bool UGwsWorldRegistry::ParseWorldIndexJson(const FString& JsonText, TArray<FGws
 		OutWorlds.Add(Descriptor);
 	}
 
-	return ValidateWorlds(OutWorlds, OutError);
+	return GwsWorldRegistryCore::Validate(OutWorlds, OutError);
 }
 
 UGwsWorldRegistry* UGwsWorldRegistry::LoadFromJsonFile(const FString& FilePath, FString& OutError)

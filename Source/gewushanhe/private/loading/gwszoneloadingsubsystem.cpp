@@ -2,48 +2,32 @@
 
 #include "loading/gwszoneloadingsubsystem.h"
 
+// 薄壳：USTRUCT -> 纯核心值语义转换；判定逻辑在 GwsZoneLoadingCore。
 bool UGwsZoneLoadingSubsystem::RegisterZone(const FGwsZoneLoadEntry& Entry)
 {
-	if (Entry.ZoneId.IsNone() || Zones.Contains(Entry.ZoneId))
-	{
-		return false;
-	}
-	Zones.Add(Entry.ZoneId, Entry);
-	return true;
+	GwsZoneLoadingCore::FZoneEntry CoreEntry;
+	CoreEntry.ZoneId = Entry.ZoneId;
+	CoreEntry.Neighbors = Entry.Neighbors;
+	CoreEntry.DefaultPriority = Entry.DefaultPriority;
+	return GwsZoneLoadingCore::RegisterZone(LoadingCore, CoreEntry);
 }
 
 bool UGwsZoneLoadingSubsystem::RequestPreload(FName FromZoneId, FName ToZoneId, int32 Priority)
 {
-	const FGwsZoneLoadEntry* From = Zones.Find(FromZoneId);
-	const FGwsZoneLoadEntry* To = Zones.Find(ToZoneId);
-	if (!From || !To || FromZoneId == ToZoneId)
+	if (!GwsZoneLoadingCore::RequestPreload(LoadingCore, FromZoneId, ToZoneId, Priority))
 	{
 		return false;
 	}
-
-	// Preloading must follow configured topology, never an arbitrary spatial grid.
-	if (!From->Neighbors.Contains(ToZoneId))
-	{
-		return false;
-	}
-
-	// Higher priority targets are applied first by the platform asset loader.
-	(void)Priority;
-	PendingPreloads.Add(ToZoneId);
-	OnPreloadRequested.Broadcast(ToZoneId);
+	OnPreloadRequested.Broadcast(ToZoneId);   // 委托广播是 UE 壳职责
 	return true;
 }
 
 void UGwsZoneLoadingSubsystem::CancelPreload(FName ZoneId)
 {
-	PendingPreloads.Remove(ZoneId);
+	GwsZoneLoadingCore::CancelPreload(LoadingCore, ZoneId);
 }
 
 TArray<FName> UGwsZoneLoadingSubsystem::GetNeighbors(FName ZoneId) const
 {
-	if (const FGwsZoneLoadEntry* Entry = Zones.Find(ZoneId))
-	{
-		return Entry->Neighbors;
-	}
-	return TArray<FName>();
+	return GwsZoneLoadingCore::GetNeighbors(LoadingCore, ZoneId);
 }

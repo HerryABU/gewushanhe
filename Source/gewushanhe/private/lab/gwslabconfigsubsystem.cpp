@@ -25,9 +25,9 @@ void UGwsLabConfigSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 	FGwsLabParameters EarthDefaults;
 	EarthDefaults.GravityMps2 = 9.80665;
-	ParametersByWorld.Add(TEXT("outer-world"), EarthDefaults);
-	ParametersByWorld.Add(TEXT("middle-world"), EarthDefaults);
-	ParametersByWorld.Add(TEXT("lower-world"), EarthDefaults);
+	ConfigCore.ParametersByWorld.Add(TEXT("outer-world"), EarthDefaults);
+	ConfigCore.ParametersByWorld.Add(TEXT("middle-world"), EarthDefaults);
+	ConfigCore.ParametersByWorld.Add(TEXT("lower-world"), EarthDefaults);
 
 	const FString Path = FPaths::Combine(FPaths::ProjectContentDir(), GwsLabParamsFile);
 	FString JsonText;
@@ -60,40 +60,31 @@ void UGwsLabConfigSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		{
 			continue;
 		}
-		FGwsLabParameters Params = ParametersByWorld.FindRef(FName(*Pair.Key));
+		FGwsLabParameters Params = ConfigCore.ParametersByWorld.FindRef(FName(*Pair.Key));
 		Params.GravityMps2 = ReadNumber(Config, TEXT("gravity_mps2"), Params.GravityMps2);
 		Params.PendulumLengthM = ReadNumber(Config, TEXT("pendulum_length_m"), Params.PendulumLengthM);
 		Params.FixedStepSeconds = ReadNumber(Config, TEXT("fixed_step_seconds"), Params.FixedStepSeconds);
 		Params.DurationSeconds = ReadNumber(Config, TEXT("duration_seconds"), Params.DurationSeconds);
-		ParametersByWorld.Add(FName(*Pair.Key), Params);
+		ConfigCore.ParametersByWorld.Add(FName(*Pair.Key), Params);
 	}
 }
 
 bool UGwsLabConfigSubsystem::GetParameters(FName WorldId, FGwsLabParameters& OutParameters) const
 {
-	const FGwsLabParameters* Found = ParametersByWorld.Find(WorldId);
-	if (!Found)
-	{
-		return false;
-	}
-	OutParameters = *Found;
-	return true;
+	return GwsLabConfigCore::GetParameters(ConfigCore, WorldId, OutParameters);
 }
 
 void UGwsLabConfigSubsystem::SetParameters(FName WorldId, const FGwsLabParameters& InParameters)
 {
-	ParametersByWorld.Add(WorldId, InParameters);
+	GwsLabConfigCore::SetParameters(ConfigCore, WorldId, InParameters);
 }
 
 double UGwsLabConfigSubsystem::GetGravity(FName WorldId) const
 {
-	const FGwsLabParameters* Found = ParametersByWorld.Find(WorldId);
-	return Found ? Found->GravityMps2 : 9.80665;
+	return GwsLabConfigCore::GetGravity(ConfigCore, WorldId);
 }
 
 void UGwsLabConfigSubsystem::SetGravity(FName WorldId, double GravityMps2)
 {
-	FGwsLabParameters Params = ParametersByWorld.FindRef(WorldId);
-	Params.GravityMps2 = GravityMps2;
-	ParametersByWorld.Add(WorldId, Params);
+	GwsLabConfigCore::SetGravity(ConfigCore, WorldId, GravityMps2);
 }

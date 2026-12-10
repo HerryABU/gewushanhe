@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "gwstypes.h"
+#include "core/gwsdoorcore.h"
 #include "gwsdoorcoresubsystem.generated.h"
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnGwsDoorRegistered, const FGwsDoorSpec&);
@@ -26,7 +27,7 @@ public:
 	bool CanTraverse(FName DoorId, FName CurrentWorldId) const;
 
 	UFUNCTION(BlueprintPure, Category = "Gws|Door")
-	int32 GetDoorCount() const { return Doors.Num(); }
+	int32 GetDoorCount() const { return GwsDoorCore::GetDoorCount(Core); }
 
 	UFUNCTION(BlueprintPure, Category = "Gws|Door")
 	int32 GetPortalCount() const;
@@ -39,6 +40,6 @@ public:
 	FOnGwsDoorRegistered OnDoorRegistered;
 
 private:
-	UPROPERTY()
-	TMap<FName, FGwsDoorSpec> Doors;
+	/** 纯 C++ 核心状态：全部判定逻辑在 GwsDoorCore，本类只做生命周期/蓝图/委托薄壳。 */
+	GwsDoorCore::FCore Core;
 };

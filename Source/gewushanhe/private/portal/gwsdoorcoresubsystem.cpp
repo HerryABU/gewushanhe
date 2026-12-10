@@ -7,65 +7,32 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
+// 薄壳：判定逻辑全部转发到 GwsDoorCore（纯 C++ 核心），本文件只保留
+// 生命周期、蓝图可见、委托广播与 JSON/文件 IO（这些需要 UE 序列化设施）。
+
 bool UGwsDoorCoreSubsystem::RegisterDoor(const FGwsDoorSpec& Spec)
 {
-	if (Spec.DoorId.IsNone() || Spec.SourceWorldId.IsNone() || Spec.TargetWorldId.IsNone())
+	if (!GwsDoorCore::Register(Core, Spec))
 	{
 		return false;
 	}
-	if (Spec.Kind == EGwsDoorKind::ShanheScroll && Spec.TargetWorldId != TEXT("lower-world"))
-	{
-		return false;
-	}
-	if (Spec.Kind == EGwsDoorKind::Portal && Spec.Continent.IsEmpty())
-	{
-		return false;
-	}
-	if (Doors.Contains(Spec.DoorId))
-	{
-		return false;
-	}
-
-	Doors.Add(Spec.DoorId, Spec);
-	OnDoorRegistered.Broadcast(Spec);
+	OnDoorRegistered.Broadcast(Spec);   // 委托广播是 UObject 壳职责
 	return true;
 }
 
 bool UGwsDoorCoreSubsystem::TryGetDoor(FName DoorId, FGwsDoorSpec& OutSpec) const
 {
-	if (const FGwsDoorSpec* Found = Doors.Find(DoorId))
-	{
-		OutSpec = *Found;
-		return true;
-	}
-	return false;
+	return GwsDoorCore::TryGet(Core, DoorId, OutSpec);
 }
 
 bool UGwsDoorCoreSubsystem::CanTraverse(FName DoorId, FName CurrentWorldId) const
 {
-	const FGwsDoorSpec* Found = Doors.Find(DoorId);
-	if (!Found || CurrentWorldId.IsNone())
-	{
-		return false;
-	}
-	if (Found->SourceWorldId == CurrentWorldId)
-	{
-		return true;
-	}
-	return Found->bBidirectional && Found->TargetWorldId == CurrentWorldId;
+	return GwsDoorCore::CanTraverse(Core, DoorId, CurrentWorldId);
 }
 
 int32 UGwsDoorCoreSubsystem::GetPortalCount() const
 {
-	int32 Count = 0;
-	for (const TPair<FName, FGwsDoorSpec>& Pair : Doors)
-	{
-		if (Pair.Value.Kind == EGwsDoorKind::Portal)
-		{
-			++Count;
-		}
-	}
-	return Count;
+	return GwsDoorCore::GetPortalCount(Core);
 }
 
 bool UGwsDoorCoreSubsystem::ParseDoorIndexJson(const FString& JsonText, TArray<FGwsDoorSpec>& OutDoors, FString& OutError)

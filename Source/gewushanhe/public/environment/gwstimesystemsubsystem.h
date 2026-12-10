@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "gwstypes.h"
+#include "core/gwstimesystem.h"
 #include "gwstimesystemsubsystem.generated.h"
 
 /** Global UTC + Julian Day time base. World switches never reset it. */
@@ -24,17 +25,15 @@ public:
 	void SetPaused(bool bInPaused);
 
 	UFUNCTION(BlueprintPure, Category = "Gws|Time")
-	double GetJulianDay() const { return JulianDay; }
+	double GetJulianDay() const { return TimeCore.JulianDay; }
 
 	UFUNCTION(BlueprintPure, Category = "Gws|Time")
-	double GetTimeScale() const { return TimeScale; }
+	double GetTimeScale() const { return TimeCore.TimeScale; }
 
 	UFUNCTION(BlueprintPure, Category = "Gws|Time")
-	bool IsPaused() const { return bPaused; }
+	bool IsPaused() const { return TimeCore.bPaused; }
 
 private:
-	double JulianDay = 2460000.5;
-	double TimeScale = 1.0;
-	bool bPaused = false;
-	bool bFollowRealTime = false;
+	/** 纯 C++ 时间核心；本类只做生命周期与蓝图薄壳。 */
+	GwsTimeCore::FCore TimeCore;
 };

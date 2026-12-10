@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "gwslabtypes.h"
+#include "core/gwslabconfig.h"
 #include "gwslabconfigsubsystem.generated.h"
 
 /** World-scoped, data-driven lab parameters. Non-Earth values must be declared explicitly. */
@@ -30,5 +31,6 @@ public:
 	void SetGravity(FName WorldId, double GravityMps2);
 
 private:
-	TMap<FName, FGwsLabParameters> ParametersByWorld;
+	/** 纯 C++ 参数状态核心；本类只做 Config 读取、生命周期与蓝图薄壳。 */
+	GwsLabConfigCore::FCore ConfigCore;
 };

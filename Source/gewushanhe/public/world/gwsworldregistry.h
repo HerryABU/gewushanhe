@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
 #include "gwstypes.h"
+#include "core/gwsworldregistry.h"
 #include "gwsworldregistry.generated.h"
 
 /** Data-driven world registry. JSON is the source of truth for CI and tooling. */
@@ -29,8 +30,6 @@ public:
 	static bool ParseWorldIndexJson(const FString& JsonText, TArray<FGwsWorldDescriptor>& OutWorlds, FString& OutError);
 
 private:
-	static bool ValidateWorlds(const TArray<FGwsWorldDescriptor>& Worlds, FString& OutError);
-
 	UFUNCTION(BlueprintCallable, Category = "Gws|World")
 	static UGwsWorldRegistry* LoadFromJsonFile(const FString& FilePath, FString& OutError);
 };

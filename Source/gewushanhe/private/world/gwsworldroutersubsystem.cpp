@@ -8,40 +8,20 @@ void UGwsWorldRouterSubsystem::SetRegistry(const UGwsWorldRegistry* InRegistry)
 	Registry = const_cast<UGwsWorldRegistry*>(InRegistry);
 }
 
+// 薄壳：路由判定转发到纯 C++ 核心；本类只保留 Registry(UObject) 引用、
+// 委托广播与蓝图可见。核心不持有 UObject，UE6 迁移可直接复用。
 bool UGwsWorldRouterSubsystem::OpenWorld(FName WorldId, FName EntryPointId, const FGwsTransitionData& TransitionData)
 {
 	if (!Registry)
 	{
 		return false;
 	}
-
-	const FGwsWorldDescriptor* Descriptor = Registry->FindWorld(WorldId);
-	if (!Descriptor || !Descriptor->bEnabled)
+	const FName PreviousWorldId = RouterCore.CurrentWorldId;
+	if (!GwsWorldRouterCore::OpenWorld(RouterCore, Registry->Worlds, WorldId, EntryPointId, TransitionData))
 	{
 		return false;
 	}
-
-	// Shanhe-scroll is a lower-world item only (requirements 3.2 / 9.2.1).
-	if (EntryPointId == TEXT("shanhe-scroll") && Descriptor->WorldType != EGwsWorldType::Lower)
-	{
-		return false;
-	}
-
-	// meta-world is a reserved slot and cannot be entered.
-	if (Descriptor->WorldType == EGwsWorldType::Meta)
-	{
-		return false;
-	}
-
-	// The transition payload must carry the global time anchor; no reset allowed.
-	if (TransitionData.JulianDayAtSwitch <= 0.0)
-	{
-		return false;
-	}
-
 	OnWorldLoadRequested.Broadcast(WorldId, EntryPointId);
-	const FName PreviousWorldId = CurrentWorldId;
-	CurrentWorldId = WorldId;
-	OnWorldChanged.Broadcast(PreviousWorldId, CurrentWorldId);
+	OnWorldChanged.Broadcast(PreviousWorldId, RouterCore.CurrentWorldId);
 	return true;
 }
