@@ -35,11 +35,13 @@ FORBIDDEN = [
 def main() -> int:
     problems: list[str] = []
     headers = sorted(LIBDIR.glob("*.h"))
-    if not headers:
-        print("NO SciCore headers found")
+    sources = sorted(LIBDIR.glob("*.cpp"))   # implementation files must also be UE-free
+    all_files = headers + sources
+    if not all_files:
+        print("NO SciCore sources found")
         return 1
 
-    for h in headers:
+    for h in all_files:
         text = h.read_text(encoding="utf-8", errors="replace")
         for tok in FORBIDDEN:
             if tok in text:

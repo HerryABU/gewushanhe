@@ -1,0 +1,805 @@
+{
+ "source": "IAU 88 constellations; bright stars from Yale BSC/Hipparcos (public data)",
+ "version": "J2000",
+ "coverage": "88 constellations, brightest star each",
+ "note": "Educational star chart data. RA hours, Dec degrees, Vmag visual.",
+ "galacticCenter": {
+  "name": "Sgr A*",
+  "raJ2000h": 17.7611,
+  "decJ2000deg": -29.0081
+ },
+ "constellations": [
+  {
+   "abbr": "And",
+   "nameZh": "仙女座",
+   "nameLatin": "Andromeda",
+   "brightestStar": "Alpheratz",
+   "raJ2000h": 0.1398,
+   "decJ2000deg": 29.0904,
+   "vMag": 2.06
+  },
+  {
+   "abbr": "Ant",
+   "nameZh": "唧筒座",
+   "nameLatin": "Antlia",
+   "brightestStar": "Antlia",
+   "raJ2000h": 10.4454,
+   "decJ2000deg": -31.6683,
+   "vMag": 4.25
+  },
+  {
+   "abbr": "Aps",
+   "nameZh": "天燕座",
+   "nameLatin": "Apus",
+   "brightestStar": "Apus",
+   "raJ2000h": 14.7976,
+   "decJ2000deg": -79.0451,
+   "vMag": 3.83
+  },
+  {
+   "abbr": "Aqr",
+   "nameZh": "宝瓶座",
+   "nameLatin": "Aquarius",
+   "brightestStar": "Sadalsuud",
+   "raJ2000h": 21.5299,
+   "decJ2000deg": -5.5712,
+   "vMag": 2.9
+  },
+  {
+   "abbr": "Aql",
+   "nameZh": "天鹰座",
+   "nameLatin": "Aquila",
+   "brightestStar": "Altair",
+   "raJ2000h": 19.8464,
+   "decJ2000deg": 8.8683,
+   "vMag": 0.77
+  },
+  {
+   "abbr": "Ara",
+   "nameZh": "天坛座",
+   "nameLatin": "Ara",
+   "brightestStar": "Ara",
+   "raJ2000h": 16.9957,
+   "decJ2000deg": -49.8754,
+   "vMag": 2.84
+  },
+  {
+   "abbr": "Ari",
+   "nameZh": "白羊座",
+   "nameLatin": "Aries",
+   "brightestStar": "Hamal",
+   "raJ2000h": 2.1195,
+   "decJ2000deg": 23.4624,
+   "vMag": 2.0
+  },
+  {
+   "abbr": "Aur",
+   "nameZh": "御夫座",
+   "nameLatin": "Auriga",
+   "brightestStar": "Capella",
+   "raJ2000h": 5.2782,
+   "decJ2000deg": 45.998,
+   "vMag": 0.08
+  },
+  {
+   "abbr": "Boo",
+   "nameZh": "牧夫座",
+   "nameLatin": "Boetes",
+   "brightestStar": "Arcturus",
+   "raJ2000h": 14.261,
+   "decJ2000deg": 19.1824,
+   "vMag": -0.05
+  },
+  {
+   "abbr": "Cae",
+   "nameZh": "雕具座",
+   "nameLatin": "Caelum",
+   "brightestStar": "Caelum",
+   "raJ2000h": 4.6336,
+   "decJ2000deg": -41.8372,
+   "vMag": 4.74
+  },
+  {
+   "abbr": "Cam",
+   "nameZh": "鹿豹座",
+   "nameLatin": "Camelopardalis",
+   "brightestStar": "Cam",
+   "raJ2000h": 3.4935,
+   "decJ2000deg": 59.8726,
+   "vMag": 4.03
+  },
+  {
+   "abbr": "Cnc",
+   "nameZh": "巨蟹座",
+   "nameLatin": "Cancer",
+   "brightestStar": "Taraf",
+   "raJ2000h": 8.9753,
+   "decJ2000deg": 11.8572,
+   "vMag": 3.53
+  },
+  {
+   "abbr": "CVn",
+   "nameZh": "猎犬座",
+   "nameLatin": "Canes Venatici",
+   "brightestStar": "Cor Caroli",
+   "raJ2000h": 12.9332,
+   "decJ2000deg": 38.3178,
+   "vMag": 2.89
+  },
+  {
+   "abbr": "CMa",
+   "nameZh": "大犬座",
+   "nameLatin": "Canis Major",
+   "brightestStar": "Sirius",
+   "raJ2000h": 6.7525,
+   "decJ2000deg": -16.7161,
+   "vMag": -1.46
+  },
+  {
+   "abbr": "CMi",
+   "nameZh": "小犬座",
+   "nameLatin": "Canis Minor",
+   "brightestStar": "Procyon",
+   "raJ2000h": 7.655,
+   "decJ2000deg": 5.225,
+   "vMag": 0.34
+  },
+  {
+   "abbr": "Cap",
+   "nameZh": "摩羯座",
+   "nameLatin": "Capricornus",
+   "brightestStar": "Deneb Algedi",
+   "raJ2000h": 21.7904,
+   "decJ2000deg": -16.1274,
+   "vMag": 2.85
+  },
+  {
+   "abbr": "Car",
+   "nameZh": "船底座",
+   "nameLatin": "Carina",
+   "brightestStar": "Canopus",
+   "raJ2000h": 6.3992,
+   "decJ2000deg": -52.6957,
+   "vMag": -0.72
+  },
+  {
+   "abbr": "Cas",
+   "nameZh": "仙后座",
+   "nameLatin": "Cassiopeia",
+   "brightestStar": "Schedar",
+   "raJ2000h": 0.6751,
+   "decJ2000deg": 56.5373,
+   "vMag": 2.24
+  },
+  {
+   "abbr": "Cen",
+   "nameZh": "半人马座",
+   "nameLatin": "Centaurus",
+   "brightestStar": "Rigil Kentaurus",
+   "raJ2000h": 14.6601,
+   "decJ2000deg": -60.834,
+   "vMag": -0.27
+  },
+  {
+   "abbr": "Cep",
+   "nameZh": "仙王座",
+   "nameLatin": "Cepheus",
+   "brightestStar": "Alderamin",
+   "raJ2000h": 21.3097,
+   "decJ2000deg": 62.5856,
+   "vMag": 2.45
+  },
+  {
+   "abbr": "Cet",
+   "nameZh": "鲸鱼座",
+   "nameLatin": "Cetus",
+   "brightestStar": "Diphda",
+   "raJ2000h": 0.7267,
+   "decJ2000deg": -17.9866,
+   "vMag": 2.04
+  },
+  {
+   "abbr": "Cha",
+   "nameZh": "堰蜓座",
+   "nameLatin": "Chamaeleon",
+   "brightestStar": "Cha",
+   "raJ2000h": 8.4917,
+   "decJ2000deg": -79.2715,
+   "vMag": 4.07
+  },
+  {
+   "abbr": "Cir",
+   "nameZh": "圆规座",
+   "nameLatin": "Circinus",
+   "brightestStar": "Circinus",
+   "raJ2000h": 14.7174,
+   "decJ2000deg": -65.0722,
+   "vMag": 3.23
+  },
+  {
+   "abbr": "Col",
+   "nameZh": "天鸽座",
+   "nameLatin": "Columba",
+   "brightestStar": "Phact",
+   "raJ2000h": 5.6485,
+   "decJ2000deg": -34.0743,
+   "vMag": 2.65
+  },
+  {
+   "abbr": "Com",
+   "nameZh": "后发座",
+   "nameLatin": "Coma Berenices",
+   "brightestStar": "Com",
+   "raJ2000h": 12.7603,
+   "decJ2000deg": 25.596,
+   "vMag": 4.32
+  },
+  {
+   "abbr": "CrA",
+   "nameZh": "南冕座",
+   "nameLatin": "Corona Australis",
+   "brightestStar": "CrA",
+   "raJ2000h": 18.2196,
+   "decJ2000deg": -37.1031,
+   "vMag": 4.11
+  },
+  {
+   "abbr": "CrB",
+   "nameZh": "北冕座",
+   "nameLatin": "Corona Borealis",
+   "brightestStar": "Alphecca",
+   "raJ2000h": 15.5781,
+   "decJ2000deg": 26.7147,
+   "vMag": 2.22
+  },
+  {
+   "abbr": "Crv",
+   "nameZh": "乌鸦座",
+   "nameLatin": "Corvus",
+   "brightestStar": "Gienah",
+   "raJ2000h": 12.1682,
+   "decJ2000deg": -17.542,
+   "vMag": 2.59
+  },
+  {
+   "abbr": "Crt",
+   "nameZh": "巨爵座",
+   "nameLatin": "Crater",
+   "brightestStar": "Crt",
+   "raJ2000h": 11.4467,
+   "decJ2000deg": -18.299,
+   "vMag": 3.56
+  },
+  {
+   "abbr": "Cru",
+   "nameZh": "南十字座",
+   "nameLatin": "Crux",
+   "brightestStar": "Acrux",
+   "raJ2000h": 12.4433,
+   "decJ2000deg": -63.0991,
+   "vMag": 0.77
+  },
+  {
+   "abbr": "Cyg",
+   "nameZh": "天鹅座",
+   "nameLatin": "Cygnus",
+   "brightestStar": "Deneb",
+   "raJ2000h": 20.6905,
+   "decJ2000deg": 45.2803,
+   "vMag": 1.25
+  },
+  {
+   "abbr": "Del",
+   "nameZh": "海豚座",
+   "nameLatin": "Delphinus",
+   "brightestStar": "Sualocin",
+   "raJ2000h": 20.6604,
+   "decJ2000deg": 15.9107,
+   "vMag": 3.77
+  },
+  {
+   "abbr": "Dor",
+   "nameZh": "箭鱼座",
+   "nameLatin": "Dorado",
+   "brightestStar": "Dor",
+   "raJ2000h": 4.5668,
+   "decJ2000deg": -55.0449,
+   "vMag": 3.27
+  },
+  {
+   "abbr": "Dra",
+   "nameZh": "天龙座",
+   "nameLatin": "Draco",
+   "brightestStar": "Eltanin",
+   "raJ2000h": 17.9435,
+   "decJ2000deg": 51.4889,
+   "vMag": 2.24
+  },
+  {
+   "abbr": "Equ",
+   "nameZh": "小马座",
+   "nameLatin": "Equuleus",
+   "brightestStar": "Kitalpha",
+   "raJ2000h": 21.1212,
+   "decJ2000deg": 5.5774,
+   "vMag": 3.92
+  },
+  {
+   "abbr": "Eri",
+   "nameZh": "波江座",
+   "nameLatin": "Eridanus",
+   "brightestStar": "Achernar",
+   "raJ2000h": 1.6286,
+   "decJ2000deg": -57.2367,
+   "vMag": 0.46
+  },
+  {
+   "abbr": "For",
+   "nameZh": "天炉座",
+   "nameLatin": "Fornax",
+   "brightestStar": "For",
+   "raJ2000h": 3.201,
+   "decJ2000deg": -35.7687,
+   "vMag": 3.87
+  },
+  {
+   "abbr": "Gem",
+   "nameZh": "双子座",
+   "nameLatin": "Gemini",
+   "brightestStar": "Pollux",
+   "raJ2000h": 7.7553,
+   "decJ2000deg": 28.0262,
+   "vMag": 1.14
+  },
+  {
+   "abbr": "Gru",
+   "nameZh": "天鹤座",
+   "nameLatin": "Grus",
+   "brightestStar": "Alnair",
+   "raJ2000h": 22.1372,
+   "decJ2000deg": -46.961,
+   "vMag": 1.74
+  },
+  {
+   "abbr": "Her",
+   "nameZh": "武仙座",
+   "nameLatin": "Hercules",
+   "brightestStar": "Kornephoros",
+   "raJ2000h": 16.6945,
+   "decJ2000deg": 21.4896,
+   "vMag": 2.77
+  },
+  {
+   "abbr": "Hor",
+   "nameZh": "时钟座",
+   "nameLatin": "Horologium",
+   "brightestStar": "Hor",
+   "raJ2000h": 3.574,
+   "decJ2000deg": -52.2518,
+   "vMag": 3.85
+  },
+  {
+   "abbr": "Hya",
+   "nameZh": "长蛇座",
+   "nameLatin": "Hydra",
+   "brightestStar": "Alphard",
+   "raJ2000h": 9.4597,
+   "decJ2000deg": -8.6586,
+   "vMag": 1.98
+  },
+  {
+   "abbr": "Hyi",
+   "nameZh": "水蛇座",
+   "nameLatin": "Hydrus",
+   "brightestStar": "Hyi",
+   "raJ2000h": 0.4248,
+   "decJ2000deg": -67.616,
+   "vMag": 2.8
+  },
+  {
+   "abbr": "Ind",
+   "nameZh": "印第安座",
+   "nameLatin": "Indus",
+   "brightestStar": "Ind",
+   "raJ2000h": 20.7006,
+   "decJ2000deg": -56.9567,
+   "vMag": 3.11
+  },
+  {
+   "abbr": "Lac",
+   "nameZh": "蝎虎座",
+   "nameLatin": "Lacerta",
+   "brightestStar": "Lac",
+   "raJ2000h": 22.3512,
+   "decJ2000deg": 46.4582,
+   "vMag": 3.76
+  },
+  {
+   "abbr": "Leo",
+   "nameZh": "狮子座",
+   "nameLatin": "Leo",
+   "brightestStar": "Regulus",
+   "raJ2000h": 10.1395,
+   "decJ2000deg": 11.9672,
+   "vMag": 1.35
+  },
+  {
+   "abbr": "LMi",
+   "nameZh": "小狮座",
+   "nameLatin": "Leo Minor",
+   "brightestStar": "LMi",
+   "raJ2000h": 10.5251,
+   "decJ2000deg": 34.7269,
+   "vMag": 3.79
+  },
+  {
+   "abbr": "Lep",
+   "nameZh": "天兔座",
+   "nameLatin": "Lepus",
+   "brightestStar": "Arneb",
+   "raJ2000h": 5.5407,
+   "decJ2000deg": -17.8225,
+   "vMag": 2.58
+  },
+  {
+   "abbr": "Lib",
+   "nameZh": "天秤座",
+   "nameLatin": "Libra",
+   "brightestStar": "Zubenelgenubi",
+   "raJ2000h": 14.8478,
+   "decJ2000deg": -16.0425,
+   "vMag": 2.75
+  },
+  {
+   "abbr": "Lup",
+   "nameZh": "豺狼座",
+   "nameLatin": "Lupus",
+   "brightestStar": "Lup",
+   "raJ2000h": 14.7187,
+   "decJ2000deg": -47.3882,
+   "vMag": 2.3
+  },
+  {
+   "abbr": "Lyn",
+   "nameZh": "天猫座",
+   "nameLatin": "Lynx",
+   "brightestStar": "Lyn",
+   "raJ2000h": 6.9228,
+   "decJ2000deg": 55.2785,
+   "vMag": 3.14
+  },
+  {
+   "abbr": "Lyr",
+   "nameZh": "天琴座",
+   "nameLatin": "Lyra",
+   "brightestStar": "Vega",
+   "raJ2000h": 18.6156,
+   "decJ2000deg": 38.7837,
+   "vMag": 0.03
+  },
+  {
+   "abbr": "Men",
+   "nameZh": "山案座",
+   "nameLatin": "Mensa",
+   "brightestStar": "Men",
+   "raJ2000h": 6.101,
+   "decJ2000deg": -74.7839,
+   "vMag": 5.09
+  },
+  {
+   "abbr": "Mic",
+   "nameZh": "显微镜座",
+   "nameLatin": "Microscopium",
+   "brightestStar": "Mic",
+   "raJ2000h": 20.6989,
+   "decJ2000deg": -37.3674,
+   "vMag": 4.67
+  },
+  {
+   "abbr": "Mon",
+   "nameZh": "麒麟座",
+   "nameLatin": "Monoceros",
+   "brightestStar": "Mon",
+   "raJ2000h": 6.5888,
+   "decJ2000deg": -7.5896,
+   "vMag": 3.93
+  },
+  {
+   "abbr": "Mus",
+   "nameZh": "苍蝇座",
+   "nameLatin": "Musca",
+   "brightestStar": "Mus",
+   "raJ2000h": 12.3521,
+   "decJ2000deg": -71.6849,
+   "vMag": 2.69
+  },
+  {
+   "abbr": "Nor",
+   "nameZh": "矩尺座",
+   "nameLatin": "Norma",
+   "brightestStar": "Nor",
+   "raJ2000h": 16.0303,
+   "decJ2000deg": -47.4702,
+   "vMag": 4.01
+  },
+  {
+   "abbr": "Oct",
+   "nameZh": "南极座",
+   "nameLatin": "Octans",
+   "brightestStar": "Polaris Australis",
+   "raJ2000h": 21.1088,
+   "decJ2000deg": -88.9566,
+   "vMag": 5.15
+  },
+  {
+   "abbr": "Oph",
+   "nameZh": "蛇夫座",
+   "nameLatin": "Ophiuchus",
+   "brightestStar": "Rasalhague",
+   "raJ2000h": 17.5822,
+   "decJ2000deg": 12.56,
+   "vMag": 2.08
+  },
+  {
+   "abbr": "Ori",
+   "nameZh": "猎户座",
+   "nameLatin": "Orion",
+   "brightestStar": "Rigel",
+   "raJ2000h": 5.2423,
+   "decJ2000deg": -8.2016,
+   "vMag": 0.13
+  },
+  {
+   "abbr": "Pav",
+   "nameZh": "孔雀座",
+   "nameLatin": "Pavo",
+   "brightestStar": "Peacock",
+   "raJ2000h": 18.7381,
+   "decJ2000deg": -67.02,
+   "vMag": 1.94
+  },
+  {
+   "abbr": "Peg",
+   "nameZh": "飞马座",
+   "nameLatin": "Pegasus",
+   "brightestStar": "Enif",
+   "raJ2000h": 21.7364,
+   "decJ2000deg": 9.875,
+   "vMag": 2.39
+  },
+  {
+   "abbr": "Per",
+   "nameZh": "英仙座",
+   "nameLatin": "Perseus",
+   "brightestStar": "Mirfak",
+   "raJ2000h": 3.4054,
+   "decJ2000deg": 49.8612,
+   "vMag": 1.79
+  },
+  {
+   "abbr": "Phe",
+   "nameZh": "凤凰座",
+   "nameLatin": "Phoenix",
+   "brightestStar": "Ankaa",
+   "raJ2000h": 0.4381,
+   "decJ2000deg": -42.306,
+   "vMag": 2.39
+  },
+  {
+   "abbr": "Pic",
+   "nameZh": "绘架座",
+   "nameLatin": "Pictor",
+   "brightestStar": "Pic",
+   "raJ2000h": 5.7304,
+   "decJ2000deg": -59.8724,
+   "vMag": 3.27
+  },
+  {
+   "abbr": "Psc",
+   "nameZh": "双鱼座",
+   "nameLatin": "Pisces",
+   "brightestStar": "Eta Psc",
+   "raJ2000h": 1.5302,
+   "decJ2000deg": 15.3468,
+   "vMag": 3.62
+  },
+  {
+   "abbr": "PsA",
+   "nameZh": "南鱼座",
+   "nameLatin": "Piscis Austrinus",
+   "brightestStar": "Fomalhaut",
+   "raJ2000h": 22.9608,
+   "decJ2000deg": -29.6222,
+   "vMag": 1.16
+  },
+  {
+   "abbr": "Pup",
+   "nameZh": "船尾座",
+   "nameLatin": "Puppis",
+   "brightestStar": "Naos",
+   "raJ2000h": 8.0597,
+   "decJ2000deg": -40.0031,
+   "vMag": 2.25
+  },
+  {
+   "abbr": "Pyx",
+   "nameZh": "罗盘座",
+   "nameLatin": "Pyxis",
+   "brightestStar": "Pyx",
+   "raJ2000h": 8.6529,
+   "decJ2000deg": -25.9242,
+   "vMag": 3.68
+  },
+  {
+   "abbr": "Ret",
+   "nameZh": "网罟座",
+   "nameLatin": "Reticulum",
+   "brightestStar": "Ret",
+   "raJ2000h": 3.8288,
+   "decJ2000deg": -62.9881,
+   "vMag": 3.36
+  },
+  {
+   "abbr": "Sge",
+   "nameZh": "天箭座",
+   "nameLatin": "Sagitta",
+   "brightestStar": "Sge",
+   "raJ2000h": 19.6707,
+   "decJ2000deg": 18.4156,
+   "vMag": 3.47
+  },
+  {
+   "abbr": "Sgr",
+   "nameZh": "人马座",
+   "nameLatin": "Sagittarius",
+   "brightestStar": "Kaus Australis",
+   "raJ2000h": 18.4033,
+   "decJ2000deg": -34.3846,
+   "vMag": 1.85
+  },
+  {
+   "abbr": "Sco",
+   "nameZh": "天蝎座",
+   "nameLatin": "Scorpius",
+   "brightestStar": "Antares",
+   "raJ2000h": 16.4901,
+   "decJ2000deg": -26.432,
+   "vMag": 1.06
+  },
+  {
+   "abbr": "Scl",
+   "nameZh": "玉夫座",
+   "nameLatin": "Sculptor",
+   "brightestStar": "Scl",
+   "raJ2000h": 0.2385,
+   "decJ2000deg": -29.3573,
+   "vMag": 4.3
+  },
+  {
+   "abbr": "Sct",
+   "nameZh": "盾牌座",
+   "nameLatin": "Scutum",
+   "brightestStar": "Sct",
+   "raJ2000h": 18.4907,
+   "decJ2000deg": -14.5712,
+   "vMag": 3.85
+  },
+  {
+   "abbr": "Ser",
+   "nameZh": "巨蛇座",
+   "nameLatin": "Serpens",
+   "brightestStar": "Unukalhai",
+   "raJ2000h": 15.7372,
+   "decJ2000deg": 6.4256,
+   "vMag": 2.63
+  },
+  {
+   "abbr": "Sex",
+   "nameZh": "六分仪座",
+   "nameLatin": "Sextans",
+   "brightestStar": "Sex",
+   "raJ2000h": 10.1268,
+   "decJ2000deg": -8.8337,
+   "vMag": 4.49
+  },
+  {
+   "abbr": "Tau",
+   "nameZh": "金牛座",
+   "nameLatin": "Taurus",
+   "brightestStar": "Aldebaran",
+   "raJ2000h": 4.5987,
+   "decJ2000deg": 16.5093,
+   "vMag": 0.85
+  },
+  {
+   "abbr": "Tel",
+   "nameZh": "望远镜座",
+   "nameLatin": "Telescopium",
+   "brightestStar": "Tel",
+   "raJ2000h": 18.3134,
+   "decJ2000deg": -45.9689,
+   "vMag": 3.51
+  },
+  {
+   "abbr": "Tri",
+   "nameZh": "三角座",
+   "nameLatin": "Triangulum",
+   "brightestStar": "Tri",
+   "raJ2000h": 1.5641,
+   "decJ2000deg": 30.864,
+   "vMag": 3.41
+  },
+  {
+   "abbr": "TrA",
+   "nameZh": "南三角座",
+   "nameLatin": "Triangulum Australe",
+   "brightestStar": "Atria",
+   "raJ2000h": 16.0895,
+   "decJ2000deg": -69.0277,
+   "vMag": 1.91
+  },
+  {
+   "abbr": "Tuc",
+   "nameZh": "杜鹃座",
+   "nameLatin": "Tucana",
+   "brightestStar": "Tuc",
+   "raJ2000h": 22.7114,
+   "decJ2000deg": -60.2597,
+   "vMag": 2.86
+  },
+  {
+   "abbr": "UMa",
+   "nameZh": "大熊座",
+   "nameLatin": "Ursa Major",
+   "brightestStar": "Alioth",
+   "raJ2000h": 12.9005,
+   "decJ2000deg": 55.9598,
+   "vMag": 1.77
+  },
+  {
+   "abbr": "UMi",
+   "nameZh": "小熊座",
+   "nameLatin": "Ursa Minor",
+   "brightestStar": "Polaris",
+   "raJ2000h": 2.5303,
+   "decJ2000deg": 89.2641,
+   "vMag": 1.98
+  },
+  {
+   "abbr": "Vel",
+   "nameZh": "船帆座",
+   "nameLatin": "Vela",
+   "brightestStar": "Suhail",
+   "raJ2000h": 9.2219,
+   "decJ2000deg": -43.4326,
+   "vMag": 2.21
+  },
+  {
+   "abbr": "Vir",
+   "nameZh": "室女座",
+   "nameLatin": "Virgo",
+   "brightestStar": "Spica",
+   "raJ2000h": 13.4199,
+   "decJ2000deg": -11.1613,
+   "vMag": 0.97
+  },
+  {
+   "abbr": "Vol",
+   "nameZh": "飞鱼座",
+   "nameLatin": "Volans",
+   "brightestStar": "Vol",
+   "raJ2000h": 8.168,
+   "decJ2000deg": -66.3658,
+   "vMag": 3.77
+  },
+  {
+   "abbr": "Vul",
+   "nameZh": "狐狸座",
+   "nameLatin": "Vulpecula",
+   "brightestStar": "Vul",
+   "raJ2000h": 19.2854,
+   "decJ2000deg": 24.7366,
+   "vMag": 4.44
+  }
+ ]
+}

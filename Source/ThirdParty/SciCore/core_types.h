@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <limits>
 #include <algorithm>
+#include <cctype>
 
 /** 右手系三维向量（教学计算用，使用纯 std 向量）。 */
 struct Vec3
