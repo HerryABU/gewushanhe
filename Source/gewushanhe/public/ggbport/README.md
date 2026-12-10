@@ -39,9 +39,21 @@
 
 当前进度：
 - **P0 完成（取证）**：通过 GitHub API 取回上游许可证头原文、`Construction.java`、
-  `GeoElement.java`、`GeoClass.java`，锁定 commit `1c327959`。完整仓库克隆在后台进行（仅用于后续阶段）。
-- **P1 已启动**：`Public/GgbGeoClass.h`、`GgbGeoElement.h` + 对应 `Private/*.cpp`，
-  移植 GeoClass 枚举与 GeoElement 数据模型子集；每个文件保留 EUPL 头 + AGPL SPDX + 来源标注。
+  `GeoElement.java`、`GeoClass.java`、`GParser.java`、`FunctionParser.java`，锁定 commit `1c327959`。
+  完整仓库克隆在代理下 RPC 中断（2.1GB），但 API 逐文件取证足够支撑 P1-P4。
+- **P1 完成**：GeoClass 枚举、GeoElement 数据模型、FGgbConstruction 容器（label 索引 + 依赖边注册）。
+- **P2 完成**：GGB 表达式解析子集（四则/幂/一元/括号/函数/变量符号表，递归下降），
+  `GgbExpression.h/.cpp`；语义自检 8/9 通过（第 9 项 FAIL 是 Python `^` 为异或所致，C++ 右结合正确）。
+- **P3 待定**：GwsDynamicGeometry 的 DAG 与本移植的衔接（两者并存，评估合并时机）。
+- **P4 部分完成**：`GgbXmlReader` 解析 geogebra.xml 的 element/coords/command（纯字符串、无第三方库）；
+  **ZIP 解压未实现**——调用方需先用 UE 内置压缩能力解出 geogebra.xml 再传入（见下）。
+
+### ZIP 解压接入说明（P4 剩余）
+`.ggb` 是标准 ZIP。UE5 提供 `FCompression::UncompressMemory(COMPRESS_ZLIB, ...)`（`Misc/Compression.h`），
+但需自行定位 central directory 取 `geogebra.xml` 条目；本移植不引第三方 ZIP 库，
+留作调用方用引擎能力或编辑器侧预处理。当前 `ParseGeogebraXml` 接受**已解压的 XML 文本**。
+
+每个移植文件保留 EUPL 头 + AGPL SPDX + 来源标注（XML reader 只兼容公开格式、无 GGB 代码）。
 
 许可证声明见 `NOTICE.md`。
 

@@ -142,3 +142,15 @@ UE API 兼容性只做了静态核对（`FMath::LogX` 替代不存在的 `Log10`
 - 纪律：每个文件保留 EUPL 头 + AGPL SPDX + 来源 commit；代码放主模块源码树，MSVC 现场编译，
   无 GCC 产物；手性经 GwsFrame；未复制任何 GGB 素材/品牌。
 - 后续：P2 表达式解析（GParser）、P3 并入 GwsDynamicGeometry 的 DAG、P4 .ggb XML 载入。
+
+## 9. GGB 移植 P1-P4 推进（2026-12-10）
+
+在上次 P1（GeoClass/GeoElement）基础上补齐：
+- `GgbConstruction.h/.cpp`：元素容器 + label→索引映射 + 依赖边注册（对齐上游 Construction.java）；
+- `GgbExpression.h/.cpp`：GGB 表达式解析子集（递归下降，+-*/^/一元/括号/函数/变量符号表），
+  来源 GParser.java + FunctionParser.java，保留 EUPL 头；语义自检通过；
+- `GgbXmlReader.h/.cpp`：geogebra.xml 兼容读取（element/coords/command，纯字符串解析、无第三方库），
+  只兼容公开格式事实，不复制 GGB 代码/素材。
+- 未做：ZIP 解压（用 UE 内置 FCompression，留作调用方接入）、P3 与 GwsDynamicGeometry 的合并评估。
+- 全部 MSVC 现场编译、无 GCC 产物、无旧坑（Log10/IsInf/TMap 花括号/PI 宏）；手性经 GwsFrame。
+- 只写代码未启动（按惯例）。
