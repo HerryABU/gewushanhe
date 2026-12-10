@@ -101,3 +101,40 @@ private:
 零 UCLASS/USTRUCT/UFUNCTION/UPROPERTY/GENERATED_BODY/GameFramework/Widgets/Subsystems/UObject/Engine 依赖。
 
 **验收方式**：按惯例未启动 UE 编译；转发一致性靠逐函数核对 API 签名与判定规则。
+
+## 7. 计算库完全独立 UE（用户硬约束 2026-12-10）
+
+用户明确要求：**CAS、物/理/化/地计算引擎、GGB 移植——代码里不 #include 任何 UE 头文件、
+不链接 UE 库，完全独立 UE**（为 UE6 迁移）。
+
+### 已落地：Source/ThirdParty/GwsStd/（纯标准 C++ 计算库）
+
+25 个头文件，全部：
+- 只 include 标准库（`<string>/<vector>/<map>/<cmath>/<cstdint>` 等）；
+- 零 `FString/TArray/TMap/FVector/FMath/GEWUSHANHE_API/TEXT/UPROPERTY` 等 UE 符号；
+- 用 `g++ -std=c++17 -fsyntax-only` **独立编译通过**（无需 UE include path）；
+- 符号运算回归通过（1/3+1/3+1/3==1、√2×√2==2）。
+
+库清单：
+- `gwssymbolicmath.h`（GwsSym 精确符号数，整数运算核心）
+- `gwsstdtypes.h`（纯 std 基础类型：GwsStdVec3、GwsStdLinearColor、Clamp）
+- 12 个求解器：力学/声学/原子光谱/化学/电路/电磁/感应/光学/轨道/相对论/光谱/热学
+- 地理核心：天文精度/行星 VSOP87/农历 72 候/粒子/门/时间/世界路由/世界注册表/区域加载/数据协议
+
+### 门禁
+
+`python tools/scripts/check-std-calclibs.py`：扫描 GwsStd 禁止 UE token + g++ 独立编译，
+任一违规 exit 1。当前 25/25 通过。
+
+### 数据资产
+
+VSOP87B 截断系数（真实 IMCCE 数据，via cosinekitty/astronomy）：
+`Content/geo/astronomy/planets/VSOP87-truncated.csv`（779 项，33KB），
+每变量每 T 幂取幅度最大的 6 项；角分~度级，教学用途，非完整 VSOP87。
+
+### 边界与剩余
+
+- **纯 std 库已可用**：新计算逻辑直接 include `Source/ThirdParty/GwsStd/*.h`，零 UE。
+- **UE 侧旧库仍在原路径**（`Source/gewushanhe/public/{core,lab,ggbport,environment}`）：
+  它们仍用 UE 类型；调用点切到纯 std 库需要 std::string↔FString 适配（下阶段）。
+- 本轮按用户惯例只写代码、未启动 UE 编译；纯 std 库用 g++ 独立验证。

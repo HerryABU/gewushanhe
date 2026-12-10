@@ -94,3 +94,12 @@
 5. **P2 UE 物理七项验证**（验收 34）：Chaos 帧率无关/标定/确定性等自动化测试。
 
 **注意**：第 17 节列了 22 项「待确认事项」（首发平台、城市清单、数据源授权等），这些是策划决策而非代码缺口，本审计不判定为未完成。
+
+## 六、计算库完全独立 UE（2026-12-10 补充）
+
+- 已落地 `Source/ThirdParty/GwsStd/`：25 个**纯标准 C++** 计算库头（CAS 符号计算器 GwsSym、
+  12 个物化求解器、地理核心、GGB 移植数据模型），零 UE 头/类型/链接，`g++ -std=c++17` 独立编译通过；
+  门禁 `tools/scripts/check-std-calclibs.py` 守护。
+- 仍在原路径的 UE 库（public/{core,lab,environment,ggbport}）保留 UE 类型供现有调用点使用；
+  切换调用点到纯 std 库需 std::string↔FString 适配，属下阶段。
+- 数据资产：真实 VSOP87B 截断系数（IMCCE，779 项）落地 `Content/geo/astronomy/planets/`。
