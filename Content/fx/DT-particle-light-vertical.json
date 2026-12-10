@@ -1,0 +1,9 @@
+{
+  "config_id": "fx-light-vertical-guide",
+  "kind": "light-vertical",
+  "niagara_tag": "NS-card-light-vertical",
+  "duration_seconds": 1.6,
+  "max_concurrent": 12,
+  "part_bindings": [],
+  "note": "纵向细线光线：上升/下降视觉引导"
+}

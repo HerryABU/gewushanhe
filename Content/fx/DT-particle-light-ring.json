@@ -1,0 +1,9 @@
+{
+  "config_id": "fx-light-ring-orbit",
+  "kind": "light-ring",
+  "niagara_tag": "NS-card-light-ring",
+  "duration_seconds": 1.5,
+  "max_concurrent": 12,
+  "part_bindings": [],
+  "note": "环绕光圈：光线类不参与部位覆盖校验"
+}

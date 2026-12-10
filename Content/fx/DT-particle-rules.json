@@ -1,0 +1,22 @@
+{
+  "scalability_caps": [
+    8,
+    16,
+    32,
+    64
+  ],
+  "bind_modes": [
+    "bone_node",
+    "skel_section",
+    "material_region",
+    "configured_part_list"
+  ],
+  "hard_rules": [
+    "烟雾必须覆盖所有实际变化部位，禁止只绑定触碰点",
+    "烟雾持续时间必须>=该部位变化过渡时间",
+    "全身烟雾覆盖范围必须等于实际变化范围",
+    "粒子与NI/NO/AS/MB编码解耦，只通过config_id绑定",
+    "实验物理效果不得与游戏特效混用"
+  ],
+  "style": "中式奇幻写实；禁止日式特效符号与配色"
+}

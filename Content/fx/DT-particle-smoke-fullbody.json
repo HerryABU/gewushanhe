@@ -1,0 +1,16 @@
+{
+  "config_id": "fx-smoke-fullbody-transform",
+  "kind": "smoke-fullbody",
+  "niagara_tag": "NS-card-smoke-fullbody",
+  "duration_seconds": 2.0,
+  "max_concurrent": 4,
+  "part_bindings": [
+    {
+      "part": "body",
+      "mode": "configured_part_list",
+      "target": "whole-body",
+      "transition_seconds": 1.8
+    }
+  ],
+  "note": "全身烟雾覆盖范围=实际变化范围"
+}

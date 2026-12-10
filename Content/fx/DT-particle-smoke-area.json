@@ -1,0 +1,40 @@
+{
+  "config_id": "fx-smoke-area-card-touch",
+  "kind": "smoke-area",
+  "niagara_tag": "NS-card-smoke-area",
+  "duration_seconds": 1.2,
+  "max_concurrent": 8,
+  "part_bindings": [
+    {
+      "part": "head",
+      "mode": "bone_node",
+      "target": "bone_head",
+      "transition_seconds": 0.8
+    },
+    {
+      "part": "arm.L",
+      "mode": "skel_section",
+      "target": "section_arm_L",
+      "transition_seconds": 1.0
+    },
+    {
+      "part": "arm.R",
+      "mode": "skel_section",
+      "target": "section_arm_R",
+      "transition_seconds": 1.0
+    },
+    {
+      "part": "back",
+      "mode": "material_region",
+      "target": "mat_back",
+      "transition_seconds": 0.9
+    },
+    {
+      "part": "tail",
+      "mode": "configured_part_list",
+      "target": "tail",
+      "transition_seconds": 1.1
+    }
+  ],
+  "note": "触碰点(head)之外必须覆盖所有实际变化部位；duration须>=各transition"
+}
