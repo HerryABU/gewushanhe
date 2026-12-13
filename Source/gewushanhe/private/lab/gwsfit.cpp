@@ -3,6 +3,8 @@
 
 #include "lab/gwsfit.h"
 
+using namespace GwsFit;
+
 namespace
 {
 	/** 变换后的点：只保留有限值。 */
@@ -98,10 +100,10 @@ FGwsFitResult GwsFit::Fit(const TArray<double>& X, const TArray<double>& Y, EGws
 			U.Add(1.0 / XValue); V.Add(YValue); break;
 		case EGwsFitType::Exponential:
 			if (YValue <= 0.0) continue;                 // ln y 需 y>0
-			U.Add(XValue); V.Add(FMath::LogX(FMath::e, YValue)); break;
+			U.Add(XValue); V.Add(FMath::Loge(YValue)); break;
 		case EGwsFitType::Power:
 			if (XValue <= 0.0 || YValue <= 0.0) continue; // ln 需正
-			U.Add(FMath::LogX(FMath::e, XValue)); V.Add(FMath::LogX(FMath::e, YValue)); break;
+			U.Add(FMath::Loge(XValue)); V.Add(FMath::Loge(YValue)); break;
 		}
 	}
 

@@ -4,6 +4,8 @@
 #include "lab/gwsorganicstructure.h"
 #include "lab/gwselectroneffect.h"
 
+using namespace GwsOrganicStructure;
+
 namespace
 {
 	/* ------------------------------------------------------------------ 价键与半径表 */
@@ -101,7 +103,7 @@ FGwsMolecule GwsOrganicStructure::Parse(const FString& Smiles)
 				M.Error = FString::Printf(TEXT("位置 %d：多余的 ')' "), Pos);
 				return M;
 			}
-			LastAtom = BranchStack.Pop(false);
+			LastAtom = BranchStack.Pop(EAllowShrinking::No);
 			++Pos;
 			continue;
 		}
@@ -381,7 +383,7 @@ TArray<FGwsSphere> GwsOrganicStructure::BuildSpaceFillingModel(const FGwsMolecul
 			if (B.AtomA == i) Other = B.AtomB;
 			else if (B.AtomB == i) Other = B.AtomA;
 			if (Other == INDEX_NONE) continue;
-			const FGwsBondPolarity P = GwsElectronicEffect::BondPolarity(A.Symbol, Molecule.Atoms[Other].Symbol);
+			const GwsElectronicEffect::FGwsBondPolarity P = GwsElectronicEffect::BondPolarity(A.Symbol, Molecule.Atoms[Other].Symbol);
 			const double Strength = GwsElectronicEffect::BondColorStrength(P, true);
 			if (FMath::Abs(Strength) > FMath::Abs(MaxStrength)) MaxStrength = Strength;
 		}
@@ -402,7 +404,7 @@ TArray<double> GwsOrganicStructure::BondChargeStrengths(const FGwsMolecule& Mole
 			Out.Add(0.0); Out.Add(0.0);
 			continue;
 		}
-		const FGwsBondPolarity P = GwsElectronicEffect::BondPolarity(
+		const GwsElectronicEffect::FGwsBondPolarity P = GwsElectronicEffect::BondPolarity(
 			Molecule.Atoms[B.AtomA].Symbol, Molecule.Atoms[B.AtomB].Symbol);
 		Out.Add(GwsElectronicEffect::BondColorStrength(P, true));   // A 端
 		Out.Add(GwsElectronicEffect::BondColorStrength(P, false));  // B 端

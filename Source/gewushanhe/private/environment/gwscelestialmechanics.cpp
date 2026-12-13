@@ -7,31 +7,31 @@
 
 namespace
 {
-	constexpr double AstroPi = 3.14159265358979323846;
-	constexpr double Rad = AstroPi / 180.0;
-	constexpr double Deg = 180.0 / AstroPi;
-	constexpr double AuKm = 149597870.7;
+	constexpr double GwsCelPi = 3.14159265358979323846;
+	constexpr double Rad = GwsCelPi / 180.0;
+	constexpr double Deg = 180.0 / GwsCelPi;
+	constexpr double GwsCelAuKm = 149597870.7;
 
-	double Norm360(double D)
+	double GwsCelNorm360(double D)
 	{
 		double R = FMath::Fmod(D, 360.0);
 		if (R < 0.0) R += 360.0;
 		return R;
 	}
 
-	double Norm180(double D)
+	double GwsCelNorm180(double D)
 	{
-		const double R = Norm360(D);
+		const double R = GwsCelNorm360(D);
 		return R > 180.0 ? R - 360.0 : R;
 	}
 
 	/** 春分点进动/章动用的简化太阳黄经；与 ComputeSolarDeclinationDeg 的历元一致。 */
-	double SolarLongitude(double Jd)
+	double GwsCelSolarLongitude(double Jd)
 	{
 		const double T = (Jd - 2451545.0) / 36525.0;
-		const double L = Norm360(280.46646 + T * (36000.76983 + T * 0.0003032));
+		const double L = GwsCelNorm360(280.46646 + T * (36000.76983 + T * 0.0003032));
 		const double Omega = 125.04 - 1934.136 * T;
-		return Norm360(L - 0.00569 - 0.00478 * FMath::Sin(Omega * Rad));
+		return GwsCelNorm360(L - 0.00569 - 0.00478 * FMath::Sin(Omega * Rad));
 	}
 
 	struct FPlanetElements
@@ -103,7 +103,7 @@ FVector GwsCelestialMechanics::UeFromRightHandedEcliptic(const FVector& Ecliptic
 
 double GwsCelestialMechanics::ComputeSolarEclipticLongitudeDeg(double JulianDay)
 {
-	return SolarLongitude(JulianDay);
+	return GwsCelSolarLongitude(JulianDay);
 }
 
 FGwsLunarOrbitState GwsCelestialMechanics::ComputeLunarOrbit(double JulianDay)
@@ -113,12 +113,12 @@ FGwsLunarOrbitState GwsCelestialMechanics::ComputeLunarOrbit(double JulianDay)
 	const double D = JulianDay - 2451545.0;
 
 	// Meeus 低精度项：平均黄经、平近点角、交点退行、白道纬度幅角。
-	const double MeanLongitude = Norm360(218.3164477 + 13.17639648 * D);
-	const double MeanAnomaly = Norm360(134.9633964 + 13.06499295 * D);
-	const double Node = Norm360(125.08 - 0.0529538083 * D);
-	const double ArgumentOfLatitude = Norm360(93.2720950 + 13.22935024 * D);
+	const double MeanLongitude = GwsCelNorm360(218.3164477 + 13.17639648 * D);
+	const double MeanAnomaly = GwsCelNorm360(134.9633964 + 13.06499295 * D);
+	const double Node = GwsCelNorm360(125.08 - 0.0529538083 * D);
+	const double ArgumentOfLatitude = GwsCelNorm360(93.2720950 + 13.22935024 * D);
 
-	S.EclipticLongitudeDeg = Norm360(MeanLongitude + 6.289 * FMath::Sin(MeanAnomaly * Rad));
+	S.EclipticLongitudeDeg = GwsCelNorm360(MeanLongitude + 6.289 * FMath::Sin(MeanAnomaly * Rad));
 	S.EclipticLatitudeDeg = 5.128 * FMath::Sin(ArgumentOfLatitude * Rad);
 	S.AscendingNodeDeg = Node;
 	S.InclinationDeg = 5.145;
@@ -138,15 +138,15 @@ FGwsEclipseState GwsCelestialMechanics::ComputeEclipse(double JulianDay)
 	E.JulianDay = JulianDay;
 
 	const FGwsLunarOrbitState Moon = ComputeLunarOrbit(JulianDay);
-	const double SunLongitude = SolarLongitude(JulianDay);
+	const double SunLongitude = GwsCelSolarLongitude(JulianDay);
 	const double SunDistanceAu = GwsAstronomy::ComputeEarthSunDistanceAu(JulianDay);
-	const double SunDistanceKm = SunDistanceAu * AuKm;
+	const double SunDistanceKm = SunDistanceAu * GwsCelAuKm;
 
 	// 视半径（度）：太阳 959.63"，月球用 1737.4 km / 地月距离。
 	const double SunRadiusDeg = (959.63 / 3600.0) / SunDistanceAu;
 	const double MoonRadiusDeg = FMath::Atan(1737.4 / Moon.DistanceKm) * Deg;
 
-	const double DeltaLongitude = Norm180(Moon.EclipticLongitudeDeg - SunLongitude) * FMath::Cos(Moon.EclipticLatitudeDeg * Rad);
+	const double DeltaLongitude = GwsCelNorm180(Moon.EclipticLongitudeDeg - SunLongitude) * FMath::Cos(Moon.EclipticLatitudeDeg * Rad);
 	const double DeltaLatitude = Moon.EclipticLatitudeDeg;
 
 	// 日食：朔（Δλ≈0）
@@ -164,7 +164,7 @@ FGwsEclipseState GwsCelestialMechanics::ComputeEclipse(double JulianDay)
 	}
 
 	// 月食：望（Δλ≈180）。地影在月球处：本影半径约 4600 km，半影约 8100 km。
-	const double OppositionLongitude = Norm180(Moon.EclipticLongitudeDeg - SunLongitude - 180.0)
+	const double OppositionLongitude = GwsCelNorm180(Moon.EclipticLongitudeDeg - SunLongitude - 180.0)
 		* FMath::Cos(Moon.EclipticLatitudeDeg * Rad);
 	const double LunarSeparation = FMath::Sqrt(OppositionLongitude * OppositionLongitude + DeltaLatitude * DeltaLatitude);
 	const double UmbraRadiusDeg = FMath::Atan(4600.0 / Moon.DistanceKm) * Deg;

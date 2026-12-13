@@ -3,6 +3,8 @@
 
 #include "lab/gwsorbitalsampler.h"
 
+using namespace GwsOrbitalSampler;
+
 namespace
 {
 	/* ---- 确定性 PRNG：xorshift32 + 32-bit 均匀/标准正态，全整数无全局随机源 ---- */

@@ -4,6 +4,8 @@
 #include "lab/gwsggbgeometrybridge.h"
 #include "ggbport/GgbExpression.h"
 
+using namespace GwsGgbGeometryBridge;
+
 namespace
 {
 	/** GGB GeoClass -> 动态几何对象类型；不可映射返回 false。 */

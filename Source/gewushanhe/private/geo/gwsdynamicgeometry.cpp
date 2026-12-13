@@ -4,6 +4,8 @@
 #include "geo/gwsdynamicgeometry.h"
 #include "environment/gwsastronomy.h"   // GwsFrame：手性转换唯一出口
 
+using namespace GwsDynamicGeometry;
+
 namespace
 {
 	constexpr int32 GwsDgMaxConstraintIterations = 64;
@@ -23,6 +25,16 @@ namespace
 				}
 			}
 		}
+	}
+
+	/** 点到直线（ParamA + t*(ParamB-ParamA)）的正交投影，端点外夹到线段。 */
+	FVector GwsDgProjectPointOnLine(const FVector& P, const FVector& A, const FVector& B)
+	{
+		const FVector Direction = B - A;
+		const double LenSq = Direction.SizeSquared();
+		if (LenSq <= GwsDgConstraintEpsilon) return A;
+		const double T = FMath::Clamp(FVector::DotProduct(P - A, Direction) / LenSq, 0.0, 1.0);
+		return A + Direction * T;
 	}
 
 	/** 沿路径在参数 t 处的点（Line/Segment 线性，Circle 参数角）。 */

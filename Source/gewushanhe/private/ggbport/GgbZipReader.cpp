@@ -4,6 +4,8 @@
 
 #include "ggbport/GgbZipReader.h"
 
+using namespace GgbZipReader;
+
 namespace
 {
 	/* ZIP 小端读取（按 PKZIP APPNOTE 字段偏移）。 */

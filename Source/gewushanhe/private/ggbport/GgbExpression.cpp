@@ -341,7 +341,7 @@ bool GgbPort::EvaluateExpression(const FGgbExpr& Expr,
 		else if (Expr.Name == TEXT("log"))
 		{
 			if (Arg <= 0.0) { OutError = TEXT("log 定义域错误"); return false; }
-			OutValue = FMath::LogX(FMath::e, Arg);
+			OutValue = FMath::Loge(Arg);
 		}
 		else if (Expr.Name == TEXT("exp")) OutValue = FMath::Exp(Arg);
 		return true;

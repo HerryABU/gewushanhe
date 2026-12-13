@@ -4,6 +4,8 @@
 #include "lab/gwsspectrumsolver.h"
 #include "lab/gwsatomspectrasolver.h"
 
+using namespace GwsSpectrumSolver;
+
 namespace
 {
 	constexpr double SpVisibleMinNm = 380.0;

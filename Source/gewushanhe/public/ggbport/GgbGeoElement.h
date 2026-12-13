@@ -51,6 +51,7 @@ namespace GgbPort
 		bool bOnPath = false;                // 上游 isPointOnPath()：点在路径上
 		bool bVisible = true;                // 上游 isVisible()
 		int32 ParentIndex = INDEX_NONE;      // 上游 getParentAlgorithm() 的索引化表达
+		TArray<int32> Dependencies;          // 本对象依赖的上游（DAG 正向边）
 		TArray<int32> Dependents;            // 依赖本对象的下游（DAG 反向边）
 	};
 

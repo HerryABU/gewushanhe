@@ -19,6 +19,8 @@
 
 #include "ggbport/GgbGeoClass.h"
 
+using namespace GgbPort;
+
 namespace
 {
 	/** Java 枚举名 -> 移植枚举；字符串与上游 GeoClass 常量名一致（大小写不敏感）。 */

@@ -6,6 +6,8 @@
 #include "Rendering/DrawElements.h"
 #include "Widgets/Text/STextBlock.h"
 
+using namespace GwsElectronicEffect;
+
 void SMoleculeViewer::Construct(const FArguments& InArgs)
 {
 	Title = InArgs._Title;

@@ -17,7 +17,7 @@
  * C++ 移植说明（格物山禾）：
  *   - 上游来源：org/geogebra/common/kernel/parser/GParser.java + FunctionParser.java
  *     (commit 1c327959)
- *   - 移植范围：GGB 表达式的最小教学子集——数字/变量/+-*/^/一元符号/括号/常见函数；
+ *   - 移植范围：GGB 表达式的最小教学子集——数字/变量/加、减、乘、除、幂、一元符号、括号、常见函数；
  *     不含 GGB 的命令语法、单位、复数、分段、列表、CAS 符号运算。
  *   - 语义对齐：Parse() 产出可求值表达式；Evaluate() 用变量符号表（如滑块 a、b）求值；
  *     π 以 double 常量注入（GGB 表达式求值为 double，精确常数由 GwsSym 另路处理）。

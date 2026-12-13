@@ -3,6 +3,8 @@
 
 #include "lab/gwselectroneffect.h"
 
+using namespace GwsElectronicEffect;
+
 namespace
 {
 	/* Pauling 电负性（教学常用值）。完整表在 DT-electronegativity.json；此处为独立可调用的精简表。 */

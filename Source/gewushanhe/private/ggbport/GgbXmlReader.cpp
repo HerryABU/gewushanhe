@@ -6,6 +6,10 @@
 
 #include "ggbport/GgbXmlReader.h"
 
+using namespace GgbXmlReader;
+
+using namespace GgbPort;
+
 namespace
 {
 	/** 找标签（大小写敏感），返回起始位置；未找到 INDEX_NONE。 */
