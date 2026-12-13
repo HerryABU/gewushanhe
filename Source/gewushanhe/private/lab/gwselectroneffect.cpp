@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 #include "lab/gwselectroneffect.h"
+#include "lab/gwsperiodictable.h"
 
 using namespace GwsElectronicEffect;
 
@@ -9,22 +10,10 @@ namespace
 {
 	/* Pauling 电负性（教学常用值）。完整表在 DT-electronegativity.json；此处为独立可调用的精简表。 */
 	double GwsEeElectronegativity(const FString& S)
-	{
-		// UE5 TMap 无 initializer_list 构造：用 lambda 一次性 Add 建表。
-		static const TMap<FString, double> Table = []()
-		{
-			TMap<FString, double> T;
-			T.Add(TEXT("H"), 2.20); T.Add(TEXT("C"), 2.55); T.Add(TEXT("N"), 3.04); T.Add(TEXT("O"), 3.44);
-			T.Add(TEXT("F"), 3.98); T.Add(TEXT("P"), 2.19); T.Add(TEXT("S"), 2.58); T.Add(TEXT("Cl"), 3.16);
-			T.Add(TEXT("Br"), 2.96); T.Add(TEXT("I"), 2.66); T.Add(TEXT("B"), 2.04); T.Add(TEXT("Si"), 1.90);
-			T.Add(TEXT("Na"), 0.93); T.Add(TEXT("K"), 0.82); T.Add(TEXT("Li"), 0.98); T.Add(TEXT("Mg"), 1.31);
-			T.Add(TEXT("Ca"), 1.00); T.Add(TEXT("Al"), 1.61); T.Add(TEXT("Fe"), 1.83); T.Add(TEXT("Cu"), 1.90);
-			T.Add(TEXT("Zn"), 1.65); T.Add(TEXT("Ag"), 1.93); T.Add(TEXT("Au"), 2.54); T.Add(TEXT("Hg"), 2.00);
-			return T;
-		}();
-		const double* V = Table.Find(S);
-		return V ? *V : 0.0;
-	}
+{
+	const GwsPeriodicTable::FElement* E = GwsPeriodicTable::Find(S);
+	return E ? E->Electronegativity : 0.0;
+}
 
 	struct GwsEeGroupDef
 	{

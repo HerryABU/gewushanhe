@@ -3,6 +3,7 @@
 
 #include "lab/gwsorganicstructure.h"
 #include "lab/gwselectroneffect.h"
+#include "lab/gwsperiodictable.h"
 
 using namespace GwsOrganicStructure;
 
@@ -29,17 +30,8 @@ namespace
 	/** 共价半径（相对值，用于空间填充球缩放）。 */
 	double GwsOsCovalentRadius(const FString& Symbol)
 	{
-		if (Symbol == TEXT("H")) return 0.31;
-		if (Symbol == TEXT("C")) return 0.76;
-		if (Symbol == TEXT("N")) return 0.71;
-		if (Symbol == TEXT("O")) return 0.66;
-		if (Symbol == TEXT("F")) return 0.57;
-		if (Symbol == TEXT("P")) return 1.07;
-		if (Symbol == TEXT("S")) return 1.05;
-		if (Symbol == TEXT("Cl")) return 1.02;
-		if (Symbol == TEXT("Br")) return 1.20;
-		if (Symbol == TEXT("I")) return 1.39;
-		return 0.76;
+		const GwsPeriodicTable::FElement* E = GwsPeriodicTable::Find(Symbol);
+		return E ? E->CovalentRadiusA : 0.76;
 	}
 
 	int32 GwsOsBondOrderValue(EGwsBondOrder Order)
@@ -59,6 +51,80 @@ namespace
 	{
 		return Order == EGwsBondOrder::Aromatic ? 3 : 2 * GwsOsBondOrderValue(Order);
 	}
+}
+
+double GwsOrganicStructure::PredictBondAngleDeg(const FString& Center, int32 Coordination,
+	int32 LonePairs, const TArray<FString>& Ligands)
+{
+	// ---- VSEPR 键角预测：由电子对几何 + 孤对压缩 + 配体电负性/半径推导 ----
+	// 1) 价电子数（主族）：C4 N5 O6 F7 S6 P5
+	auto ValenceElectrons = [](const FString& Sym) -> int32
+	{
+		const GwsPeriodicTable::FElement* E = GwsPeriodicTable::Find(Sym);
+		return E ? E->ValenceElectrons : 4;
+	};
+	// 主量子数（周期）：第三周期起杂化减弱、键角趋近 90°（P/S 的 p 轨道成键）。
+	auto Period = [](const FString& Sym) -> int32
+	{
+		const GwsPeriodicTable::FElement* E = GwsPeriodicTable::Find(Sym);
+		return E ? E->Period : 2;
+	};
+
+	// 2) 孤对数：显式给出则用；否则 (价电子 - 配位键数) / 2（中性简单分子近似）
+	int32 LP = LonePairs;
+	if (LP < 0)
+	{
+		const int32 V = ValenceElectrons(Center);
+		LP = FMath::Max(0, (V - Coordination) / 2);
+	}
+	const int32 SN = Coordination + LP;   // steric number
+
+	// 3) 理想电子几何角（VSEPR）：SN=2 直线 / 3 平面三角 / 4 四面体 / 5 三角双锥 / 6 八面体
+	double Angle;
+	switch (SN)
+	{
+	case 2: Angle = 180.0; break;
+	case 3: Angle = 120.0; break;
+	case 4: Angle = 109.4712206; break;      // arccos(-1/3)
+	case 5: Angle = 120.0; break;            // 赤道面
+	case 6: Angle = 90.0; break;
+	default: Angle = SN <= 1 ? 180.0 : 109.4712206; break;
+	}
+
+	// 4) 孤对压缩：孤对-键对排斥 > 键对-键对，每对孤对按比例压缩
+	//    标定：NH3(1孤对) 109.47→107.0 压缩2.47°；H2O(2孤对) →104.5 压缩4.97°
+	//    用非线性：压缩量随孤对数递增但边际递减。
+	if (LP > 0 && SN >= 4)
+	{
+		const double CompressPerPair = 2.2;
+		Angle -= CompressPerPair * LP * (1.0 - 0.10 * (LP - 1));
+	}
+
+	// 5) 周期效应：第三周期起 s-p 杂化减弱，角度向 90°（纯 p）收拢。
+	//    标定 PH3 93.5°/H2S 92.1°，exp 衰减系数 1.4。
+	const int32 P = Period(Center);
+	if (P >= 3) Angle = 90.0 + (Angle - 90.0) * FMath::Exp(-1.4 * (P - 2));
+
+	// 6) 配体电负性：配体越强，键对电子云远离中心 → 互斥减弱 → 角压缩（NF3 < NH3）。
+	if (Ligands.Num() > 0)
+	{
+		const double EnCenter = GwsElectronicEffect::PaulingElectronegativity(Center);
+		double EnSum = 0.0;
+		for (const FString& L : Ligands) EnSum += GwsElectronicEffect::PaulingElectronegativity(L);
+		const double Delta = EnSum / Ligands.Num() - EnCenter;
+		if (Delta > 0.0) Angle -= 3.5 * Delta * FMath::Exp(-0.3 * (P - 2));
+	}
+
+	// 7) 配体半径/位阻：大配体互推张开角度（只取正向，H 小不误伤）。
+	if (Ligands.Num() >= 2)
+	{
+		double RadiusSum = 0.0;
+		for (const FString& L : Ligands) RadiusSum += GwsOsCovalentRadius(L);
+		const double RadiusAvg = RadiusSum / Ligands.Num();
+		Angle += FMath::Clamp(2.0 * FMath::Log2(RadiusAvg / 0.76), 0.0, 2.5);
+	}
+
+	return FMath::Clamp(Angle, 60.0, 180.0);
 }
 
 FGwsMolecule GwsOrganicStructure::Parse(const FString& Smiles)
@@ -266,85 +332,117 @@ FString GwsOrganicStructure::HillNotation(const TArray<FGwsAtom>& Atoms)
 void GwsOrganicStructure::GenerateConformer3D(FGwsMolecule& Molecule)
 {
 	const int32 N = Molecule.Atoms.Num();
-	if (N == 0)
-	{
-		return;
-	}
+	if (N == 0) return;
 
-	// 邻接表
+	// 邻接表（键级）
 	TArray<TArray<int32>> Adj;
-	Adj.SetNum(N);
+	TArray<TArray<int32>> BondOrder;
+	Adj.SetNum(N); BondOrder.SetNum(N);
 	for (const FGwsBond& B : Molecule.Bonds)
 	{
-		if (B.AtomA >= 0 && B.AtomA < N && B.AtomB >= 0 && B.AtomB < N)
-		{
-			Adj[B.AtomA].Add(B.AtomB);
-			Adj[B.AtomB].Add(B.AtomA);
-		}
+		if (B.AtomA < 0 || B.AtomA >= N || B.AtomB < 0 || B.AtomB >= N) continue;
+		const int32 O = (B.Order == EGwsBondOrder::Double) ? 2 : (B.Order == EGwsBondOrder::Triple) ? 3 : 1;
+		Adj[B.AtomA].Add(B.AtomB);     BondOrder[B.AtomA].Add(O);
+		Adj[B.AtomB].Add(B.AtomA);     BondOrder[B.AtomB].Add(O);
 	}
 
-	// 是否为纯单环（每个原子度=2 且键数=原子数）——用正多边形 + 轻微椅式起伏
+	// 纯单环：正多边形 + 六元椅式（环张力优先于理想角，教学近似）。
 	bool bSimpleRing = (Molecule.Bonds.Num() == N);
-	for (int32 i = 0; i < N && bSimpleRing; ++i)
-	{
-		if (Adj[i].Num() != 2) bSimpleRing = false;
-	}
-
-	constexpr double BondLen = 1.5;   // 归一化键长（约 C-C 的 1.5 Å 视觉比例）
-
+	for (int32 i = 0; i < N && bSimpleRing; ++i) if (Adj[i].Num() != 2) bSimpleRing = false;
+	constexpr double BondLen = 1.5;
 	if (bSimpleRing)
 	{
-		// 正 N 边形环，平面内；六元环加交替 z 形成椅式起伏。
 		for (int32 i = 0; i < N; ++i)
 		{
 			const double A = 2.0 * PI * i / N;
-			double Z = 0.0;
-			if (N == 6)
-			{
-				Z = (i % 2 == 0) ? 0.35 : -0.35;   // 椅式
-			}
+			const double Z = (N == 6) ? ((i % 2 == 0) ? 0.35 : -0.35) : 0.0;
 			Molecule.Atoms[i].Position = FVector(BondLen * FMath::Cos(A), BondLen * FMath::Sin(A), Z);
 		}
 		return;
 	}
 
-	// 链/分支：BFS 从 0 号原子展开，沿 ±x 锯齿 + z 交替，确定性（无随机）。
-	TArray<bool> Visited;
-	Visited.SetNum(N);
+	/** 由 VSEPR + 孤对 + 配体电负性 + 原子半径预测键角（不再是硬编码常数）。 */
+	auto EffectiveAngle = [&](int32 Center) -> double
+	{
+		TArray<FString> Ligands;
+		for (int32 Nb : Adj[Center]) Ligands.Add(Molecule.Atoms[Nb].Symbol);
+		// 隐式氢计入配位数（α碳显式邻接2但还有2个H → 配位4 → sp3 109.47）。
+		const int32 ImplicitH = Molecule.Atoms[Center].ImplicitHydrogens;
+		for (int32 k = 0; k < ImplicitH; ++k) Ligands.Add(TEXT("H"));
+		const int32 Coord = Adj[Center].Num() + ImplicitH;
+		if (Coord <= 1) return 180.0;
+		return GwsOrganicStructure::PredictBondAngleDeg(Molecule.Atoms[Center].Symbol, Coord, -1, Ligands);
+	};
+
+	constexpr double TetrahedralDeg = 109.4712206;
+
+	// 链/分支构象：对已 placed 的父节点，用"局部基 + VSEPR 键角 + 交错二面角"放置子节点。
+	// 关键：子方向与"指向父节点的反方向"夹角 = θ（不是与父方向的夹角），
+	// 这样 A-B-C 的键角 = θ。二面角按 120° 交错，避免多个子原子共面重叠。
+	TArray<bool> Visited; Visited.SetNum(N);
 	for (bool& V : Visited) V = false;
 	Molecule.Atoms[0].Position = FVector::ZeroVector;
 	Visited[0] = true;
-
-	TArray<int32> Queue;
-	Queue.Add(0);
+	TArray<int32> Queue; Queue.Add(0);
 	int32 Head = 0;
-	int32 Step = 0;
 	while (Head < Queue.Num())
 	{
 		const int32 Cur = Queue[Head++];
-		int32 BranchIndex = 0;
+		const FVector Origin = Molecule.Atoms[Cur].Position;
+
+		// 父方向：已放置邻居中第一个（BFS 的父节点）。Axis = 从父指向中心的反方向。
+		FVector ParentDir(1, 0, 0);   // 默认：无父节点时沿 +X
+		bool bHasParent = false;
+		for (int32 Nb : Adj[Cur]) if (Visited[Nb])
+		{
+			const FVector D = Origin - Molecule.Atoms[Nb].Position;
+			if (D.SizeSquared() > KINDA_SMALL_NUMBER) { ParentDir = D.GetSafeNormal(); bHasParent = true; break; }
+		}
+		const double Ang = EffectiveAngle(Cur);
+		const double Theta = FMath::DegreesToRadians(Ang);
+
+		// 正交基：X=ParentDir，Y/Z 为垂直平面。
+		FVector Ref = FMath::Abs(ParentDir.Z) < 0.9 ? FVector(0,0,1) : FVector(0,1,0);
+		FVector AxisY = FVector::CrossProduct(Ref, ParentDir).GetSafeNormal();
+		FVector AxisZ = FVector::CrossProduct(ParentDir, AxisY).GetSafeNormal();
+
+		int32 Child = 0;
+		const int32 TotalChildren = [&](){ int32 C=0; for (int32 Nb:Adj[Cur]) if(!Visited[Nb]) ++C; return C; }();
 		for (int32 Next : Adj[Cur])
 		{
 			if (Visited[Next]) continue;
 			Visited[Next] = true;
-			const double Angle = (BranchIndex % 2 == 0) ? 1.0 : -1.0;  // 锯齿
-			const double X = Molecule.Atoms[Cur].Position.X + BondLen;
-			const double Y = Angle * BondLen * 0.55;
-			const double Z = (Step % 2 == 0) ? 0.35 : -0.35;
-			Molecule.Atoms[Next].Position = FVector(X, Y, Z);
-			++BranchIndex;
-			++Step;
+			FVector Dir;
+			if (!bHasParent)
+			{
+				// 根节点的第一个子原子沿 ParentDir（此时是默认 +X）
+				Dir = ParentDir;
+			}
+			else
+			{
+				// 与 ParentDir（中心->父）成 Theta 角：dir = cos θ * ParentDir + sin θ * (cosφ*Y + sinφ*Z)
+				// 这样 子->中心 与 中心->父 夹角 = 180-θ？否：dir 与 ParentDir 夹角 θ，
+				// 而父->中心方向 = -ParentDir，故 父-中心-子 夹角 = 180-θ。
+				// 要得到 A-B-C = θ，需 dir 与 (中心->父=ParentDir) 夹角 = 180-θ，
+				// 即 dir = -cos θ * ParentDir + sin θ * perp。
+				const double Phi = 2.0 * PI * Child / FMath::Max(1, TotalChildren);
+				Dir = (ParentDir * (-FMath::Cos(Theta))
+					+ AxisY * (FMath::Cos(Phi) * FMath::Sin(Theta))
+					+ AxisZ * (FMath::Sin(Phi) * FMath::Sin(Theta))).GetSafeNormal();
+			}
+			Molecule.Atoms[Next].Position = Origin + Dir * BondLen;
+			++Child;
 			Queue.Add(Next);
 		}
 	}
 
-	// 孤立原子（无键）放到原点分散开
+	// 孤立原子分散
 	int32 Isolated = 0;
 	for (int32 i = 0; i < N; ++i)
 	{
 		if (!Visited[i])
 		{
-			Molecule.Atoms[i].Position = FVector(0.0, Isolated * BondLen, 0.0);
+			Molecule.Atoms[i].Position = FVector(0, Isolated * BondLen, 0);
 			++Isolated;
 		}
 	}

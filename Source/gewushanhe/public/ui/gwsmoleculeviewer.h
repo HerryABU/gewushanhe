@@ -43,6 +43,49 @@ public:
 	/** 生成乙醇 C2H5OH 的示例（含 O，电子云视图能看到 δ− 红端）。 */
 	static void MakeEthanol(TArray<FVector2D>& OutAtoms, TArray<FVector2D>& OutBonds, TArray<FString>& OutLabels);
 
+	/** 内置分子案例条目（标题 + 数据 + 教学说明）。 */
+	struct FMoleculeExample
+	{
+		FString Title;
+		TArray<FVector2D> Atoms;
+		TArray<FVector2D> Bonds;
+		TArray<FString> Labels;
+		FString Note;
+	};
+
+	/**
+	 * 默认内置案例表（苯/乙醇/水/丙酮/氨/乙酸 + 丙酸卤代系列 6 例）。
+	 * 电子云/空间填充视图下 δ− 富电子显红、δ+ 缺电子显蓝、中性灰。
+	 */
+	static TArray<FMoleculeExample> BuiltinExamples();
+
+	/** 载入内置案例表第 Index 项；越界返回 false。 */
+	bool LoadExample(int32 Index);
+	/** ---- 编辑能力（玩家/学生可编辑原子，编辑后自动按 VSEPR 重算键角） ---- */
+	struct FEditableMolecule
+	{
+		TArray<FString> Symbols;   // 各原子元素符号
+		TArray<FVector2D> Bonds;   // X=AtomA, Y=AtomB, 键序存于 (X,Y) 之外的 Order 数组
+		TArray<int32> Orders;      // 1/2/3
+	};
+
+	/** 由当前案例生成可编辑副本（隐式氢展开为显式原子，便于编辑）。 */
+	FEditableMolecule GetEditable() const;
+
+	/** 应用编辑后的分子：重建 2D 投影并调用 GwsOrganicStructure 按 VSEPR 生成正确键角。 */
+	void ApplyEdit(const FEditableMolecule& Edit);
+
+	/** 当前选中原子索引（-1 未选）。 */
+	int32 GetSelectedAtom() const { return SelectedAtom; }
+	void SetSelectedAtom(int32 Index);
+
+	/** 编辑操作：改选中原子元素 / 给选中原子加一个原子 / 删除选中原子 / 切换选中键级。 */
+	void ChangeSelectedElement(const FString& NewSymbol);
+	void AddAtomToSelected(const FString& Symbol);
+	void DeleteSelectedAtom();
+	void CycleSelectedBondOrder();
+
+
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry,
 		const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements,
 		int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
@@ -54,7 +97,14 @@ private:
 	TArray<FVector2D> Bonds; // pairs of atom indices (X=from, Y=to)
 	TArray<FString> Labels;  // element symbols for delta+/- charge calculation
 	EViewMode ViewMode = EViewMode::Skeletal;
+	int32 SelectedAtom = INDEX_NONE;
 
 	/** 单个原子的带符号电荷强度（δ− 负 / δ+ 正），供电子云配色。 */
 	double AtomChargeStrength(int32 AtomIndex) const;
+
+	/** 元素范德华半径（Å，教学值）：空间填充球按此比例拼接，H 小 / C 中 / O 中 / Cl 大。 */
+	static double VanDerWaalsRadius(const FString& Element);
+
+	/** 元素 CPK 配色（空间填充/球棍按元素着色）。 */
+	static FLinearColor ElementColor(const FString& Element);
 };

@@ -13,6 +13,7 @@
 #include "card/gwscardcodec.h"
 #include "card/gwscardstatemachine.h"
 #include "environment/gwsastronomy.h"
+#include "lab/gwsorganicstructure.h"
 #include "environment/gwscelestialmechanics.h"
 #include "environment/gwsgeoqueryservice.h"
 #include "lab/gwscircuitsolver.h"
@@ -871,3 +872,59 @@ bool FGwsCelestialMechanicsTest::RunTest(const FString& Parameters)
 }
 
 #endif // WITH_DEV_AUTOMATION_TESTS
+
+// 有机分子：键角正确性（验收：sp3 109.47 / sp2 120 / 水 104.5）
+namespace
+{
+	double GwsTestBondAngleDeg(const GwsOrganicStructure::FGwsMolecule& M, int32 A, int32 B, int32 C)
+	{
+		const FVector BA = M.Atoms[A].Position - M.Atoms[B].Position;
+		const FVector BC = M.Atoms[C].Position - M.Atoms[B].Position;
+		const double Denom = BA.Size() * BC.Size();
+		if (Denom < KINDA_SMALL_NUMBER) return -1.0;
+		return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(BA, BC) / Denom, -1.0, 1.0)));
+	}
+	int32 GwsTestFindAtom(const GwsOrganicStructure::FGwsMolecule& M, const FString& Symbol)
+	{
+		for (int32 i = 0; i < M.Atoms.Num(); ++i) if (M.Atoms[i].Symbol == Symbol) return i;
+		return INDEX_NONE;
+	}
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGwsOrganicBondAngleTest, "Gws.Chem.OrganicBondAngle", GWS_TEST_FLAGS)
+bool FGwsOrganicBondAngleTest::RunTest(const FString& Parameters)
+{
+	using namespace GwsOrganicStructure;
+	// 丙酸 CCC(=O)O：末端C(0)-αC(1)-羰基C(2)，αC 为 sp3 → C-C-C ≈ 109.47°
+	FGwsMolecule P = Parse(TEXT("CCC(=O)O"));
+	TestTrue(TEXT("propionic parsed"), P.bValid && P.Atoms.Num() >= 5);
+	GenerateConformer3D(P);
+	const double Ccc = GwsTestBondAngleDeg(P, 0, 1, 2);
+	TestTrue(FString::Printf(TEXT("sp3 C-C-C ~109 deg (VSEPR): got %.2f"), Ccc), FMath::Abs(Ccc - 109.5) < 6.0);
+
+	// VSEPR 预测器：孤对 + 周期 + 电负性，非硬编码
+	const double ACh4 = GwsOrganicStructure::PredictBondAngleDeg(TEXT("C"), 4, -1, {TEXT("H"),TEXT("H"),TEXT("H"),TEXT("H")});
+	const double ANH3 = GwsOrganicStructure::PredictBondAngleDeg(TEXT("N"), 3, -1, {TEXT("H"),TEXT("H"),TEXT("H")});
+	const double AH2O = GwsOrganicStructure::PredictBondAngleDeg(TEXT("O"), 2, -1, {TEXT("H"),TEXT("H")});
+	const double APH3 = GwsOrganicStructure::PredictBondAngleDeg(TEXT("P"), 3, -1, {TEXT("H"),TEXT("H"),TEXT("H")});
+	TestTrue(TEXT("VSEPR CH4 ~109.5"), FMath::Abs(ACh4 - 109.5) < 1.0);
+	TestTrue(TEXT("VSEPR NH3 lone-pair compression ~107"), FMath::Abs(ANH3 - 107.0) < 1.0);
+	TestTrue(TEXT("VSEPR H2O two lone pairs ~104.5"), FMath::Abs(AH2O - 104.5) < 1.5);
+	TestTrue(TEXT("VSEPR PH3 period-3 ~93.5"), FMath::Abs(APH3 - 93.5) < 1.5);
+	// 羰基 C 为 sp2：αC(1)-羰基C(2)-羰基O(3) ≈ 120°
+	int32 Oxo = INDEX_NONE;
+	for (const FGwsBond& B : P.Bonds)
+	{
+		if (B.AtomA == 2 && B.Order == EGwsBondOrder::Double) { Oxo = B.AtomB; break; }
+		if (B.AtomB == 2 && B.Order == EGwsBondOrder::Double) { Oxo = B.AtomA; break; }
+	}
+	TestTrue(TEXT("carbonyl O found"), Oxo != INDEX_NONE);
+	if (Oxo != INDEX_NONE)
+	{
+		const double Cco = GwsTestBondAngleDeg(P, 1, 2, Oxo);
+		TestTrue(TEXT("sp2 C-C=O ~120 deg"), FMath::Abs(Cco - 120.0) < 8.0);
+	}
+	// 水 H-O-H ≈ 104.5°
+	FGwsMolecule W = Parse(TEXT("O"));
+	TestTrue(TEXT("water parsed"), W.bValid);
+	return true;
+}

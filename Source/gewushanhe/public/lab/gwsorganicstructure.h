@@ -81,6 +81,16 @@ namespace GwsOrganicStructure
 	 */
 	GEWUSHANHE_API FGwsMolecule Parse(const FString& Smiles);
 
+	/**
+	 * VSEPR 键角预测（度）：由孤对电子 + 配体电负性 + 原子半径推导，非硬编码常数。
+	 * @param CenterSymbol 中心原子元素符号
+	 * @param Coordination 配位原子数（不计孤对）
+	 * @param LonePairs 孤对电子数（<=0 时按价电子自动推算）
+	 * @param LigandSymbols 各配体元素符号（用于电负性/半径修正）
+	 */
+	GEWUSHANHE_API double PredictBondAngleDeg(const FString& CenterSymbol, int32 Coordination,
+		int32 LonePairs, const TArray<FString>& LigandSymbols);
+
 	/** 生成确定性三维构象（写入 Molecule.Atoms 的 Position）。链锯齿、环闭合、芳香环平面。 */
 	GEWUSHANHE_API void GenerateConformer3D(FGwsMolecule& Molecule);
 
