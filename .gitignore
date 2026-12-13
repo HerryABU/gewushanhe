@@ -85,3 +85,7 @@ Content/models/materials/M-astro-*-textured.uasset
 
 # ---------- dir/listing 命令误输出到项目根目录的临时清单（如 333.txt） ----------
 /[0-9]*.txt
+
+# 打包产物
+Packaged/
+Saved/Packaging/
